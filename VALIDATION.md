@@ -1023,8 +1023,14 @@ Die Schwellen lagen bei 0,500011 (A), 0,500199 (FMI), 0,50186 (USGS) und 0,50033
 **Reproduktion:**
 
 ```bash
+node --experimental-strip-types scripts/download-magnetometer-history.mts /tmp/omni
 node --experimental-strip-types scripts/compare-magnetometer-index.mts /tmp/omni
 ```
+
+Das Download-Skript lädt FMI-IMAGE (2010–2018) und USGS über INTERMAGNET HAPI (BRW/CMO
+2010–2018, DED 2011–2018) nach `/tmp/omni`. Vollständige Dateien werden übersprungen;
+`--force` lädt sie neu. Dazu braucht der Vergleichslauf noch die OMNI-, AL- und
+SuperMAG-Onset-Dateien (2010–2018), deren Download in `README.md` beschrieben ist.
 
 Ausgabe: `public/data/validation-magnetometer-index.json`. Die Rohdaten (FMI-IMAGE-CSV je Jahr,
 USGS-HAPI-CSV je Station/Jahr, OMNI/AL/SuperMAG-Onsets) liegen lokal unter `/tmp/omni`.

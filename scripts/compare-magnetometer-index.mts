@@ -16,7 +16,8 @@
  *   usgs_unrest = mean over USGS stations with >= 18 valid minutes
  *   mag_unrest  = mean over all available FMI and USGS stations
  *
- * Run:
+ * Run (download magnetometer history first if needed):
+ *   node --experimental-strip-types scripts/download-magnetometer-history.mts /tmp/omni
  *   node --experimental-strip-types scripts/compare-magnetometer-index.mts /tmp/omni
  * Writes public/data/validation-magnetometer-index.json.
  */
