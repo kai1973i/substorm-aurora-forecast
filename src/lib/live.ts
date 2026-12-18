@@ -13,6 +13,7 @@ import { simulateWindmi, detectOnsets5Min, RE, type SolarWindSample } from "./wi
 import {
   predictOnsetProbability,
   newellRate,
+  MIN_SERIES_LENGTH,
   type FiveMinutePoint,
   type ProbabilityResult,
 } from "./probabilistic.ts";
@@ -39,7 +40,24 @@ interface SwpcWindRow {
 
 export interface LiveForecast {
   fetchedAt: string;
-  source: { name: string; magLatest: string; windLatest: string };
+  source: {
+    name: string;
+    magLatest: string;
+    windLatest: string;
+    mergedLatest: string;
+  };
+  quality: {
+    magAgeMinutes: number;
+    plasmaAgeMinutes: number;
+    mergedAgeMinutes: number;
+    expectedBins: number;
+    receivedBins: number;
+    imputedBins: number;
+    usableBins: number;
+    unfilledBins: number;
+    completeness: number;
+    contiguousFeatureWindow: boolean;
+  };
   current: {
     time: string;
     by: number;
@@ -119,29 +137,43 @@ function resample5Min(
   return out;
 }
 
-function fillShortGaps(points: FiveMinutePoint[]): FiveMinutePoint[] {
-  const out = points.map((p) => ({ ...p }));
+export function fillShortGaps(points: FiveMinutePoint[]): {
+  points: FiveMinutePoint[];
+  imputedBins: number;
+} {
+  const out: FiveMinutePoint[] = [];
   let last: FiveMinutePoint | null = null;
-  let gap = 0;
-  for (const p of out) {
+  let imputedBins = 0;
+  const step = 5 * 60 * 1000;
+  for (const p of points) {
     const ok = Number.isFinite(p.by) && Number.isFinite(p.bz) && Number.isFinite(p.v) && Number.isFinite(p.n);
-    if (ok) {
-      last = p;
-      gap = 0;
-    } else if (last && gap < 6) {
-      p.by = last.by;
-      p.bz = last.bz;
-      p.v = last.v;
-      p.n = last.n;
-      gap++;
+    if (!ok) continue;
+    if (last) {
+      const gap = Math.max(0, Math.round((p.t - last.t) / step) - 1);
+      if (gap > 0 && gap <= 6) {
+        for (let i = 1; i <= gap; i++) {
+          out.push({ ...last, t: last.t + i * step });
+          imputedBins++;
+        }
+      }
     }
+    out.push({ ...p });
+    last = p;
   }
-  return out.filter(
-    (p) =>
-      Number.isFinite(p.by) &&
-      Number.isFinite(p.bz) &&
-      Number.isFinite(p.v) &&
-      Number.isFinite(p.n),
+  return { points: out, imputedBins };
+}
+
+export function hasRegularFeatureWindow(
+  points: FiveMinutePoint[],
+  length = MIN_SERIES_LENGTH,
+): boolean {
+  const tail = points.slice(-length);
+  return (
+    tail.length === length &&
+    tail.every(
+      (point, index) =>
+        index === 0 || point.t - tail[index - 1].t === 5 * 60 * 1000,
+    )
   );
 }
 
@@ -155,6 +187,22 @@ export async function getLiveForecast(force = false): Promise<LiveForecast> {
   const warnings: string[] = [];
   if (!Array.isArray(mag) || mag.length === 0) throw new Error("Keine Magnetfelddaten von NOAA SWPC");
   if (!Array.isArray(wind) || wind.length === 0) throw new Error("Keine Plasmadaten von NOAA SWPC");
+
+  const magLatest = mag.reduce<number | null>((latest, row) => {
+    const t = row.time_tag ? parseTime(row.time_tag) : NaN;
+    return Number.isFinite(t) && finite(row.by_gsm) && finite(row.bz_gsm)
+      ? Math.max(latest ?? -Infinity, t)
+      : latest;
+  }, null);
+  const windLatest = wind.reduce<number | null>((latest, row) => {
+    const t = row.time_tag ? parseTime(row.time_tag) : NaN;
+    const speed = finite(row.proton_speed) ? row.proton_speed : row.proton_vx_gse;
+    return Number.isFinite(t) && finite(speed) && finite(row.proton_density)
+      ? Math.max(latest ?? -Infinity, t)
+      : latest;
+  }, null);
+  if (magLatest === null) throw new Error("Keine gültigen Magnetfelddaten von NOAA SWPC");
+  if (windLatest === null) throw new Error("Keine gültigen Plasmadaten von NOAA SWPC");
 
   const windByMinute = new Map<number, SwpcWindRow>();
   for (const r of wind) {
@@ -181,9 +229,27 @@ export async function getLiveForecast(force = false): Promise<LiveForecast> {
   const latest = merged[merged.length - 1];
   const cutoff = latest.t - 7 * 3600 * 1000;
   const recent = merged.filter((r) => r.t >= cutoff);
-  const bins = fillShortGaps(resample5Min(recent));
+  const rawBins = resample5Min(recent);
+  const filled = fillShortGaps(rawBins);
+  const bins = filled.points;
   const latestBin = bins[bins.length - 1];
-  const latestMagTime = new Date(latest.t).toISOString();
+  const now = Date.now();
+  const periodStart = Math.floor(cutoff / (5 * 60 * 1000)) * (5 * 60 * 1000);
+  const expectedBins = latestBin
+    ? Math.floor((latestBin.t - periodStart) / (5 * 60 * 1000)) + 1
+    : 0;
+  const quality = {
+    magAgeMinutes: +Math.max(0, (now - magLatest) / 60_000).toFixed(1),
+    plasmaAgeMinutes: +Math.max(0, (now - windLatest) / 60_000).toFixed(1),
+    mergedAgeMinutes: +Math.max(0, (now - latest.t) / 60_000).toFixed(1),
+    expectedBins,
+    receivedBins: rawBins.length,
+    imputedBins: filled.imputedBins,
+    usableBins: bins.length,
+    unfilledBins: Math.max(0, expectedBins - bins.length),
+    completeness: expectedBins ? rawBins.length / expectedBins : 0,
+    contiguousFeatureWindow: hasRegularFeatureWindow(bins),
+  };
 
   const delaySeconds = (1.5e9 - 10 * RE) / (Math.max(latest.v, 50) * 1000);
   const delayMinutes = +(delaySeconds / 60).toFixed(0);
@@ -201,11 +267,14 @@ export async function getLiveForecast(force = false): Promise<LiveForecast> {
 
   let probability: ProbabilityResult | null = null;
   let probabilityError: string | null = null;
-  if (bins.length >= 49) {
+  if (quality.contiguousFeatureWindow) {
     probability = predictOnsetProbability(bins, PROB_MODEL);
     if (!probability) {
       probabilityError = "Merkmale konnten aus den verfügbaren Daten nicht berechnet werden.";
     }
+  } else if (bins.length >= 49) {
+    probabilityError =
+      "Im letzten 4-Stunden-Fenster gibt es eine längere Datenlücke; das Wahrscheinlichkeitsmodell wird nicht berechnet.";
   } else {
     probabilityError = `Zu wenige Daten für das Wahrscheinlichkeitsmodell (${bins.length} von mindestens 49 5-Minuten-Werten).`;
   }
@@ -259,6 +328,22 @@ export async function getLiveForecast(force = false): Promise<LiveForecast> {
   if (bins.length < 49) {
     warnings.push("Datenlücke: nicht genug 5-Minuten-Werte für alle Merkmale.");
   }
+  if (
+    quality.magAgeMinutes > 10 ||
+    quality.plasmaAgeMinutes > 10 ||
+    quality.mergedAgeMinutes > 10
+  ) {
+    warnings.push("Mindestens eine NOAA-SWPC-Quelle ist älter als 10 Minuten.");
+  }
+  if (quality.completeness < 0.9) {
+    warnings.push("Weniger als 90 % der erwarteten 5-Minuten-Werte sind verfügbar.");
+  }
+  if (quality.unfilledBins > 0) {
+    warnings.push("Längere Datenlücken werden nicht aufgefüllt; WINDMI kann sie nicht als Messwerte behandeln.");
+  }
+  if (!quality.contiguousFeatureWindow && bins.length >= 49) {
+    warnings.push("Längere Datenlücke im Merkmalsfenster; die Wahrscheinlichkeitsprognose ist pausiert.");
+  }
   if (latest.v > 900 || latest.v < 150) {
     warnings.push("Ungewöhnliche Solarwind-Geschwindigkeit; Datenquelle prüfen.");
   }
@@ -267,9 +352,11 @@ export async function getLiveForecast(force = false): Promise<LiveForecast> {
     fetchedAt: new Date().toISOString(),
     source: {
       name: "NOAA SWPC Real-Time Solar Wind (DSCOVR/ACE, L1)",
-      magLatest: latestMagTime,
-      windLatest: new Date(latest.t).toISOString(),
+      magLatest: new Date(magLatest).toISOString(),
+      windLatest: new Date(windLatest).toISOString(),
+      mergedLatest: new Date(latest.t).toISOString(),
     },
+    quality,
     current,
     delayMinutes,
     coupling,

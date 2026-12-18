@@ -27,8 +27,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Build static site
-        run: npm run build
+      - name: Verify and build static site
+        run: npm run verify
         env:
           GITHUB_PAGES: "true"
           NEXT_PUBLIC_BASE_PATH: "/${{ github.event.repository.name }}"

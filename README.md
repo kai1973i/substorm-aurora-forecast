@@ -16,13 +16,36 @@ npm run build && npm run start
 Die App läuft auch als statische Seite auf GitHub Pages:
 https://kai1973i.github.io/substorm-aurora-forecast/
 
+## Projektprüfung
+
+Lokale Verifikation mit Tests, Typecheck, Build und GEM-Reproduktion:
+
+```bash
+npm run verify
+GITHUB_PAGES=true NEXT_PUBLIC_BASE_PATH=/substorm-aurora-forecast npm run build
+```
+
+Geprüft am 18.12.2026:
+
+- `npm ci` installiert die festgeschriebenen Abhängigkeiten ohne bekannte Sicherheitslücken.
+- `npm run build` kompiliert die App erfolgreich und erzeugt die statischen Routen `/` und
+  `/_not-found`.
+- Der GitHub-Pages-Export mit `GITHUB_PAGES=true` und dem Repository-Basispfad kompiliert
+  ebenfalls erfolgreich.
+- `npm run verify:gem` reproduziert das GEM-Fenster 3.–7. Oktober 2000: 1 440 5-Minutenpunkte,
+  ARV 0,484, Korrelation 0,764 und RMSE 223,7 nT.
+- Die öffentlichen NOAA-SWPC-Live-Endpunkte sind erreichbar; am Prüfzeitpunkt wurden 3 072
+  Magnetfeld- und 3 018 Plasmadatensätze geliefert.
+- Die Quellen enthalten keine markierten `TODO`-/`FIXME`-Stellen.
+
 ## GitHub Pages (CI/CD)
 
 Der Workflow `.github/workflows/deploy.yml` baut die App bei jedem Push auf `main` als
 statische Seite (`output: "export"`, `basePath` = Repository-Name) und veröffentlicht sie
 über GitHub Pages. Die Live-Daten holt der Browser direkt von NOAA SWPC sowie für die
 Magnetometer von FMI und USGS (alle mit CORS); die GEM-Reproduktion wird im Browser aus den
-mitgelieferten OMNI-Daten berechnet.
+mitgelieferten OMNI-Daten berechnet. `.github/workflows/ci.yml` führt Tests, Typecheck,
+GEM-Verifikation und Build bei Pull Requests und Pushes auf `main` aus.
 
 ## Was die App zeigt
 
@@ -32,11 +55,13 @@ mitgelieferten OMNI-Daten berechnet.
    - WINDMI-Modell-AL (Aktuell, Minimum, erkannte Onsets) und Laufzeit L1 → Erde.
    - Polarlicht-Oval (Breite MLAT und MLT) aus dem Modell-AL mit dem Feldstein-Starkov-Modell
      (Starkov 1994a; Sigernes et al. 2011), für die erwartete Erdezeit (L1-Laufzeit berücksichtigt).
-   - Diagramm Bz und Modell-AL der letzten ~7 h.
+   - Diagramm Bz und Modell-AL der letzten ~7 h, automatisches Aktualisieren alle 2 min und
+     Datenqualität (Quellenalter, erwartete/empfangene/aufgefüllte 5-Minuten-Werte).
 2. **Live-Magnetometer** (clientseitig, FMI und USGS): 1-Minuten-X-Werte aus Finnland
    (FMI Open Data WFS, CC BY 4.0) und Alaska (USGS Geomagnetism Web Service, Public Domain),
-   2-Stunden-Kurven mit Stationsauswahl, ΔX gegen den Median der ersten 10 Minuten und
-   automatischer Aktualisierung alle 2 Minuten. Reine Anzeige; nicht Teil des Modells.
+   2-Stunden-Kurven mit Stationsauswahl, ΔX gegen den Median der ersten 10 Minuten,
+   Stationsabdeckung, regionale Mediane und 10/30/60-Minuten-Trends. Automatische Aktualisierung
+   alle 2 Minuten. Reine Anzeige; nicht Teil des Modells.
    Quellenprüfung in [VALIDATION.md](VALIDATION.md).
 3. **GEM-Reproduktion 3.–7. Oktober 2000** (clientseitig): WINDMI mit nominellen Parametern
    (Mays et al. 2009) und gleichgerichteter v·Bs-Kopplung gegen beobachtetes AL (OMNI 5-min).
@@ -69,6 +94,18 @@ mitgelieferten OMNI-Daten berechnet.
    sinkt die äquatorwärtige Abweichung von −5,3° auf −1,7° (MAE 5,6° auf 3,0°); an ruhigen Tagen
    passt sie fast genau, an Sturmtagen bleibt ein Rest von 1,8° bis 4,4°.
 7. **Methodik, Grenzen, Quellen** mit Links zu den Studien und Datensätzen.
+8. **Standortansicht** mit NOAA-OVATION-Wahrscheinlichkeit am nächstgelegenen Rasterpunkt,
+   regionalem OVATION-Rasterausschnitt und grober Sonnenhöhe zum Prognosezeitpunkt. Koordinaten
+   werden manuell eingegeben und lokal im Browser gespeichert; kein Geolocation-Zugriff.
+9. **Prognoseverlauf** im Browser (maximal 500 Zeitfenster) mit freiwilliger Rückmeldung, ob ein
+   Onset beobachtet wurde. Brier-Score und Reliability-Diagramm samt Wilson-95-%-Intervallen
+   beruhen dabei ausschließlich auf den lokalen, unbestätigten Rückmeldungen.
+10. **Modellvergleich** mit archivierten Offline-Ergebnissen für AL-/SML-Training und
+    SuperMAG-Varianten. Die Live-Prognose bleibt beim bisherigen Solarwind-Modell.
+
+Die Prognosehistorie speichert nur Zeitpunkt, Wahrscheinlichkeit und optionale Rückmeldung im
+Browser-`localStorage`; es gibt keinen Upload oder serverseitigen Speicher. Zeitfenster ohne
+eindeutige Rückmeldung gehen nicht in die lokale Kalibrierung ein.
 
 ## Rechenkern
 
@@ -89,11 +126,19 @@ mitgelieferten OMNI-Daten berechnet.
   die Reproduktion im Browser.
 - `src/lib/live.ts`: holt und verschmilzt die SWPC-Dateien im Browser, bildet 5-Minuten-Mittel,
   führt WINDMI und das Wahrscheinlichkeitsmodell aus. Cache 45 s.
-- `src/lib/magnetometer.ts`: holt FMI-WFS- und USGS-Magnetometerdaten im Browser, bildet ΔX und
-  die 10-Minuten-Änderung. Anzeige in `src/components/LiveMagnetometers.tsx` (Aktualisierung alle
-  2 Minuten). Die Daten sind vorläufig und fließen nicht in das Prognosemodell ein.
+- `src/lib/magnetometer.ts`: holt FMI-WFS- und USGS-Magnetometerdaten im Browser, bildet ΔX,
+  Stationsabdeckung, 10/30/60-Minuten-Änderungen und robuste Netz-Mediane. Anzeige in
+  `src/components/LiveMagnetometers.tsx` (Aktualisierung alle 2 Minuten). Die Daten sind
+  vorläufig und fließen nicht in das Prognosemodell ein.
+- `src/lib/local-visibility.ts`: validiert manuelle geografische Koordinaten, liest die
+  NOAA-OVATION-Rasterwahrscheinlichkeit am nächsten Rasterpunkt und berechnet eine grobe
+  Sonnenhöhe. Standort und Daten werden im Browser verarbeitet.
+- `src/lib/forecast-history.ts`: speichert Prognosen und freiwillige Ergebnisse lokal,
+  dedupliziert Zeitfenster und berechnet Brier-Score, Reliability-Bins und Wilson-Intervalle.
 - `scripts/validate-live.mjs`: Rücktest der Live-Vorhersage auf OMNI-5-min (2002–2004) gegen AL- und
-  SML-Onsets; Ausgabe `public/data/validation-live.json`, Bericht `VALIDATION.md`.
+  SML-Onsets; Ausgabe `public/data/validation-live.json` mit 10 Reliability-Bins und
+  Wilson-95-%-Intervallen je Prüfzeitraum, Bericht `VALIDATION.md`. Zur Regeneration werden die
+  historischen OMNI- und Onset-Dateien benötigt.
 - `scripts/compare-sml-al.mjs`: trainiert die SML-Onset-Variante auf 2001 und vergleicht sie mit dem
   AL-Modell auf 2002–2004; Ausgabe `public/data/validation-sml-model.json` und
   `src/lib/probabilistic-model-sml.json` (nicht in der App verwendet).

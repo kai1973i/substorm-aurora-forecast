@@ -27,12 +27,16 @@ export interface MagnetometerStation {
   x: number[];
   /** X minus the median of the first 10 minutes in the window. */
   deltaX: number[];
+  /** Percentage of expected 1-minute samples present in the requested window. */
+  coveragePercent: number;
   latest: {
     time: number;
     x: number;
     deltaX: number;
     /** Change of X over the last 10 minutes, if available. */
     change10: number | null;
+    change30: number | null;
+    change60: number | null;
   } | null;
 }
 
@@ -105,6 +109,8 @@ function buildStation(
   meta: { code: string; name: string; latitude: number; longitude: number },
   timesIn: number[],
   xIn: number[],
+  windowStartMs: number,
+  windowEndMs: number,
 ): MagnetometerStation | null {
   const pairs: { t: number; x: number }[] = [];
   for (let i = 0; i < Math.min(timesIn.length, xIn.length); i++) {
@@ -122,17 +128,21 @@ function buildStation(
   }
   const times = dedup.map((p) => p.t);
   const x = dedup.map((p) => p.x);
+  const expectedSamples = Math.floor((windowEndMs - windowStartMs) / 60_000) + 1;
+  const observedSamples = times.filter((t) => t >= windowStartMs && t <= windowEndMs).length;
   const base = median(x.slice(0, Math.min(10, x.length)));
   const deltaX = x.map((v) => +(v - base).toFixed(2));
   const lastT = times[times.length - 1];
   const lastX = x[x.length - 1];
-  let change10: number | null = null;
-  for (let i = times.length - 1; i >= 0; i--) {
-    if (times[i] <= lastT - 10 * 60_000) {
-      change10 = +(lastX - x[i]).toFixed(2);
-      break;
+  const changeOver = (minutes: number): number | null => {
+    for (let i = times.length - 1; i >= 0; i--) {
+      if (times[i] <= lastT - minutes * 60_000) {
+        if (lastT - times[i] > (minutes + 5) * 60_000) return null;
+        return +(lastX - x[i]).toFixed(2);
+      }
     }
-  }
+    return null;
+  };
   return {
     network,
     code: meta.code,
@@ -142,11 +152,14 @@ function buildStation(
     times,
     x,
     deltaX,
+    coveragePercent: expectedSamples > 0 ? (observedSamples / expectedSamples) * 100 : 0,
     latest: {
       time: lastT,
       x: +lastX.toFixed(2),
       deltaX: deltaX[deltaX.length - 1],
-      change10,
+      change10: changeOver(10),
+      change30: changeOver(30),
+      change60: changeOver(60),
     },
   };
 }
@@ -221,6 +234,8 @@ async function fetchFmi(startMs: number, endMs: number): Promise<MagnetometerNet
         { ...meta, latitude: g.lat, longitude: g.lon },
         times,
         xs,
+        startMs,
+        endMs,
       );
       if (built) {
         const order = FMI_STATIONS.findIndex((s) => s.code === meta.code);
@@ -282,6 +297,8 @@ async function fetchUsgsStation(
     { code: meta.code, name: meta.name, latitude: meta.lat, longitude: meta.lon },
     times,
     xs,
+    startMs,
+    endMs,
   );
   if (!built) throw new Error("Zu wenige gültige Werte");
   return built;
@@ -316,5 +333,60 @@ export async function fetchMagnetometers(): Promise<MagnetometerData> {
     windowEnd: new Date(endMs).toISOString(),
     fmi,
     usgs,
+  };
+}
+
+export interface MagnetometerNetworkSummary {
+  freshStations: number;
+  totalStations: number;
+  medianDeltaX: number | null;
+  medianChange10: number | null;
+  medianChange30: number | null;
+  medianChange60: number | null;
+}
+
+function medianOrNull(values: number[]): number | null {
+  if (values.length === 0) return null;
+  return median(values);
+}
+
+/** Summarize recent station changes without treating them as onset detections. */
+export function summarizeNetwork(
+  network: MagnetometerNetwork,
+  now = Date.now(),
+): MagnetometerNetworkSummary {
+  const fresh = network.stations.filter(
+    (station) =>
+      station.latest !== null &&
+      now - station.latest.time <= 10 * 60_000 &&
+      now >= station.latest.time,
+  );
+  return {
+    freshStations: fresh.length,
+    totalStations: network.stations.length,
+    medianDeltaX: medianOrNull(
+      fresh.flatMap((station) => station.latest ? [station.latest.deltaX] : []),
+    ),
+    medianChange10: medianOrNull(
+      fresh.flatMap((station) =>
+        station.latest?.change10 === null || station.latest?.change10 === undefined
+          ? []
+          : [station.latest.change10],
+      ),
+    ),
+    medianChange30: medianOrNull(
+      fresh.flatMap((station) =>
+        station.latest?.change30 === null || station.latest?.change30 === undefined
+          ? []
+          : [station.latest.change30],
+      ),
+    ),
+    medianChange60: medianOrNull(
+      fresh.flatMap((station) =>
+        station.latest?.change60 === null || station.latest?.change60 === undefined
+          ? []
+          : [station.latest.change60],
+      ),
+    ),
   };
 }

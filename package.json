@@ -2,11 +2,16 @@
   "name": "substorm-aurora-forecast",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "train": "node scripts/train-probabilistic.mjs"
+    "train": "node scripts/train-probabilistic.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "verify:gem": "node --experimental-strip-types scripts/gem-metrics.mts",
+    "verify": "npm run test && npm run typecheck && npm run build && npm run verify:gem"
   },
   "dependencies": {
     "next": "^16.5.3",

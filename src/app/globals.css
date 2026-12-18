@@ -184,6 +184,134 @@ section {
   margin-top: 2px;
 }
 
+.location-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  align-items: end;
+  gap: 10px;
+}
+
+.location-form label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.location-form input {
+  min-width: 0;
+  padding: 8px 10px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.location-form input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.local-map {
+  margin-top: 16px;
+}
+
+.local-map svg {
+  display: block;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  background: #0e1528;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.local-map-frame {
+  fill: #0e1528;
+  stroke: var(--border);
+}
+
+.local-map-grid {
+  stroke: #344260;
+  stroke-dasharray: 3 4;
+}
+
+.local-map-label {
+  fill: var(--muted);
+  font-size: 10px;
+}
+
+.history-list {
+  display: grid;
+  gap: 8px;
+  max-height: 460px;
+  overflow: auto;
+}
+
+.history-entry {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.history-entry-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.history-actions button {
+  padding: 4px 8px;
+  font-size: 0.78rem;
+}
+
+.history-score {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 12px 0;
+  align-items: baseline;
+}
+
+.reliability-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 330px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.reliability-svg {
+  display: block;
+  width: 100%;
+  max-width: 330px;
+  background: #0e1528;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.reliability-grid {
+  stroke: #263251;
+  stroke-width: 1;
+}
+
+.reliability-reference {
+  stroke: var(--muted);
+  stroke-dasharray: 4 4;
+  stroke-width: 1.5;
+}
+
+.reliability-label {
+  fill: var(--muted);
+  font-size: 10px;
+}
+
 .card {
   background: var(--panel);
   border: 1px solid var(--border);
@@ -503,5 +631,8 @@ footer {
   }
   .page {
     padding: 18px 12px 48px;
+  }
+  .reliability-layout {
+    grid-template-columns: 1fr;
   }
 }

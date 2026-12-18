@@ -353,11 +353,51 @@ function evaluate(samples, onsets, key, periodStart, periodEnd) {
     baseRate: round(positives / samples.length),
     auc: round(auc(samples, key)),
     brier: round(brier / samples.length),
+    calibration: calibrationBins(samples, key),
     atPrimaryThreshold: {
       ...thresholdMetrics(samples, key, PRIMARY_THRESHOLD),
       events: eventStats(samples, onsets, key, PRIMARY_THRESHOLD, periodStart, periodEnd),
     },
   };
+}
+
+function calibrationBins(samples, key, binCount = 10) {
+  const bins = Array.from({ length: binCount }, () => ({
+    predicted: 0,
+    observed: 0,
+    count: 0,
+  }));
+  for (const sample of samples) {
+    const index = Math.min(binCount - 1, Math.floor(sample.p * binCount));
+    const bin = bins[index];
+    bin.predicted += sample.p;
+    bin.observed += sample[key];
+    bin.count++;
+  }
+  return bins.flatMap((bin, index) => {
+    if (!bin.count) return [];
+    const rate = bin.observed / bin.count;
+    const z = 1.96;
+    const z2 = z * z;
+    const denominator = 1 + z2 / bin.count;
+    const center = (rate + z2 / (2 * bin.count)) / denominator;
+    const halfWidth =
+      (z *
+        Math.sqrt(
+          (rate * (1 - rate)) / bin.count +
+            z2 / (4 * bin.count * bin.count),
+        )) /
+      denominator;
+    return [{
+      from: round(index / binCount, 2),
+      to: round((index + 1) / binCount, 2),
+      n: bin.count,
+      meanPredicted: round(bin.predicted / bin.count, 4),
+      observedRate: round(rate, 4),
+      observedLower95: round(Math.max(0, center - halfWidth), 4),
+      observedUpper95: round(Math.min(1, center + halfWidth), 4),
+    }];
+  });
 }
 
 // ----- Run -----

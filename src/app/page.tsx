@@ -4,9 +4,20 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import LineChart from "@/components/LineChart";
 import AuroralOvalChart from "@/components/AuroralOvalChart";
 import LiveMagnetometers from "@/components/LiveMagnetometers";
+import ForecastHistory from "@/components/ForecastHistory";
+import LocalVisibility from "@/components/LocalVisibility";
+import ModelComparison from "@/components/ModelComparison";
 import { getLiveForecast, type LiveForecast } from "@/lib/live";
 import { getGemReproduction, type GemResult } from "@/lib/gem";
 import { PROB_MODEL } from "@/lib/probabilistic";
+import {
+  clearForecastHistory,
+  readForecastHistory,
+  recordForecast,
+  recordForecastOutcome,
+  type ForecastHistoryEntry,
+  type ForecastOutcome,
+} from "@/lib/forecast-history";
 
 function fmtTime(iso: string): string {
   const d = new Date(iso);
@@ -72,6 +83,9 @@ function outlookText(p: number): string {
 const TABS = [
   { id: "live", label: "Live-Vorhersage" },
   { id: "magnetometer", label: "Live-Magnetometer" },
+  { id: "lokal", label: "Standort" },
+  { id: "verlauf", label: "Prognoseverlauf" },
+  { id: "modelle", label: "Modellvergleich" },
   { id: "gem", label: "GEM-Reproduktion 2000" },
   { id: "methode", label: "Methodik" },
   { id: "grenzen", label: "Grenzen" },
@@ -87,6 +101,8 @@ export default function Home() {
   const [liveLoading, setLiveLoading] = useState(true);
   const [gem, setGem] = useState<GemResult | null>(null);
   const [gemError, setGemError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyEntries, setHistoryEntries] = useState<ForecastHistoryEntry[]>([]);
 
   const loadLive = useCallback(async () => {
     setLiveLoading(true);
@@ -107,7 +123,56 @@ export default function Home() {
     } catch (e) {
       setGemError(e instanceof Error ? e.message : "Unbekannter Fehler");
     }
+    try {
+      setHistoryEntries(readForecastHistory(window.localStorage));
+    } catch (e) {
+      setHistoryError(e instanceof Error ? e.message : "Lokaler Verlauf konnte nicht gelesen werden.");
+    }
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadLive();
+    }, 120_000);
+    return () => window.clearInterval(timer);
   }, [loadLive]);
+
+  useEffect(() => {
+    if (!live?.probability || live.delayMinutes === null) return;
+    const start = Date.parse(live.source.mergedLatest) + live.delayMinutes * 60_000;
+    try {
+      setHistoryEntries(recordForecast(window.localStorage, {
+        forecastedAt: live.fetchedAt,
+        windowStart: new Date(start).toISOString(),
+        windowEnd: new Date(start + 60 * 60_000).toISOString(),
+        probability: live.probability.probability,
+      }));
+      setHistoryError(null);
+    } catch (e) {
+      setHistoryError(
+        e instanceof Error ? e.message : "Prognose konnte nicht lokal gespeichert werden.",
+      );
+    }
+  }, [live]);
+
+  const updateHistoryOutcome = useCallback(
+    (id: string, outcome: Exclude<ForecastOutcome, null>) => {
+      try {
+        setHistoryEntries(recordForecastOutcome(window.localStorage, id, outcome));
+        setHistoryError(null);
+      } catch (e) {
+        setHistoryError(e instanceof Error ? e.message : "Ergebnis konnte nicht gespeichert werden.");
+      }
+    },
+    [],
+  );
+
+  const clearHistory = useCallback(() => {
+    try {
+      clearForecastHistory(window.localStorage);
+      setHistoryEntries([]);
+      setHistoryError(null);
+    } catch (e) {
+      setHistoryError(e instanceof Error ? e.message : "Verlauf konnte nicht gelöscht werden.");
+    }
+  }, []);
 
   const liveChart = useMemo(() => {
     if (!live?.windmi) return null;
@@ -137,7 +202,7 @@ export default function Home() {
 
   const outlook = useMemo(() => {
     if (!live) return null;
-    const anchor = Date.parse(live.source.magLatest);
+    const anchor = Date.parse(live.source.mergedLatest);
     if (!Number.isFinite(anchor) || live.delayMinutes === null) return null;
     const arrivalMs = anchor + live.delayMinutes * 60_000;
     return {
@@ -253,7 +318,7 @@ export default function Home() {
                       </p>
                       <dl className="kv">
                         <dt>Aktueller Sonnenwind (L1)</dt>
-                        <dd>{fmtTime(live.source.magLatest)}</dd>
+                        <dd>{fmtTime(live.source.mergedLatest)}</dd>
                         <dt>Ankunft an der Erde</dt>
                         <dd>
                           ca. {fmtTime(outlook.arrival)} (+{live.delayMinutes} min)
@@ -469,16 +534,55 @@ export default function Home() {
               </details>
             ) : null}
 
-            <p className="muted" style={{ marginTop: 8 }}>
-              Modellstand: {fmtTime(live.source.magLatest)} · Quelle: {live.source.name}.
-              Berechnet um {fmtTime(live.fetchedAt)}.
-            </p>
+            <div className="card quality-card" style={{ marginTop: 12 }}>
+              <div className="card-label">Datenqualität · NOAA SWPC</div>
+              <dl className="kv">
+                <dt>Magnetfeld: letzter gültiger Wert</dt>
+                <dd>
+                  {fmtTime(live.source.magLatest)} · {fmtNum(live.quality.magAgeMinutes, 1)} min alt
+                </dd>
+                <dt>Plasma: letzter gültiger Wert</dt>
+                <dd>
+                  {fmtTime(live.source.windLatest)} · {fmtNum(live.quality.plasmaAgeMinutes, 1)} min alt
+                </dd>
+                <dt>Gemeinsam verwertbarer Sonnenwind</dt>
+                <dd>
+                  {fmtTime(live.source.mergedLatest)} · {fmtNum(live.quality.mergedAgeMinutes, 1)} min alt
+                </dd>
+                <dt>5-Minuten-Werte zur Modellnutzung</dt>
+                <dd>
+                  {live.quality.usableBins} / {live.quality.expectedBins} verfügbar
+                </dd>
+                <dt>Gemessene Datenabdeckung</dt>
+                <dd>{fmtNum(live.quality.completeness * 100, 1)} %</dd>
+                <dt>Empfangene / aufgefüllte Werte</dt>
+                <dd>
+                  {live.quality.receivedBins} / {live.quality.imputedBins} · nicht aufgefüllt:{" "}
+                  {live.quality.unfilledBins}
+                </dd>
+              </dl>
+              <p className="muted" style={{ marginBottom: 0 }}>
+                Modellstand: {live.source.name}. Berechnet um {fmtTime(live.fetchedAt)}.
+                Kurze Lücken werden vorwärts aufgefüllt und separat gezählt; längere Lücken bleiben
+                offen und können die Wahrscheinlichkeitsprognose pausieren.
+              </p>
+            </div>
           </>
         ) : null}
       </section>
       ) : null}
 
       {tab === "magnetometer" ? <LiveMagnetometers /> : null}
+      {tab === "lokal" ? <LocalVisibility /> : null}
+      {tab === "verlauf" ? (
+        <ForecastHistory
+          entries={historyEntries}
+          persistenceError={historyError}
+          onOutcome={updateHistoryOutcome}
+          onClear={clearHistory}
+        />
+      ) : null}
+      {tab === "modelle" ? <ModelComparison /> : null}
 
       {/* ---------------- GEM ---------------- */}
       {tab === "gem" ? (

@@ -41,6 +41,16 @@ Satellitengrenzen von IMAGE FUV (eigene Abschnitte unten).
 - **Kontrolle:** Der Rücktest reproduziert die gespeicherten Testwerte für 2002 exakt
   (AUC 0,8288, Brier 0,1024, TSS 0,1587, Trefferquote 17,79 %, Fehlalarmquote 1,93 % bei Schwelle 0,5).
 
+### Kalibrierung und Rückmeldungen
+
+`scripts/validate-live.mjs` berechnet für jede Onset-Liste zehn Bins aus den tatsächlich
+vorhergesagten Wahrscheinlichkeiten. Pro Bin werden mittlere Prognose, beobachtete Rate und ein
+Wilson-95-%-Intervall ausgegeben; leere Bins werden ausgelassen. Die Bins in
+`public/data/validation-live.json` wurden aus dem historischen Prüfzeitraum 2002–2004 gegen AL und
+SML erzeugt und im Modellvergleich als unabhängige Reliability-Diagramme dargestellt. Freiwillige,
+lokale Browser-Rückmeldungen bleiben davon getrennt und sind ausdrücklich nicht unabhängig
+verifiziert.
+
 ### Definitionen
 
 - **Alarm:** Wahrscheinlichkeit ≥ Schwelle an einem 5-Minuten-Schritt.
@@ -139,6 +149,12 @@ hat einen AL-Onset innerhalb von ±10 Minuten (umgekehrt etwa zwei Drittel). Das
 verschiedene Indizes und Erkennungsverfahren stimmen oft nur teilweise überein (Lao et al. 2024).
 Trotzdem sind AUC, Trefferquote und Fehlalarmquote gegen beide Listen fast gleich. Das Ergebnis
 hängt also nicht stark von der Wahl des Index ab.
+
+Die browserbasierte Standortansicht ist hiervon getrennt: Sie liest direkt die geografischen
+Wahrscheinlichkeiten des NOAA-OVATION-Rasters und ordnet sie dem nächsten Rasterpunkt zu. Sie ist
+kein Messwert aus dem AL-/SML-Rücktest und belegt weder lokale Sichtbarkeit noch die Güte der
+Substurm-Wahrscheinlichkeit. Sonnenhöhe, Wolken und Lichtverschmutzung werden nicht gemeinsam
+modelliert.
 
 ## SML-trainiertes Modell im Vergleich
 

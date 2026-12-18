@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import LineChart from "@/components/LineChart";
 import {
   fetchMagnetometers,
+  summarizeNetwork,
   type MagnetometerData,
   type MagnetometerNetwork,
   type MagnetometerStation,
@@ -62,6 +63,7 @@ function NetworkPanel({
 }) {
   const station: MagnetometerStation | null =
     network.stations.find((s) => s.code === selectedCode) ?? network.stations[0] ?? null;
+  const summary = summarizeNetwork(network);
   return (
     <div className="card">
       <div className="section-head" style={{ marginBottom: 4 }}>
@@ -82,6 +84,21 @@ function NetworkPanel({
         <div className="alert warn" style={{ marginTop: 8 }}>
           {network.error}
         </div>
+      ) : null}
+
+      {summary.freshStations > 0 ? (
+        <p className="muted" style={{ marginTop: 8 }}>
+          Stationsmedian der letzten 10 min: ΔX{" "}
+          {summary.medianDeltaX === null ? "–" : fmtSigned(summary.medianDeltaX)} nT,
+          Änderung{" "}
+          {summary.medianChange10 === null ? "–" : fmtSigned(summary.medianChange10)} nT ·{" "}
+          {summary.freshStations}/{summary.totalStations} aktuelle Stationen
+          <br />
+          Medianänderung: 30 min{" "}
+          {summary.medianChange30 === null ? "–" : fmtSigned(summary.medianChange30)} nT,
+          60 min{" "}
+          {summary.medianChange60 === null ? "–" : fmtSigned(summary.medianChange60)} nT
+        </p>
       ) : null}
 
       {station ? (
@@ -106,12 +123,21 @@ function NetworkPanel({
               {Math.abs(station.longitude).toFixed(2)}°{station.longitude >= 0 ? "E" : "W"}
             </span>
           </div>
+          <p className="muted" style={{ margin: "2px 0 0" }}>
+            Datenabdeckung im 2-h-Fenster: {station.coveragePercent.toLocaleString("de-DE", { maximumFractionDigits: 0 })} %
+          </p>
           {station.latest ? (
             <dl className="kv" style={{ marginTop: 6 }}>
               <dt>ΔX aktuell</dt>
               <dd>{fmtSigned(station.latest.deltaX)} nT</dd>
               <dt>Änderung der letzten 10 min</dt>
               <dd>{fmtSigned(station.latest.change10)} nT</dd>
+              <dt>Änderung der letzten 30 min</dt>
+              <dd>{fmtSigned(station.latest.change30)} nT</dd>
+              <dt>Änderung der letzten 60 min</dt>
+              <dd>
+                {fmtSigned(station.latest.change60)} nT
+              </dd>
               <dt>Stand</dt>
               <dd>{fmtClock(station.latest.time)}</dd>
             </dl>
