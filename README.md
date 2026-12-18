@@ -90,14 +90,22 @@ die GEM-Reproduktion wird im Browser aus den mitgelieferten OMNI-Daten berechnet
 - `scripts/fetch-supermag.mjs` (Phase 0): lädt SuperMAG-Indizes 2001–2004 (SML, SMU, SME,
   SMLmlt, SMUmlt, Stationsanzahl, SMLr/SMLrmlt und SMUr/SMUrmlt mit 24 MLT-Sektoren) über die
   SuperMAG-Web-Service-API und aggregiert sie lokal und kausal auf 5-Minuten-Werte
-  (`/tmp/omni/supermag_5min_YYYY.csv`). Wegen der SuperMAG Rules of the Road werden diese Daten
-  nicht ins Repository übernommen.
+  (`/tmp/omni/supermag_5min_YYYY.csv`). Optional ist ein Jahresbereich als drittes Argument
+  möglich, z. B. `2001-2018`. Wegen der SuperMAG Rules of the Road werden diese Daten nicht ins
+  Repository übernommen.
 - `scripts/compare-supermag.mts` (Phase 1): trainiert die Varianten A (Solarwind), B (+SML/SMU/SME),
   C (+MLT-Sektoren) und D (+WINDMI-Abweichung) auf 2001 und vergleicht sie auf 2002–2004 gegen
   AL- und SML-Onsets; Ausgabe `public/data/validation-supermag.json`. Die öffentliche JSON enthält
   nur aggregierte Kennzahlen; die Gewichte liegen lokal unter `/tmp/omni/supermag-models.json`.
   Ergebnis: kleiner Gewinn bei gleichem Alarmvolumen (etwas weniger Fehlalarm-Episoden, AUC
   +0,001–0,004); das Live-Modell bleibt unverändert. Details in VALIDATION.md.
+- `scripts/compare-supermag-phase2.mts` (Phase 2): Training 2001–2013, Validierung 2014–2015
+  (nur Schwellenwahl), Test 2016–2018 (out of sample), gleiche Varianten A–D; Ausgabe
+  `public/data/validation-supermag-phase2.json`. Die Phase-2-Gewichte liegen lokal unter
+  `/tmp/omni/supermag-phase2-models.json`. Ergebnis: Der kleine Gewinn bleibt in der
+  Gesamtauswertung erhalten (Test, gleiches Alarmvolumen: Treffer AL 31,67 % → 32,44–32,84 %,
+  SML 29,33 % → 30,18–30,58 %; etwas weniger Fehlalarm-Episoden pro Tag). C und D sind am besten,
+  die Einzeljahre schwanken aber. Nicht in der Live-App aktiv.
 - `scripts/check-oval-ovation.mjs`: vergleicht das Live-Oval aus `getLiveForecast`
   (`src/lib/live.ts`) mit NOAA OVATION (Wahrscheinlichkeitsraster, 1° geografisch). Ausgabe
   `public/data/validation-oval-live.json`, Bericht in [VALIDATION.md](VALIDATION.md).
@@ -149,6 +157,18 @@ Für Phase 1 werden zusätzlich `omni_YYYY.csv`, `al1m_YYYY.csv` und `sml_newell
 5 Minuten. Standard-Logon ist das öffentliche Beispiel `superhapi`; mit eigener SuperMAG-Kennung:
 `SUPERMAG_LOGON=... node scripts/fetch-supermag.mjs /tmp/omni`.
 
+Phase 2 (mehrjährig, 2001–2018):
+
+```bash
+# zusätzlich OMNI 2001-2018 und SuperMAG-Onset-Listen 2001-2018 nach /tmp/omni laden
+node scripts/fetch-supermag.mjs /tmp/omni 2001-2018
+node --experimental-strip-types scripts/compare-supermag-phase2.mts /tmp/omni
+```
+
+Der SuperMAG-Download für 2005–2018 dauert etwa 15–20 Minuten; das Skript lädt die Jahre
+nacheinander. Der Vergleichslauf dauert etwa 10–11 Minuten. Standard-Logon ist `superhapi` (öffentliches Beispiel); mit
+eigener Kennung: `SUPERMAG_LOGON=... node scripts/fetch-supermag.mjs /tmp/omni 2001-2018`.
+
 Die GEM-Datei `public/data/gem-2000-10.json` enthält 5-Minuten-Mittel von OMNI 1-min
 (3.–7. Oktober 2000) mit den Spalten `by, bz, v, vx, n, T, al, symh`.
 
@@ -171,7 +191,10 @@ erzeugt. Das Skript lädt die IMAGE-FUV-WIC-Grenzen und die OMNI-5-min-Daten der
   Ein auch auf SML-Onsets trainiertes Modell hat dieselbe Rangordnungsgüte (AUC 0,818/0,803).
   Der Offline-Test mit SuperMAG-Magnetometerdaten (Phase 1) verbessert die AUC nur um 0,001–0,004
   und senkt bei gleichem Alarmvolumen die Fehlalarm-Episoden pro Tag leicht (z. B. AL 0,313 →
-  0,273–0,282). Er ist nicht in der Live-App aktiv; SuperMAG liefert keine Echtzeitdaten.
+  0,273–0,282). Mit mehrjährigem Training (Phase 2, Training 2001–2013, Test 2016–2018) bleibt
+  dieser kleine Gewinn in der Gesamtauswertung erhalten (AL-Treffer 31,67 % → 32,44–32,84 %,
+  SML 29,33 % → 30,18–30,58 % bei gleichem Alarmvolumen), schwankt aber in Einzeljahren. Er ist
+  nicht in der Live-App aktiv; SuperMAG liefert keine Echtzeitdaten.
 - Das Polarlicht-Oval (Breite/MLT) ist eine statistische Klimatologie für die Nordhalbkugel,
   gesteuert vom WINDMI-Modell-AL (nicht beobachtetem AL) und begrenzt auf 18–650 nT. Es wurde in
   einer Live-Stichprobe gegen NOAA OVATION und an sieben Tagen (2000–2002) gegen IMAGE-FUV-WIC-

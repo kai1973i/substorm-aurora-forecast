@@ -12,6 +12,7 @@
  *
  * Usage:
  *   node scripts/fetch-supermag.mjs /tmp/omni
+ *   node scripts/fetch-supermag.mjs /tmp/omni 2001-2018   # optional year range or list
  * Optional environment: SUPERMAG_LOGON (default: superhapi, the public example
  * logon used in the open SuperMAG HAPI client).
  */
@@ -19,7 +20,17 @@ import { writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 const DIR = process.argv[2] ?? "/tmp/omni";
-const YEARS = [2001, 2002, 2003, 2004];
+function parseYears(arg) {
+  if (!arg) return [2001, 2002, 2003, 2004];
+  const range = /^(\d{4})-(\d{4})$/.exec(arg);
+  if (range) {
+    const out = [];
+    for (let y = Number(range[1]); y <= Number(range[2]); y++) out.push(y);
+    return out;
+  }
+  return arg.split(",").map(Number).filter(Number.isFinite);
+}
+const YEARS = parseYears(process.argv[3]);
 const LOGON = process.env.SUPERMAG_LOGON ?? "superhapi";
 const BASE = "https://supermag.jhuapl.edu/services/indices.php";
 const INDICES = "sml,smu,sme,smlr,smur,mltr,mlt,mlat,num";

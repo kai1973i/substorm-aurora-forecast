@@ -773,3 +773,115 @@ node --experimental-strip-types scripts/compare-supermag.mts /tmp/omni
 
 Ausgabe: `public/data/validation-supermag.json`; trainierte Gewichte nur lokal unter
 `/tmp/omni/supermag-models.json`.
+
+## Phase 2: Mehrjähriges Training und zeitliche Trennung (2001–2018)
+
+Prüfung, ob der kleine Gewinn aus Phase 1 stabil bleibt. Dafür mehr Trainingsjahre und eine echte
+zeitliche Trennung:
+
+- **Training:** 2001–2013 (13 Jahre)
+- **Validierung:** 2014–2015 (nur zur Wahl der Schwelle für gleiches Alarmvolumen)
+- **Test:** 2016–2018 (3 Jahre, außerhalb von Training und Schwellenwahl)
+
+Daten: OMNI 5-min und 1-min-AL, SuperMAG 1-min-Indizes (2001–2018, lokal aggregiert) und
+SuperMAG-Onset-Liste. Modell, Merkmale und Optimierung sind sonst wie in Phase 1 (logistische
+Regression, L2 0,001, Lernrate 0,5, 1500 Epochen, Standardisierung nur aus dem Training). WINDMI
+läuft je Jahr mit den letzten 2 Tagen des Vorjahres als Aufwärmphase; 2001 hat 12 h Aufwärmphase.
+
+**Kurzfassung:**
+
+- Bei gleichem Alarmvolumen bleibt der Gewinn in der Gesamtauswertung erhalten. Auf dem Test
+  2016–2018 steigt die Trefferquote AL von 31,67 % (A) auf 32,44–32,84 % (B–D) und SML von
+  29,33 % auf 30,18–30,58 %. Die Fehlalarm-Episoden pro Tag sinken leicht (AL 0,212 →
+  0,183–0,203; SML 0,171 → 0,149–0,158).
+- Die Validierung 2014–2015 zeigt dasselbe Muster (AL 29,83 % → 31,10–31,49 %, SML 29,91 % →
+  30,88–31,30 %). Die Schwellen wurden nur auf der Validierung gewählt und unverändert auf den
+  Test angewendet.
+- **C (+MLT-Sektoren) und D (+WINDMI) sind am besten.** C hat auf dem Test die wenigsten
+  Fehlalarm-Episoden, D die höchste AUC und den niedrigsten Brier-Score. B (+SML/SMU/SME) bringt
+  weniger und ist in Einzeljahren schwächer.
+- **Befund:** Der Gewinn ist klein, aber über Validierung und unabhängigen Test hinweg konsistent.
+  In einzelnen Jahren schwankt er: 2014 liegen B/C/D bei der Trefferquote (SML) leicht unter A,
+  2016 liegt D bei SML knapp unter A, und 2018 liegt B bei der AUC leicht unter A. Insgesamt ist
+  das Muster stabiler als in Phase 1, aber weiterhin kein großer Sprung.
+
+**Datenumfang:**
+
+| Zeitraum | Jahre | Samples (gemeinsam) | AL-Onsets | SML-Onsets |
+| --- | ---: | ---: | ---: | ---: |
+| Training | 13 | 1 366 787 (A), 1 364 106 (B/C), 1 364 010 (D) | 16 581 | 21 461 |
+| Validierung | 2 | 210 142 | 2 534 | 3 304 |
+| Test | 3 | 315 501 | 4 288 | 5 766 |
+
+Im Test sind 315 501 Samples mit allen 24 Merkmalen vorhanden; das entspricht allen
+Basissamples. Auswertbare Onsets (mit vollständigem 60-min-Fenster): Validierung AL 2 534 /
+SML 3 303, Test AL 4 282 / SML 5 758.
+
+**Schwellen für gleiches Alarmvolumen (auf Validierung gewählt):**
+
+A: 0,500058 · B: 0,518342 · C: 0,512467 · D: 0,518235.
+
+**Validierung 2014–2015 (gleiches Alarmvolumen):**
+
+| Variante | AUC AL | Brier AL | Treffer AL | Treffer ≥ 15 min AL | Fehlalarm-Ep./Tag AL | AUC SML | Brier SML | Treffer SML | Treffer ≥ 15 min SML | Fehlalarm-Ep./Tag SML |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A Solarwind | 0,8253 | 0,0942 | 29,83 % | 26,87 % | 0,199 | 0,8170 | 0,1084 | 29,91 % | 26,31 % | 0,163 |
+| B + SML/SMU/SME | 0,8287 | 0,0932 | 31,10 % | 27,94 % | 0,178 | 0,8190 | 0,1073 | 30,88 % | 27,16 % | 0,162 |
+| C + MLT-Sektoren | 0,8304 | 0,0928 | 31,33 % | 28,45 % | 0,186 | 0,8198 | 0,1070 | 31,15 % | 27,31 % | 0,167 |
+| D + WINDMI | 0,8308 | 0,0927 | 31,49 % | 28,37 % | 0,193 | 0,8196 | 0,1069 | 31,30 % | 27,49 % | 0,179 |
+
+**Test 2016–2018 (gleiches Alarmvolumen, Schwelle aus Validierung):**
+
+| Variante | AUC AL | Brier AL | Treffer AL | Treffer ≥ 15 min AL | Fehlalarm-Ep./Tag AL | AUC SML | Brier SML | Treffer SML | Treffer ≥ 15 min SML | Fehlalarm-Ep./Tag SML |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A Solarwind | 0,8403 | 0,0997 | 31,67 % | 28,30 % | 0,212 | 0,8217 | 0,1219 | 29,33 % | 25,60 % | 0,171 |
+| B + SML/SMU/SME | 0,8412 | 0,0988 | 32,84 % | 29,47 % | 0,203 | 0,8222 | 0,1207 | 30,58 % | 26,92 % | 0,158 |
+| C + MLT-Sektoren | 0,8432 | 0,0985 | 32,62 % | 29,31 % | 0,183 | 0,8233 | 0,1207 | 30,57 % | 26,83 % | 0,149 |
+| D + WINDMI | 0,8434 | 0,0983 | 32,44 % | 29,12 % | 0,185 | 0,8232 | 0,1205 | 30,18 % | 26,45 % | 0,153 |
+
+**Ergebnis bei fester Schwelle 0,5 auf dem Test 2016–2018 (zur Einordnung):**
+
+| Variante | Treffer AL | Fehlalarm-Ep./Tag AL | Treffer SML | Fehlalarm-Ep./Tag SML |
+| --- | ---: | ---: | ---: | ---: |
+| A Solarwind | 31,67 % | 0,213 | 29,33 % | 0,172 |
+| B + SML/SMU/SME | 34,91 % | 0,205 | 32,25 % | 0,164 |
+| C + MLT-Sektoren | 34,14 % | 0,195 | 31,75 % | 0,156 |
+| D + WINDMI | 34,24 % | 0,204 | 31,97 % | 0,162 |
+
+**Jahreswerte (gleiches Alarmvolumen, Trefferquote / Fehlalarm-Ep./Tag):**
+
+| Jahr | A AL | B AL | C AL | D AL | A SML | B SML | C SML | D SML |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2014 | 19,91 % / 0,137 | 19,36 % / 0,151 | 19,69 % / 0,151 | 20,46 % / 0,156 | 18,66 % / 0,115 | 17,60 % / 0,137 | 18,42 % / 0,123 | 18,91 % / 0,137 |
+| 2015 | 35,38 % / 0,260 | 37,66 % / 0,206 | 37,85 % / 0,222 | 37,66 % / 0,230 | 36,56 % / 0,211 | 38,73 % / 0,186 | 38,68 % / 0,211 | 38,63 % / 0,222 |
+| 2016 | 34,44 % / 0,238 | 35,00 % / 0,230 | 35,13 % / 0,227 | 34,94 % / 0,230 | 32,48 % / 0,205 | 32,87 % / 0,180 | 33,11 % / 0,200 | 32,44 % / 0,219 |
+| 2017 | 36,11 % / 0,271 | 38,03 % / 0,260 | 37,73 % / 0,219 | 37,55 % / 0,225 | 33,86 % / 0,197 | 36,20 % / 0,184 | 35,84 % / 0,164 | 35,45 % / 0,164 |
+| 2018 | 20,21 % / 0,126 | 21,09 % / 0,121 | 20,51 % / 0,101 | 20,31 % / 0,101 | 17,38 % / 0,110 | 18,16 % / 0,110 | 18,30 % / 0,082 | 18,38 % / 0,077 |
+
+**Grenzen und Einordnung:**
+
+- **Kleiner Effekt, aber konsistent in der Gesamtauswertung.** Die AUC steigt um 0,0005–0,003,
+  der Brier-Score sinkt um 0,001–0,0014. Der praktisch sichtbare Nutzen sind etwas höhere
+  Trefferquoten und weniger Fehlalarm-Episoden bei gleichem Alarmvolumen.
+- **Einzeljahre schwanken.** 2014 sind B/C/D bei der SML-Trefferquote leicht schlechter als A;
+  2016 liegt D bei SML knapp unter A. C und D sind über die Jahre am stabilsten.
+- **Weiterhin nur 2001–2013 als Training,** jetzt aber mit mehreren Sonnenzyklus-Phasen. Der Test
+  2016–2018 ist zeitlich getrennt und wurde nicht für die Schwellenwahl benutzt.
+- **SML ist Merkmal und Zieldefinition.** Die SML-Ergebnisse sind nicht unabhängig; AL und die
+  15-min-Vorlauf-Auswertung sind wichtiger.
+- **Keine Live-Daten.** SuperMAG liefert keine Echtzeitdaten; die App nutzt weiter das bisherige
+  Solarwind-Modell. Für einen Einbau müssten erst eine Live-Magnetometerquelle und eine feste,
+  kalibrierte Schwelle geklärt werden.
+- **Lokale Daten.** SuperMAG-Zeitreihen und die Phase-2-Gewichte bleiben lokal unter `/tmp/omni`
+  (`supermag-phase2-models.json`); im Repository steht nur die aggregierte JSON.
+
+**Reproduktion:**
+
+```bash
+# Zusätzlich zu Phase 1: OMNI 2001-2018 und SuperMAG-Onset-Listen nach /tmp/omni laden
+node scripts/fetch-supermag.mjs /tmp/omni 2001-2018
+node --experimental-strip-types scripts/compare-supermag-phase2.mts /tmp/omni
+```
+
+Ausgabe: `public/data/validation-supermag-phase2.json`. Der Lauf dauert wegen des Trainings auf
+13 Jahren etwa 10–11 Minuten.
