@@ -647,3 +647,129 @@ doi:10.5285/fa592594-93e0-4ee1-8268-b031ce21c3ca. Die Dateien sind feste Archivd
 Lauf liefert dieselben Zahlen. Der Vergleich mit der Modellgrenze des diffusen Polarlichts (m = 2)
 steht im selben Skript und in derselben Ausgabedatei. Die AACGM-Baseline und die CGM-Ergebnisse
 stehen nebeneinander in `coordinateComparison`.
+
+## Phase 1: SuperMAG-Magnetometer im Wahrscheinlichkeitsmodell (2001 Training, 2002–2004 Test)
+
+Offline-Vergleich des heutigen Solarwind-Modells (A) mit drei Erweiterungen um SuperMAG-Daten.
+Training ist wie bisher nur 2001 (OMNI 5-min, AL-Onsets). Geprüft wird auf 2002–2004 außerhalb
+des Trainings gegen AL-Onsets und die SuperMAG-Onset-Liste (Newell & Gjerloev 2011).
+
+**Kurzfassung:**
+
+- Die Pipeline reproduziert die Baseline exakt: Gewichte max. Abweichung 0, Bias 0,000003; auf
+  allen 315 501 Testschritten ergeben sich dieselben Werte wie bisher (AUC 0,8182/0,8033,
+  Trefferquote 33,97 %/34,07 %).
+- Bei fester Schwelle 0,5 steigt die Trefferquote mit Magnetometerdaten von 34,0 % auf 38,3–38,4 %
+  (AL) bzw. von 34,1 % auf 37,5–38,0 % (SML). Gleichzeitig steigen aber Alarmvolumen und
+  Fehlalarm-Episoden. Das ist kein sauberer Gewinn.
+- Bei **gleichem Alarmvolumen** bleibt die Trefferquote praktisch gleich (AL 34,0 % gegenüber
+  33,5–34,0 %, SML 34,1 % gegenüber 33,1–33,7 %). Die Fehlalarm-Episoden pro Tag sinken leicht
+  (AL 0,313 gegenüber 0,273–0,282, SML 0,274 gegenüber 0,249–0,256). AUC und Brier-Score werden
+  etwas besser.
+- **Befund:** Der Gewinn ist klein. Die Varianten C (MLT-Sektoren) und D (+WINDMI) sind am besten,
+  aber der Unterschied zu A ist gering. Die Phase-1-Abbruchregel (kein klarer Gewinn) ist damit
+  nicht erfüllt; das Live-Modell bleibt unverändert. Vor einem Einbau sind mehr Trainingsjahre und
+  eine echte Kalibrierung nötig (Phase 2).
+
+**Daten und Methode:**
+
+- SuperMAG 1-min: SML, SMU, SME, SMLmlt, SMUmlt, Stationsanzahl sowie SMLr/SMLrmlt und
+  SMUr/SMUrmlt (24 MLT-Sektoren mit je 3 h MLT-Fenster, Newell & Gjerloev 2014).
+- Aggregation auf 5 min: Der Wert bei Zeitpunkt T nutzt die 1-min-Werte in (T − 5 min, T], ist
+  also kausal. Fehlende 5-min-Bins bleiben fehlend; rollende Mittel brauchen mindestens 60 %
+  gültige Werte.
+- SuperMAG-Daten wurden nur lokal nach `/tmp/omni` geladen und nicht ins Repository übernommen
+  (SuperMAG Rules of the Road). Auch die trainierten Gewichte liegen nur lokal
+  (`/tmp/omni/supermag-models.json`); die öffentliche JSON enthält nur aggregierte Kennzahlen.
+- WINDMI mit nominellen Parametern wie in der Live-App, durchgehend 2001–2004 aus dem Nullzustand.
+  Die ersten 12 h 2001 gelten als Aufwärmphase.
+- Gemeinsames Testset: alle Varianten werden auf denselben 314 306 von 315 501 Testschritten
+  ausgewertet, auf denen alle 24 Merkmale (Solarwind, SuperMAG, WINDMI) endlich sind (99,6 %).
+- Merkmale:
+  - A (10): die bisherigen Solarwind-Merkmale.
+  - B (+7): SML aktuell, SML-Mittel 30/60/180 min, SMU- und SME-Mittel 60 min, SML-Änderung
+    (Mittel der letzten 15 min minus Mittel der 15 min davor).
+  - C (+5): SML-Mittel 60 min in Nacht-, Abend-, Morgen- und Tagsektor sowie Nacht minus Tag.
+  - D (+2): WINDMI-Modell-AL und SML minus WINDMI-AL.
+- Training: logistische Regression mit denselben Einstellungen wie bei A (L2 0,001, Lernrate 0,5,
+  1500 Epochen), Standardisierung nur aus dem Training. Keine Abstimmung auf 2002–2004.
+- `Treffer ≥ 15 min`: Anteil der Onsets mit mindestens einem Alarm 15–60 min vor dem Onset.
+  Alarme unter 15 min Vorlauf zählen hier nicht, damit ein Nowcast nicht als Vorhersage zählt.
+- Gleiches Alarmvolumen: Schwelle je Variante so gewählt, dass sie auf dem Testset gleich viele
+  Alarm-Schritte erzeugt wie A bei 0,5. Die Schwelle ist auf Testdaten gewählt und dient nur dem
+  relativen Vergleich.
+
+**Datenumfang:**
+
+| Jahr | OMNI-5-min-Zeilen | SuperMAG-5-min-Zeilen | AL-Onsets | SML-Onsets | Basissamples |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2001 | 105 119 | 105 095 | 1 253 | 1 568 | 105 071 |
+| 2002 | 105 119 | 104 405 | 1 443 | 1 936 | 105 071 |
+| 2003 | 105 119 | 104 890 | 3 057 | 3 637 | 105 071 |
+| 2004 | 105 407 | 105 359 | 1 755 | 2 159 | 105 359 |
+
+Trainingsumfang: A 105 071, B/C 105 046, D 104 950 Samples. Testset gesamt 315 501, gemeinsames
+Testset 314 306 Samples (AL 6 255, SML 7 732 auswertbare Onsets).
+
+**Ergebnis bei Schwelle 0,5 (gemeinsames Testset):**
+
+| Variante | AUC AL | Brier AL | Treffer AL | Treffer ≥ 15 min AL | Fehlalarm-Ep./Tag AL | AUC SML | Brier SML | Treffer SML | Treffer ≥ 15 min SML | Fehlalarm-Ep./Tag SML |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A Solarwind | 0,8177 | 0,1348 | 33,97 % | 30,01 % | 0,313 | 0,8029 | 0,1487 | 34,07 % | 29,53 % | 0,274 |
+| B + SML/SMU/SME | 0,8206 | 0,1327 | 38,43 % | 34,56 % | 0,340 | 0,8045 | 0,1469 | 38,04 % | 33,72 % | 0,318 |
+| C + MLT-Sektoren | 0,8219 | 0,1328 | 37,95 % | 34,13 % | 0,329 | 0,8045 | 0,1476 | 37,48 % | 33,10 % | 0,299 |
+| D + WINDMI | 0,8221 | 0,1326 | 38,27 % | 34,60 % | 0,338 | 0,8048 | 0,1473 | 37,74 % | 33,39 % | 0,309 |
+
+Die höhere Trefferquote bei 0,5 kommt vor allem von mehr Alarmen: TPR/FPR AL 18,93 %/2,66 %
+(A) gegenüber 22,25–22,93 %/2,98–3,21 % (B–D); SML 17,83 %/2,51 % gegenüber 20,64–21,47 %/
+2,89–3,06 %. Median-Vorlaufzeit bleibt in allen Varianten 56 min.
+
+**Ergebnis bei gleichem Alarmvolumen (314 306 Alarm-Schritte wie A bei 0,5):**
+
+| Variante | Schwelle | AUC AL | Brier AL | Treffer AL | Treffer ≥ 15 min AL | Fehlalarm-Ep./Tag AL | AUC SML | Brier SML | Treffer SML | Treffer ≥ 15 min SML | Fehlalarm-Ep./Tag SML |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A Solarwind | 0,5000 | 0,8177 | 0,1348 | 33,97 % | 30,01 % | 0,313 | 0,8029 | 0,1487 | 34,07 % | 29,53 % | 0,274 |
+| B + SML/SMU/SME | 0,5487 | 0,8206 | 0,1327 | 33,49 % | 29,91 % | 0,282 | 0,8045 | 0,1469 | 33,07 % | 29,37 % | 0,256 |
+| C + MLT-Sektoren | 0,5363 | 0,8219 | 0,1328 | 34,00 % | 30,47 % | 0,273 | 0,8045 | 0,1476 | 33,51 % | 29,40 % | 0,249 |
+| D + WINDMI | 0,5380 | 0,8221 | 0,1326 | 34,02 % | 30,47 % | 0,276 | 0,8048 | 0,1473 | 33,69 % | 29,44 % | 0,250 |
+
+**Jahreswerte (Schwelle 0,5, gleiches gemeinsames Testset):**
+
+- Der Gewinn ist nicht in allen Jahren gleich. 2004 liegt B bei der AUC leicht unter A
+  (AL 0,8197 gegenüber 0,8218, SML 0,8136 gegenüber 0,8176); C und D bleiben darüber
+  (AL 0,8241 bzw. 0,8245, SML 0,8154).
+- 2003 bringt den größten Effekt: Trefferquote AL 40,3 % (A) gegenüber 44,4–45,6 % (B–D).
+- Die Trefferquote ≥ 15 min steigt in allen Jahren und Varianten. Im Jahr 2004 zum Beispiel
+  AL von 22,86 % (A) auf 26,23–26,62 % (B–D).
+
+**Grenzen und Einordnung:**
+
+- **SML ist Merkmal und Zieldefinition.** Die SML-Onset-Liste basiert auf SML. Ergebnisse gegen
+  SML sind deshalb nicht unabhängig; die AL-Ergebnisse und die getrennte 15-min-Vorlauf-Auswertung
+  sind aussagekräftiger.
+- **Kleiner Effekt.** Die AUC steigt um 0,001–0,004, der Brier-Score sinkt um 0,001–0,002. Bei
+  gleichem Alarmvolumen bleiben die Trefferquoten fast identisch; der sichtbare Nutzen sind
+  etwas weniger Fehlalarm-Episoden.
+- **Schwelle auf Testdaten.** Die gleiche Alarmzahl wurde über eine auf 2002–2004 gewählte
+  Schwelle erzwungen. Für einen späteren Einbau muss die Schwelle auf Trainings-/Validierungsdaten
+  festgelegt und auf einem unabhängigen Testjahr geprüft werden.
+- **Nur 2001 als Training.** Wie die Baseline kennt auch B–D nur ein Jahr. Mehr Trainingsjahre
+  (Phase 2) sind nötig, bevor ein Mehrwert belastbar ist.
+- **Keine Live-Daten.** SuperMAG liefert keine Echtzeitdaten und verlangt Login; die Rohdaten
+  dürfen nicht weitergegeben werden. Phase 1 ist daher rein offline. Für Live-Magnetometer ist
+  eine öffentliche Near-Real-Time-Quelle oder ein Proxy nötig (offen).
+- **Datenlücken.** 0,4 % der Testschritte haben unvollständige Magnetometer- oder WINDMI-Werte
+  und gehen im gemeinsamen Testset verloren. WINDMI startet 2001 aus dem Nullzustand.
+
+**Reproduktion:**
+
+```bash
+# 1. OMNI 2001-2004 und SuperMAG-Onset-Listen nach /tmp/omni laden (Befehle in README)
+# 2. SuperMAG-Indizes 2001-2004 lokal laden und auf 5 min aggregieren (ca. 5 min)
+node scripts/fetch-supermag.mjs /tmp/omni
+# 3. Varianten A-D trainieren und auf 2002-2004 vergleichen
+node --experimental-strip-types scripts/compare-supermag.mts /tmp/omni
+```
+
+Ausgabe: `public/data/validation-supermag.json`; trainierte Gewichte nur lokal unter
+`/tmp/omni/supermag-models.json`.

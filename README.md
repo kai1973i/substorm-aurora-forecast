@@ -87,6 +87,17 @@ die GEM-Reproduktion wird im Browser aus den mitgelieferten OMNI-Daten berechnet
 - `scripts/compare-sml-al.mjs`: trainiert die SML-Onset-Variante auf 2001 und vergleicht sie mit dem
   AL-Modell auf 2002–2004; Ausgabe `public/data/validation-sml-model.json` und
   `src/lib/probabilistic-model-sml.json` (nicht in der App verwendet).
+- `scripts/fetch-supermag.mjs` (Phase 0): lädt SuperMAG-Indizes 2001–2004 (SML, SMU, SME,
+  SMLmlt, SMUmlt, Stationsanzahl, SMLr/SMLrmlt und SMUr/SMUrmlt mit 24 MLT-Sektoren) über die
+  SuperMAG-Web-Service-API und aggregiert sie lokal und kausal auf 5-Minuten-Werte
+  (`/tmp/omni/supermag_5min_YYYY.csv`). Wegen der SuperMAG Rules of the Road werden diese Daten
+  nicht ins Repository übernommen.
+- `scripts/compare-supermag.mts` (Phase 1): trainiert die Varianten A (Solarwind), B (+SML/SMU/SME),
+  C (+MLT-Sektoren) und D (+WINDMI-Abweichung) auf 2001 und vergleicht sie auf 2002–2004 gegen
+  AL- und SML-Onsets; Ausgabe `public/data/validation-supermag.json`. Die öffentliche JSON enthält
+  nur aggregierte Kennzahlen; die Gewichte liegen lokal unter `/tmp/omni/supermag-models.json`.
+  Ergebnis: kleiner Gewinn bei gleichem Alarmvolumen (etwas weniger Fehlalarm-Episoden, AUC
+  +0,001–0,004); das Live-Modell bleibt unverändert. Details in VALIDATION.md.
 - `scripts/check-oval-ovation.mjs`: vergleicht das Live-Oval aus `getLiveForecast`
   (`src/lib/live.ts`) mit NOAA OVATION (Wahrscheinlichkeitsraster, 1° geografisch). Ausgabe
   `public/data/validation-oval-live.json`, Bericht in [VALIDATION.md](VALIDATION.md).
@@ -126,6 +137,18 @@ node scripts/validate-live.mjs /tmp/omni
 node scripts/compare-sml-al.mjs /tmp/omni
 ```
 
+Phase 0/1 (SuperMAG-Magnetometer, nur lokal):
+
+```bash
+node scripts/fetch-supermag.mjs /tmp/omni
+node --experimental-strip-types scripts/compare-supermag.mts /tmp/omni
+```
+
+Für Phase 1 werden zusätzlich `omni_YYYY.csv`, `al1m_YYYY.csv` und `sml_newell_YYYY.txt` für
+2001–2004 in `/tmp/omni` benötigt (Befehle oben). Der Download der SuperMAG-Indizes dauert etwa
+5 Minuten. Standard-Logon ist das öffentliche Beispiel `superhapi`; mit eigener SuperMAG-Kennung:
+`SUPERMAG_LOGON=... node scripts/fetch-supermag.mjs /tmp/omni`.
+
 Die GEM-Datei `public/data/gem-2000-10.json` enthält 5-Minuten-Mittel von OMNI 1-min
 (3.–7. Oktober 2000) mit den Spalten `by, bz, v, vx, n, T, al, symh`.
 
@@ -146,6 +169,9 @@ erzeugt. Das Skript lädt die IMAGE-FUV-WIC-Grenzen und die OMNI-5-min-Daten der
   gegen AL- und SML-Onsets (siehe VALIDATION.md). Bei Schwelle 0,5 werden nur etwa 34 % der
   Onsets erkannt; niedrigere Schwellen erhöhen die Trefferquote, aber auch die Fehlalarme.
   Ein auch auf SML-Onsets trainiertes Modell hat dieselbe Rangordnungsgüte (AUC 0,818/0,803).
+  Der Offline-Test mit SuperMAG-Magnetometerdaten (Phase 1) verbessert die AUC nur um 0,001–0,004
+  und senkt bei gleichem Alarmvolumen die Fehlalarm-Episoden pro Tag leicht (z. B. AL 0,313 →
+  0,273–0,282). Er ist nicht in der Live-App aktiv; SuperMAG liefert keine Echtzeitdaten.
 - Das Polarlicht-Oval (Breite/MLT) ist eine statistische Klimatologie für die Nordhalbkugel,
   gesteuert vom WINDMI-Modell-AL (nicht beobachtetem AL) und begrenzt auf 18–650 nT. Es wurde in
   einer Live-Stichprobe gegen NOAA OVATION und an sieben Tagen (2000–2002) gegen IMAGE-FUV-WIC-
