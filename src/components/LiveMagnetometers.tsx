@@ -172,7 +172,7 @@ export default function LiveMagnetometers() {
   const bothEmpty = data !== null && data.fmi.stations.length === 0 && data.usgs.stations.length === 0;
 
   return (
-    <section id="magnetometer">
+    <section id="magnetometer" role="tabpanel" aria-labelledby="tab-magnetometer">
       <div className="section-head">
         <div>
           <h2>Live-Magnetometer: Finnland und Alaska</h2>

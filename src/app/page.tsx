@@ -69,7 +69,19 @@ function outlookText(p: number): string {
   return "Die Wahrscheinlichkeit für einen Substurm ist in diesem Fenster deutlich erhöht.";
 }
 
+const TABS = [
+  { id: "live", label: "Live-Vorhersage" },
+  { id: "magnetometer", label: "Live-Magnetometer" },
+  { id: "gem", label: "GEM-Reproduktion 2000" },
+  { id: "methode", label: "Methodik" },
+  { id: "grenzen", label: "Grenzen" },
+  { id: "quellen", label: "Quellen" },
+] as const;
+
+type TabId = (typeof TABS)[number]["id"];
+
 export default function Home() {
+  const [tab, setTab] = useState<TabId>("live");
   const [live, setLive] = useState<LiveForecast | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [liveLoading, setLiveLoading] = useState(true);
@@ -153,17 +165,26 @@ export default function Home() {
         <span className="badge">Kein operationeller Warndienst</span>
       </header>
 
-      <nav className="toc">
-        <a href="#live">Live-Vorhersage</a>
-        <a href="#magnetometer">Live-Magnetometer</a>
-        <a href="#gem">GEM-Reproduktion 2000</a>
-        <a href="#methode">Methodik</a>
-        <a href="#grenzen">Grenzen</a>
-        <a href="#quellen">Quellen</a>
+      <nav className="tabs" role="tablist" aria-label="Themen">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls={`panel-${t.id}`}
+            className={`tab${tab === t.id ? " active" : ""}`}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
       </nav>
 
       {/* ---------------- LIVE ---------------- */}
-      <section id="live">
+      {tab === "live" ? (
+      <section id="live" role="tabpanel" aria-labelledby="tab-live">
         <div className="section-head">
           <div>
             <h2>Live-Vorhersage</h2>
@@ -182,8 +203,8 @@ export default function Home() {
 
         {liveError ? (
           <div className="alert error">
-            {liveError}. Die Live-Daten sind derzeit nicht erreichbar. Die GEM-Reproduktion unten
-            bleibt verfügbar.
+            {liveError}. Die Live-Daten sind derzeit nicht erreichbar. Die GEM-Reproduktion im Tab
+            „GEM-Reproduktion 2000“ bleibt verfügbar.
           </div>
         ) : null}
 
@@ -335,6 +356,7 @@ export default function Home() {
                 </div>
                 <div className="card">
                   <h3>Grenzen nach magnetischer Ortszeit</h3>
+                  <div className="table-scroll">
                   <table>
                     <thead>
                       <tr>
@@ -355,6 +377,7 @@ export default function Home() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                   <p className="muted" style={{ marginTop: 10 }}>
                     Erwartete Erdezeit: {fmtTime(live.oval.earthTime)}
                     {live.delayMinutes !== null
@@ -414,6 +437,7 @@ export default function Home() {
             {drivers.length > 0 ? (
               <details>
                 <summary>Was treibt die Wahrscheinlichkeit? (größte Beiträge)</summary>
+                <div className="table-scroll">
                 <table>
                   <thead>
                     <tr>
@@ -437,6 +461,7 @@ export default function Home() {
                     ))}
                   </tbody>
                 </table>
+                </div>
                 <p className="muted">
                   Positive Beiträge erhöhen die Wahrscheinlichkeit, negative senken sie. Die
                   Standardisierung nutzt Mittelwert und Streuung der Trainingsdaten (2001).
@@ -451,11 +476,13 @@ export default function Home() {
           </>
         ) : null}
       </section>
+      ) : null}
 
-      <LiveMagnetometers />
+      {tab === "magnetometer" ? <LiveMagnetometers /> : null}
 
       {/* ---------------- GEM ---------------- */}
-      <section id="gem">
+      {tab === "gem" ? (
+      <section id="gem" role="tabpanel" aria-labelledby="tab-gem">
         <div className="section-head">
           <div>
             <h2>GEM-Reproduktion: Sturm vom 3.–7. Oktober 2000</h2>
@@ -480,6 +507,7 @@ export default function Home() {
             <div className="two-col">
               <div className="card">
                 <h3>Kennzahlen gegen beobachtetes AL</h3>
+                <div className="table-scroll">
                 <table>
                   <thead>
                     <tr>
@@ -511,6 +539,7 @@ export default function Home() {
                     </tr>
                   </tbody>
                 </table>
+                </div>
                 <p className="muted" style={{ marginTop: 10 }}>
                   Veröffentlichte Referenz für diesen Sturm: ARV {fmtNum(gem.published.arvNominalRectified, 2)} mit
                   physikalischen Nominellwerten und {fmtNum(gem.published.arvOptimizedRectified, 2)} mit optimierten
@@ -563,9 +592,11 @@ export default function Home() {
           </>
         ) : null}
       </section>
+      ) : null}
 
       {/* ---------------- METHODE ---------------- */}
-      <section id="methode">
+      {tab === "methode" ? (
+      <section id="methode" role="tabpanel" aria-labelledby="tab-methode">
         <h2>Methodik</h2>
         <div className="two-col">
           <div className="card">
@@ -703,9 +734,11 @@ export default function Home() {
           </ul>
         </div>
       </section>
+      ) : null}
 
       {/* ---------------- GRENZEN ---------------- */}
-      <section id="grenzen">
+      {tab === "grenzen" ? (
+      <section id="grenzen" role="tabpanel" aria-labelledby="tab-grenzen">
         <h2>Grenzen und Einordnung</h2>
         <div className="card">
           <ul className="tight">
@@ -771,9 +804,11 @@ export default function Home() {
           </ul>
         </div>
       </section>
+      ) : null}
 
       {/* ---------------- QUELLEN ---------------- */}
-      <section id="quellen">
+      {tab === "quellen" ? (
+      <section id="quellen" role="tabpanel" aria-labelledby="tab-quellen">
         <h2>Quellen</h2>
         <div className="card">
           <ol className="refs">
@@ -905,6 +940,7 @@ export default function Home() {
           </ol>
         </div>
       </section>
+      ) : null}
 
       <footer>
         <p>

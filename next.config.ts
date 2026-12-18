@@ -5,6 +5,7 @@ const isPages = process.env.GITHUB_PAGES === "true";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  allowedDevOrigins: ["*.freebuff.site", "**.freebuff.site", "*.agent37.app", "**.agent37.app"],
   ...(isPages
     ? {
         output: "export" as const,

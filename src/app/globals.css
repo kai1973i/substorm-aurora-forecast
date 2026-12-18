@@ -77,20 +77,39 @@ h3 {
   background: rgba(255, 204, 102, 0.08);
 }
 
-nav.toc {
+nav.tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  font-size: 0.9rem;
+  gap: 6px;
   margin: 14px 0 22px;
-  padding: 10px 14px;
+  padding: 6px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--panel);
 }
 
+.tab {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.tab:hover {
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.tab.active {
+  color: var(--accent);
+  background: rgba(110, 168, 255, 0.12);
+  border-color: var(--accent);
+}
+
 section {
-  margin-top: 34px;
+  margin-top: 0;
 }
 
 .section-head {
@@ -369,6 +388,11 @@ section {
   color: var(--muted);
   border: 1px dashed var(--border);
   border-radius: 12px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
 }
 
 table {
