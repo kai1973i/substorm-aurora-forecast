@@ -319,8 +319,8 @@ export default function Home() {
                   unit="nT"
                   ariaLabel="Bz und WINDMI Modell-AL der letzten Stunden"
                   series={[
-                    { name: "Bz (nT)", color: "var(--violet)", values: liveChart.bz },
-                    { name: "WINDMI AL (nT)", color: "var(--accent)", values: liveChart.al },
+                    { name: "Bz (nT) · linke Achse", color: "var(--violet)", values: liveChart.bz, axis: "left" },
+                    { name: "WINDMI AL (nT) · rechte Achse", color: "var(--accent)", values: liveChart.al, axis: "right" },
                   ]}
                 />
               </div>
