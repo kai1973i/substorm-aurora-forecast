@@ -20,23 +20,30 @@ https://kai1973i.github.io/substorm-aurora-forecast/
 
 Der Workflow `.github/workflows/deploy.yml` baut die App bei jedem Push auf `main` als
 statische Seite (`output: "export"`, `basePath` = Repository-Name) und veröffentlicht sie
-über GitHub Pages. Die Live-Daten holt der Browser direkt von NOAA SWPC (CORS erlaubt);
-die GEM-Reproduktion wird im Browser aus den mitgelieferten OMNI-Daten berechnet.
+über GitHub Pages. Die Live-Daten holt der Browser direkt von NOAA SWPC sowie für die
+Magnetometer von FMI und USGS (alle mit CORS); die GEM-Reproduktion wird im Browser aus den
+mitgelieferten OMNI-Daten berechnet.
 
 ## Was die App zeigt
 
 1. **Live-Vorhersage** (clientseitig, NOAA SWPC): NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE (L1).
-   - Wahrscheinlichkeit eines Substurm-Onsets in den nächsten 60 min (logistische Regression).
+   - Klarer **Substurm-Ausblick** mit Wahrscheinlichkeit für das 60-Minuten-Fenster nach Ankunft
+     des aktuellen Sonnenwinds an der Erde, Ankunftszeit und Prognosefenster in UTC.
    - WINDMI-Modell-AL (Aktuell, Minimum, erkannte Onsets) und Laufzeit L1 → Erde.
    - Polarlicht-Oval (Breite MLAT und MLT) aus dem Modell-AL mit dem Feldstein-Starkov-Modell
      (Starkov 1994a; Sigernes et al. 2011), für die erwartete Erdezeit (L1-Laufzeit berücksichtigt).
    - Diagramm Bz und Modell-AL der letzten ~7 h.
-2. **GEM-Reproduktion 3.–7. Oktober 2000** (clientseitig): WINDMI mit nominellen Parametern
+2. **Live-Magnetometer** (clientseitig, FMI und USGS): 1-Minuten-X-Werte aus Finnland
+   (FMI Open Data WFS, CC BY 4.0) und Alaska (USGS Geomagnetism Web Service, Public Domain),
+   2-Stunden-Kurven mit Stationsauswahl, ΔX gegen den Median der ersten 10 Minuten und
+   automatischer Aktualisierung alle 2 Minuten. Reine Anzeige; nicht Teil des Modells.
+   Quellenprüfung in [VALIDATION.md](VALIDATION.md).
+3. **GEM-Reproduktion 3.–7. Oktober 2000** (clientseitig): WINDMI mit nominellen Parametern
    (Mays et al. 2009) und gleichgerichteter v·Bs-Kopplung gegen beobachtetes AL (OMNI 5-min).
    Angepasst wurde nichts. Gemessen: ARV 0,484, Korrelation 0,764, RMSE 223,7 nT (gesamt);
    veröffentlichte Referenz für diesen Sturm: ARV 0,78 (Nominellwerte) bzw. 0,58 (optimiert),
    Horton et al. (2005). λ_AL = 3275 A/nT (Spencer et al. 2009).
-3. **Prüfung der Live-Vorhersage 2002–2004** (siehe [VALIDATION.md](VALIDATION.md)): Rücktest der
+4. **Prüfung der Live-Vorhersage 2002–2004** (siehe [VALIDATION.md](VALIDATION.md)): Rücktest der
    Wahrscheinlichkeitsvorhersage auf OMNI-5-min-Daten gegen AL-Onsets (Newell & Gjerloev-Kriterien)
    und die offizielle SML-Onset-Liste von SuperMAG. Bei Schwelle 0,5 (2002–2004): 34,0 % der
    AL-Onsets und 34,1 % der SML-Onsets mit mindestens einem Alarm in den 60 min davor erkannt;
@@ -44,13 +51,13 @@ die GEM-Reproduktion wird im Browser aus den mitgelieferten OMNI-Daten berechnet
    Bei Schwelle 0,3: 61,8 % (AL) bzw. 60,5 % (SML) erkannt, aber mehr Fehlalarme.
    Eine auf SML-Onsets trainierte Modellvariante hat dieselbe Rangordnungsgüte (AUC 0,818 gegen AL,
    0,803 gegen SML); bei gleichem Alarmvolumen sind beide Modelle praktisch gleich.
-4. **Abgleich des Polarlicht-Ovals mit NOAA OVATION** (siehe [VALIDATION.md](VALIDATION.md)):
+5. **Abgleich des Polarlicht-Ovals mit NOAA OVATION** (siehe [VALIDATION.md](VALIDATION.md)):
    Live-Stichprobe am 18.12.2026 bei ruhiger Aktivität (|AL| 57 nT). Bei Schwelle 10 % liegt die
    äquatorwärtige OVATION-Grenze im Mittel 4,5° weiter äquatorwärts als das Modell, die polwärtige
    Grenze passt besser (mittlere Abweichung −0,9°); OVATION ist 3,6° breiter. Bei 20 % stimmen die Nachtgrenzen
    auf etwa 1° überein, bei 5 % ist OVATION 8,4° breiter. Das Ergebnis hängt stark von der
    Wahrscheinlichkeitsschwelle ab.
-5. **Abgleich des Polarlicht-Ovals mit Satellitengrenzen** (siehe [VALIDATION.md](VALIDATION.md)):
+6. **Abgleich des Polarlicht-Ovals mit Satellitengrenzen** (siehe [VALIDATION.md](VALIDATION.md)):
    an 7 ausgewählten Tagen aus 2000–2002 (3 Sturmtage, 3 ruhige Tage, GEM-Referenztag 3.10.2000)
    gegen IMAGE-FUV-WIC-Grenzen (Version 2), 3 167 Zeitpunkte und 29 904 MLT-Sektoren. Satellit und
    Modell werden in CGM verglichen; die WIC-Grenzen werden von AACGM nach CGM umgerechnet. Die
@@ -61,7 +68,7 @@ die GEM-Reproduktion wird im Browser aus den mitgelieferten OMNI-Daten berechnet
    Polarlicht ein. Gegen die Modellgrenze des diffusen Polarlichts (Feldstein-Starkov, m = 2)
    sinkt die äquatorwärtige Abweichung von −5,3° auf −1,7° (MAE 5,6° auf 3,0°); an ruhigen Tagen
    passt sie fast genau, an Sturmtagen bleibt ein Rest von 1,8° bis 4,4°.
-6. **Methodik, Grenzen, Quellen** mit Links zu den Studien und Datensätzen.
+7. **Methodik, Grenzen, Quellen** mit Links zu den Studien und Datensätzen.
 
 ## Rechenkern
 
@@ -82,6 +89,9 @@ die GEM-Reproduktion wird im Browser aus den mitgelieferten OMNI-Daten berechnet
   die Reproduktion im Browser.
 - `src/lib/live.ts`: holt und verschmilzt die SWPC-Dateien im Browser, bildet 5-Minuten-Mittel,
   führt WINDMI und das Wahrscheinlichkeitsmodell aus. Cache 45 s.
+- `src/lib/magnetometer.ts`: holt FMI-WFS- und USGS-Magnetometerdaten im Browser, bildet ΔX und
+  die 10-Minuten-Änderung. Anzeige in `src/components/LiveMagnetometers.tsx` (Aktualisierung alle
+  2 Minuten). Die Daten sind vorläufig und fließen nicht in das Prognosemodell ein.
 - `scripts/validate-live.mjs`: Rücktest der Live-Vorhersage auf OMNI-5-min (2002–2004) gegen AL- und
   SML-Onsets; Ausgabe `public/data/validation-live.json`, Bericht `VALIDATION.md`.
 - `scripts/compare-sml-al.mjs`: trainiert die SML-Onset-Variante auf 2001 und vergleicht sie mit dem
@@ -181,7 +191,8 @@ erzeugt. Das Skript lädt die IMAGE-FUV-WIC-Grenzen und die OMNI-5-min-Daten der
 ## Grenzen
 
 - Modelle sind probabilistisch bzw. stark vereinfacht; keine Garantie für einzelne Substürme.
-- Ein Teil der Substürme ist intern ausgelöst (Horton et al. 2003: ca. 40 %).
+- Der Substurm-Ausblick nennt ein 60-Minuten-Fenster nach Ankunft des Sonnenwinds, keinen genauen
+  Onset-Zeitpunkt. Ein Teil der Substürme ist intern ausgelöst (Horton et al. 2003: ca. 40 %).
 - WINDMI trifft beobachtete Onsets nur zu etwa 32 % (Adhya et al. 2025) und unterschätzt
   starke AL-Spitzen.
 - Onset-Listen verschiedener Verfahren stimmen oft zu weniger als 50 % überein (Lao et al. 2024).
@@ -195,6 +206,9 @@ erzeugt. Das Skript lädt die IMAGE-FUV-WIC-Grenzen und die OMNI-5-min-Daten der
   dieser kleine Gewinn in der Gesamtauswertung erhalten (AL-Treffer 31,67 % → 32,44–32,84 %,
   SML 29,33 % → 30,18–30,58 % bei gleichem Alarmvolumen), schwankt aber in Einzeljahren. Er ist
   nicht in der Live-App aktiv; SuperMAG liefert keine Echtzeitdaten.
+- Die Live-Magnetometer (FMI, USGS) sind vorläufig und nur eine Anzeige der lokalen magnetischen
+  Unruhe (ΔX). Sie sind kein Onset-Nachweis und nicht im Modell. Die Abdeckung ist auf Finnland
+  und Alaska begrenzt.
 - Das Polarlicht-Oval (Breite/MLT) ist eine statistische Klimatologie für die Nordhalbkugel,
   gesteuert vom WINDMI-Modell-AL (nicht beobachtetem AL) und begrenzt auf 18–650 nT. Es wurde in
   einer Live-Stichprobe gegen NOAA OVATION und an sieben Tagen (2000–2002) gegen IMAGE-FUV-WIC-

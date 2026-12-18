@@ -869,9 +869,10 @@ A: 0,500058 · B: 0,518342 · C: 0,512467 · D: 0,518235.
   2016–2018 ist zeitlich getrennt und wurde nicht für die Schwellenwahl benutzt.
 - **SML ist Merkmal und Zieldefinition.** Die SML-Ergebnisse sind nicht unabhängig; AL und die
   15-min-Vorlauf-Auswertung sind wichtiger.
-- **Keine Live-Daten.** SuperMAG liefert keine Echtzeitdaten; die App nutzt weiter das bisherige
-  Solarwind-Modell. Für einen Einbau müssten erst eine Live-Magnetometerquelle und eine feste,
-  kalibrierte Schwelle geklärt werden.
+- **Keine Live-Daten aus SuperMAG.** SuperMAG liefert keine Echtzeitdaten. Die App zeigt
+  inzwischen Near-Real-Time-Magnetometer von FMI und USGS als reine Live-Anzeige; das
+  Phase-2-Modell bleibt offline und ist nicht in der Live-App aktiv. Für einen Modelleinbau
+  müssten erst eine feste, kalibrierte Schwelle und eine passende Lizenz geklärt werden.
 - **Lokale Daten.** SuperMAG-Zeitreihen und die Phase-2-Gewichte bleiben lokal unter `/tmp/omni`
   (`supermag-phase2-models.json`); im Repository steht nur die aggregierte JSON.
 
@@ -885,3 +886,41 @@ node --experimental-strip-types scripts/compare-supermag-phase2.mts /tmp/omni
 
 Ausgabe: `public/data/validation-supermag-phase2.json`. Der Lauf dauert wegen des Trainings auf
 13 Jahren etwa 10–11 Minuten.
+
+## Quellenprüfung: Near-Real-Time-Magnetometer (18.12.2026)
+
+Für die Live-Anzeige wurden öffentliche Magnetometerquellen auf Latenz, CORS und Lizenz geprüft.
+Die Messungen fanden am 18.12.2026 gegen 17:10–17:14 UTC statt. Die Latenz ist die Differenz
+zwischen dem letzten gültigen Messwert und der Abfragezeit. CORS wurde mit einem
+`Origin: https://example.com`-Header geprüft. Header und Bedingungen können sich ändern.
+
+| Quelle | Latenz und Auflösung (gemessen) | CORS | Lizenz | Bewertung |
+| --- | --- | --- | --- | --- |
+| **FMI Open Data WFS** (`opendata.fmi.fi/wfs`, `fmi::observations::magnetometer::simple`) | 1-min-Werte; letzter gültiger Wert 17:10 bei Abfrage 17:13 UTC, also etwa 3 min. 9 Stationen im Gebiet 20–30°E, 60–70°N (u. a. KEV, KIL, IVA, MAS, PEL, RAN, OUJ, MEK, HAN). | `Access-Control-Allow-Origin: *` | CC BY 4.0 | **Gewählt.** Direkt im Browser nutzbar, offene Lizenz. XML-Antwort mit `NaN`-Platzhaltern bis zur angefragten Endzeit; Filterung nötig. |
+| **USGS Geomagnetism Web Service** (`geomag.usgs.gov/ws/data/`) | 1-min-Werte; BRW und CMO 17:08, DED 17:09 bei Abfrage 17:12 UTC, also etwa 3–4 min. | `*` | US Public Domain | **Gewählt.** Drei Alaska-Stationen (BRW, CMO, DED) mit `elements=X` und `type=variation`. Kanadische Stationen (RES, YKC) lehnt die API mit HTTP 422 ab. |
+| **INTERMAGNET HAPI** (`imag-data.bgs.ac.uk/GIN_V1/hapi`) | 1-min-`reported`-Daten: HRN 17:08 (etwa 5 min), ABK und UPS 16:58 (etwa 15 min) bei Abfrage 17:13 UTC. | `*` | CC BY-NC 4.0, einzelne Institute mit eigenen Regeln | Technisch gut, aber **nur nicht-kommerziell**. HAPI weist Zeitfenster über `stopDate` mit Fehler 1405 ab; SOD meldete zuletzt 24.10.2026. Nicht eingebaut. |
+| **WDC Kyoto HAPI** (`wdc.kugi.kyoto-u.ac.jp/hapi`) | Dst stündlich, letzter Wert 16:29:30 bei Abfrage 17:12 UTC (etwa 43 min). AE (`min_ae`, `min_ae_realtime`) lieferte für Dezember 2026 keine Daten; historische AE-Daten (z. B. 2024) funktionieren. | `*` | Nur wissenschaftliche Nutzung; keine kommerziellen Anwendungen | Als Live-Quelle **nicht geeignet**. |
+| **GFZ Kp/Hp30 JSON-API** (`kp.gfz.de/app/json/`) | Hp30 letzter Wert 16:30 bei Abfrage 17:10 UTC (etwa 40 min), 30-min-Raster. | **Kein CORS-Header** (auch nicht bei OPTIONS) | CC BY 4.0 | Nur über Server-Proxy nutzbar. Kein Roh-Magnetometer, sondern ein Index. Nicht eingebaut. |
+| **ESA SWE MAG-SWE-DAN** | Dokumentation: 1-s-Daten, etwa 5 min Latenz. | `*`, aber HAPI-Capabilities antworten mit HTTP 401 | S2P-SWE-Datenbedingungen; Registrierung/Token nötig | **Nicht anonym nutzbar.** Nicht eingebaut. |
+| **TGO, SGO und IMAGE** | TGO-Realtime-Darstellungen öffentlich; ASCII-Digitaldaten passwortgeschützt. SGO-10-s-Datei ohne CORS; `space.fmi.fi`-Realtime-Textdatei ohne CORS. | Kein CORS bei `flux.phys.uit.no`, `space.fmi.fi`, `sgo.fi` | TGO/IG PAS/SOD teils CC BY-NC bzw. IMAGE-Regeln; FMI-Stationen CC BY 4.0 | Für eine statische Browser-App nicht direkt geeignet. FMI-Stationen werden über den FMI-WFS genutzt. |
+| **NRCan FDSN dataselect** | Aktuelles 10-min-Fenster (RES, UFX) lieferte HTTP 204, keine Daten. | `*` | Weitergabe ohne Erlaubnis eingeschränkt | Nicht empfohlen. |
+| **SuperMAG** | Keine Echtzeitdaten. | – | Rules of the Road: keine Weitergabe | Nur für die Offline-Phase 1/2. |
+
+NOAA SWPC bietet im JSON-Dienst kein Bodenmagnetometer; die GOES-Magnetometer sind
+weltraumgestützt, und Dst ist ein abgeleiteter Index. Beide ersetzen keine
+Bodenmagnetometer.
+
+**Entscheidung für die App:**
+
+- Die Live-Anzeige nutzt **FMI** (Finnland) und **USGS** (Alaska). Beide sind ohne Schlüssel
+  und ohne Proxy aus dem Browser abrufbar, haben eine offene Lizenz (CC BY 4.0 bzw. Public
+  Domain) und lagen am Prüftag bei etwa 3–4 Minuten Latenz.
+- `src/lib/magnetometer.ts` lädt die letzten 2 Stunden, bildet ΔX als X-Komponente minus dem
+  Median der ersten 10 Minuten und berechnet die Änderung der letzten 10 Minuten. Die FMI-Antwort
+  wird mit `DOMParser` gelesen; `NaN`-Werte und fehlende Stationen werden verworfen.
+- `src/components/LiveMagnetometers.tsx` zeigt beide Netze mit Stationsauswahl, 2-Stunden-Kurve,
+  Fehlermeldungen je Quelle und automatischer Aktualisierung alle 2 Minuten.
+- Die Magnetometer sind **nur Anzeige**. Sie fließen nicht in die Substurm-Wahrscheinlichkeit
+  oder in WINDMI ein. ΔX ist ein lokaler Unruhe-Indikator, kein Onset-Nachweis.
+- Pflicht zur Namensnennung: Finnish Meteorological Institute (CC BY 4.0) und USGS Geomagnetism
+  Program (Public Domain). Die Daten sind vorläufig; die App bleibt kein amtlicher Warndienst.

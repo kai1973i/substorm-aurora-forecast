@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import LineChart from "@/components/LineChart";
 import AuroralOvalChart from "@/components/AuroralOvalChart";
+import LiveMagnetometers from "@/components/LiveMagnetometers";
 import { getLiveForecast, type LiveForecast } from "@/lib/live";
 import { getGemReproduction, type GemResult } from "@/lib/gem";
 import { PROB_MODEL } from "@/lib/probabilistic";
@@ -48,6 +49,24 @@ function mltSectorLabel(mlt: number): string {
   if (mlt === 12) return "Mittag (12)";
   if (mlt === 18) return "Abend (18)";
   return `${String(mlt).padStart(2, "0")} MLT`;
+}
+
+function fmtWindow(startIso: string, endIso: string): string {
+  const a = new Date(startIso);
+  const b = new Date(endIso);
+  if (!Number.isFinite(a.getTime()) || !Number.isFinite(b.getTime())) return "–";
+  const sameDay =
+    a.getUTCFullYear() === b.getUTCFullYear() &&
+    a.getUTCMonth() === b.getUTCMonth() &&
+    a.getUTCDate() === b.getUTCDate();
+  if (sameDay) return `${fmtShortTime(startIso)}–${fmtShortTime(endIso)} UTC`;
+  return `${fmtTime(startIso)}–${fmtTime(endIso)}`;
+}
+
+function outlookText(p: number): string {
+  if (p < 0.15) return "Für dieses Fenster ist ein Substurm unwahrscheinlich.";
+  if (p < 0.35) return "Ein Substurm ist in diesem Fenster möglich, aber nicht sicher.";
+  return "Die Wahrscheinlichkeit für einen Substurm ist in diesem Fenster deutlich erhöht.";
 }
 
 export default function Home() {
@@ -104,6 +123,18 @@ export default function Home() {
       .slice(0, 5);
   }, [live]);
 
+  const outlook = useMemo(() => {
+    if (!live) return null;
+    const anchor = Date.parse(live.source.magLatest);
+    if (!Number.isFinite(anchor) || live.delayMinutes === null) return null;
+    const arrivalMs = anchor + live.delayMinutes * 60_000;
+    return {
+      arrival: new Date(arrivalMs).toISOString(),
+      start: new Date(arrivalMs).toISOString(),
+      end: new Date(arrivalMs + 60 * 60_000).toISOString(),
+    };
+  }, [live]);
+
   const prob = live?.probability?.probability ?? null;
   const cat = prob !== null ? probCategory(prob) : null;
   const v = PROB_MODEL.validation;
@@ -124,6 +155,7 @@ export default function Home() {
 
       <nav className="toc">
         <a href="#live">Live-Vorhersage</a>
+        <a href="#magnetometer">Live-Magnetometer</a>
         <a href="#gem">GEM-Reproduktion 2000</a>
         <a href="#methode">Methodik</a>
         <a href="#grenzen">Grenzen</a>
@@ -137,7 +169,8 @@ export default function Home() {
             <h2>Live-Vorhersage</h2>
             <p className="muted">
               NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE am L1-Punkt. Der Sonnenwind braucht bis zur
-              Erde etwa 30–60 Minuten.
+              Erde etwa 30–60 Minuten. Der Substurm-Ausblick nennt ein klares 60-Minuten-Fenster
+              nach Ankunft des aktuellen Sonnenwinds an der Erde.
             </p>
           </div>
           <div>
@@ -164,36 +197,72 @@ export default function Home() {
               <div className="alert warn">{live.warnings.join(" ")}</div>
             ) : null}
 
-            <div className="grid grid-3">
-              <div className="card">
-                <div className="card-label">Substurm-Onset in den nächsten 60 min</div>
-                {live.probability ? (
-                  <>
-                    <div className="big" style={{ color: cat?.color }}>
-                      {fmtNum(live.probability.percent, 1)} <small>%</small>
-                    </div>
-                    <div className="gauge">
-                      <div
-                        className="gauge-fill"
-                        style={{
-                          width: `${Math.max(2, Math.min(100, live.probability.percent))}%`,
-                          background: cat?.color,
-                        }}
-                      />
-                    </div>
-                    <div>
-                      Einstufung: <span className="pill">{cat?.label}</span>
-                    </div>
-                    <p className="muted" style={{ marginTop: 8 }}>
-                      Logistische Regression, trainiert auf 2001. Basisrate im Testjahr 2002:{" "}
-                      {fmtNum(v.baseRate * 100, 1)} %.
+            <div className="card forecast-hero">
+              <div className="forecast-grid">
+                <div>
+                  <div className="card-label">Substurm-Ausblick für die Erde · 60-Minuten-Fenster</div>
+                  {live.probability ? (
+                    <>
+                      <div className="big" style={{ color: cat?.color }}>
+                        {fmtNum(live.probability.percent, 1)} <small>%</small>
+                      </div>
+                      <div className="gauge">
+                        <div
+                          className="gauge-fill"
+                          style={{
+                            width: `${Math.max(2, Math.min(100, live.probability.percent))}%`,
+                            background: cat?.color,
+                          }}
+                        />
+                      </div>
+                      <div>
+                        Einstufung: <span className="pill">{cat?.label}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="muted">{live.probabilityError ?? "Nicht verfügbar."}</p>
+                  )}
+                </div>
+                <div>
+                  <h3 style={{ marginBottom: 4 }}>Ob und wann?</h3>
+                  {live.probability && outlook ? (
+                    <>
+                      <p className="outlook-line" style={{ color: cat?.color }}>
+                        {outlookText(live.probability.probability)}
+                      </p>
+                      <dl className="kv">
+                        <dt>Aktueller Sonnenwind (L1)</dt>
+                        <dd>{fmtTime(live.source.magLatest)}</dd>
+                        <dt>Ankunft an der Erde</dt>
+                        <dd>
+                          ca. {fmtTime(outlook.arrival)} (+{live.delayMinutes} min)
+                        </dd>
+                        <dt>Prognosefenster</dt>
+                        <dd>{fmtWindow(outlook.start, outlook.end)}</dd>
+                      </dl>
+                      <p className="muted" style={{ marginTop: 8 }}>
+                        Die Prozentzahl gilt für die 60 Minuten nach Ankunft des aktuellen
+                        Sonnenwinds an der Erde. Ein genauer Onset-Zeitpunkt lässt sich nicht
+                        vorhersagen. Das Modell erkennt Substürme irgendwo im Polarlichtoval,
+                        nicht an einem einzelnen Ort.
+                      </p>
+                      <p className="muted">
+                        Basisrate im Testjahr 2002: {fmtNum(v.baseRate * 100, 1)} % pro 60 Minuten.
+                        Werte über 35 % sind deutlich erhöht. Etwa 40 % der Substürme werden intern
+                        ausgelöst und sind aus dem Sonnenwind allein nicht vorhersagbar.
+                      </p>
+                    </>
+                  ) : (
+                    <p className="muted">
+                      Ohne Wahrscheinlichkeit und Laufzeit lässt sich derzeit kein Zeitfenster
+                      angeben.
                     </p>
-                  </>
-                ) : (
-                  <p className="muted">{live.probabilityError ?? "Nicht verfügbar."}</p>
-                )}
+                  )}
+                </div>
               </div>
+            </div>
 
+            <div className="grid grid-2" style={{ marginTop: 14 }}>
               <div className="card">
                 <div className="card-label">Deterministisch · WINDMI</div>
                 {live.windmi ? (
@@ -209,6 +278,11 @@ export default function Home() {
                       <dt>Laufzeit L1 → Erde</dt>
                       <dd>{live.delayMinutes ?? "–"} min</dd>
                     </dl>
+                    {live.delayMinutes !== null ? (
+                      <p className="muted" style={{ marginTop: 8 }}>
+                        Modell-AL am L1-Punkt; erreicht die Erde ca. +{live.delayMinutes} min später.
+                      </p>
+                    ) : null}
                   </>
                 ) : (
                   <p className="muted">Zu wenige Daten für den WINDMI-Lauf.</p>
@@ -294,9 +368,9 @@ export default function Home() {
                   </p>
                   <p className="muted">
                     Das Oval zeigt die typische Lage für diese Aktivität. Nach einem Substurm-Onset
-                    dehnt es sich aus. Die Onset-Wahrscheinlichkeit oben sagt, wie wahrscheinlich das
-                    in den nächsten 60 Minuten ist. Lokale Sichtbarkeit (Wolken, Tageslicht) ist darin
-                    nicht enthalten.
+                    dehnt es sich aus. Der Substurm-Ausblick oben nennt die Wahrscheinlichkeit für
+                    das 60-Minuten-Fenster nach Ankunft des Sonnenwinds an der Erde. Lokale
+                    Sichtbarkeit (Wolken, Tageslicht) ist darin nicht enthalten.
                   </p>
                 </div>
               </div>
@@ -331,6 +405,9 @@ export default function Home() {
                 WINDMI erkennt im Datenfenster (ca. 7 h) {live.windmi.onsets.length} Onset
                 {live.windmi.onsets.length === 1 ? "" : "s"} im Modell-AL, zuletzt vor{" "}
                 {live.windmi.onsets[live.windmi.onsets.length - 1].minutesAgo} min.
+                {live.delayMinutes !== null
+                  ? ` Diese Onsets beziehen sich auf die L1-Zeit; an der Erde ca. +${live.delayMinutes} min später.`
+                  : " Diese Onsets beziehen sich auf die L1-Zeit."}
               </div>
             ) : null}
 
@@ -374,6 +451,8 @@ export default function Home() {
           </>
         ) : null}
       </section>
+
+      <LiveMagnetometers />
 
       {/* ---------------- GEM ---------------- */}
       <section id="gem">
@@ -603,6 +682,12 @@ export default function Home() {
               zusammengefasst.
             </li>
             <li>
+              Live-Magnetometer: FMI Open Data WFS (finnische Stationen, 1-Minuten-X-Werte,
+              CC BY 4.0) und USGS Geomagnetism Web Service (Alaska, 1-Minuten-Variation, Public
+              Domain). Die Anzeige zeigt ΔX über 2 h; die Daten sind vorläufig und fließen nicht
+              in das Wahrscheinlichkeitsmodell ein. Quellenprüfung in VALIDATION.md.
+            </li>
+            <li>
               Historie: NASA CDAWeb HAPI, OMNI_HRO_1MIN (AL_INDEX, 2001–2002) und OMNI_HRO_5MIN
               (By, Bz, Geschwindigkeit, Vx, Dichte, T, AL) für Training und GEM-Reproduktion.
               OMNI-Daten sind zeitlich auf die Magnetopause verschoben.
@@ -664,9 +749,17 @@ export default function Home() {
               unterschätzt starke AL-Spitzen; deshalb ist die Ausdehnung bei starken Stürmen unsicher.
             </li>
             <li>
+              <strong>Magnetometer nur zur Anzeige.</strong> FMI- und USGS-Daten sind vorläufig.
+              ΔX ist ein lokales Maß für magnetische Unruhe, kein Onset-Nachweis; die Abdeckung ist
+              auf Finnland und Alaska begrenzt. Die Magnetometer sind nicht Teil des
+              Wahrscheinlichkeitsmodells (siehe VALIDATION.md).
+            </li>
+            <li>
               <strong>Datenlücken.</strong> SWPC-Daten können fehlen, veraltete Werte enthalten
               oder einen anderen Satelliten (ACE/DSCOVR) verwenden. Die App füllt kurze Lücken auf
-              und weist auf Probleme hin.
+              und weist auf Probleme hin. Auch FMI- und USGS-Magnetometer können fehlen, NaN-Werte
+              liefern oder eine Station nur unvollständig melden; die App zeigt dann nur die
+              verfügbaren Werte.
             </li>
             <li>
               <strong>GEM-Reproduktion.</strong> Nominelle Parameter liefern ARV ≈{" "}
@@ -798,6 +891,17 @@ export default function Home() {
               </a>
               .
             </li>
+            <li>
+              FMI Open Data:{" "}
+              <a href="https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=GetCapabilities" target="_blank" rel="noreferrer">
+                Magnetometer-WFS
+              </a>{" "}
+              (CC BY 4.0). USGS Geomagnetism:{" "}
+              <a href="https://geomag.usgs.gov/ws/docs" target="_blank" rel="noreferrer">
+                Web Service
+              </a>{" "}
+              (Public Domain).
+            </li>
           </ol>
         </div>
       </section>
@@ -805,7 +909,7 @@ export default function Home() {
       <footer>
         <p>
           Substurm-Vorhersage-Demo · WINDMI-Physikmodell und logistische Regression · Zeiten in
-          UTC · Datenquellen NASA OMNI, NOAA SWPC und UK Polar Data Centre (IMAGE). Kein operationeller Warndienst.{" "}
+          UTC · Datenquellen NASA OMNI, NOAA SWPC, FMI, USGS und UK Polar Data Centre (IMAGE). Kein operationeller Warndienst.{" "}
           {live ? `Letzte Aktualisierung: ${fmtTime(live.fetchedAt)}.` : ""}
         </p>
       </footer>

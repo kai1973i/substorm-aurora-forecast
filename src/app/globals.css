@@ -116,6 +116,55 @@ section {
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
 }
 
+.grid-2 {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+
+.forecast-hero {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, rgba(110, 168, 255, 0.09), var(--panel) 55%);
+  margin-top: 10px;
+}
+
+.forecast-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.85fr) 1.4fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.outlook-line {
+  font-size: 1.06rem;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+
+.chip {
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+
+.chip.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(110, 168, 255, 0.12);
+}
+
+.station-head {
+  font-size: 0.9rem;
+  margin-top: 2px;
+}
+
 .card {
   background: var(--panel);
   border: 1px solid var(--border);
@@ -413,6 +462,12 @@ footer {
   border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: 0.82rem;
+}
+
+@media (max-width: 720px) {
+  .forecast-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 640px) {
