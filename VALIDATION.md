@@ -924,3 +924,107 @@ Bodenmagnetometer.
   oder in WINDMI ein. ΔX ist ein lokaler Unruhe-Indikator, kein Onset-Nachweis.
 - Pflicht zur Namensnennung: Finnish Meteorological Institute (CC BY 4.0) und USGS Geomagnetism
   Program (Public Domain). Die Daten sind vorläufig; die App bleibt kein amtlicher Warndienst.
+
+## Offline-Prüfung: Einfache Magnetometer-Unruhe-Kennzahl (FMI + USGS, 2010–2018)
+
+Offline geprüft, ob eine einfache Unruhe-Kennzahl aus FMI- und USGS-Magnetometerdaten die
+Substurm-Wahrscheinlichkeit zusätzlich zum Solarwind-Modell verbessert. Dafür wurde nichts an der
+Live-Prognose, an `src/lib/probabilistic.ts` oder an der Live-Anzeige geändert.
+
+**Kurzfassung:**
+
+- Die Kennzahl allein trennt Onset-Zeiten von ruhigen Zeiten recht gut (ROC-AUC im Test 0,76–0,78),
+  ist aber stark redundant mit dem Solarwind.
+- Zusätzlich zum Solarwind-Modell bringt sie praktisch keinen Gewinn: Die AUC steigt im Test um
+  höchstens 0,0005 (nur USGS) bzw. 0,0002 (FMI + USGS), der Brier-Score wird minimal schlechter.
+- Bei gleichem Alarmvolumen steigt die AL-Trefferquote von 34,12 % auf 34,61 % (FMI + USGS) bzw.
+  34,73 % (nur USGS); die Fehlalarm-Episoden pro Tag steigen leicht von 0,228 auf 0,235 bzw. 0,240.
+  Nur FMI bringt praktisch nichts (AUC und Trefferquote unverändert).
+- Der kleine Effekt ist nicht stabil: 2016 und 2017 etwas besser, 2018 schlechter; in der
+  Validierung 2014–2015 nur +0,0009 AUC (AL).
+- **Befund:** Die einfache 30-Minuten-Spannweite ist als Ergänzung nicht sinnvoll. Das Live-Modell
+  bleibt beim Solarwind; die Magnetometer bleiben in der App reine Anzeige.
+
+### Daten und Methode
+
+- **Zeitraum:** 2010–2018. Training 2010–2013 (4 Jahre), Validierung 2014–2015 (nur
+  Schwellenwahl), Test 2016–2018 (out of sample). Die kürzeren Trainingsjahre sind nötig, weil
+  die USGS-Historie erst ab 2010 nutzbar ist; Phase 2 trainierte über 2001–2013.
+- **FMI:** IMAGE-Archiv, 1-Minuten-X der Stationen KEV, KIL, IVA, MAS, PEL (CC BY 4.0), über
+  `space.fmi.fi/image/www/data_download.php` mit `format=text2&sample_rate=60`.
+- **USGS:** 1-Minuten-X der USGS-Observatorien BRW, CMO und DED. Der USGS-Webdienst liefert die
+  Historie 2010–2018 über `data_host=cwbp2.usgs.gov`; der Standardhost war für 2016–2019 leer,
+  und der Abruf über neun Jahre war sehr langsam. Deshalb wurden dieselben USGS-Stationen über
+  INTERMAGNET HAPI geladen (`dataset=BRW|CMO|DED/best-avail/PT1M/xyzf`, CC BY-NC 4.0, nur
+  nicht-kommerzielle Offline-Forschung). DED beginnt 2011; 2010 stehen BRW und CMO zur Verfügung.
+  Die Rohdaten liegen nur lokal unter `/tmp/omni`, nicht im Repository.
+- **Unruhe-Kennzahl (kausal):** Pro Station Spannweite `max(X) − min(X)` über die letzten 30
+  Minuten einschließlich `t`. `fmi_unrest` = Mittel über FMI-Stationen mit mindestens 18 gültigen
+  Minuten; `usgs_unrest` = Mittel über USGS-Stationen mit mindestens 18 gültigen Minuten;
+  `mag_unrest` = Mittel über alle verfügbaren FMI- und USGS-Stationen (mindestens 5 Stationen,
+  davon mindestens 2 FMI und 1 USGS).
+- **Modell:** dieselben 10 Solarwind-Merkmale wie Phase 2 (Variante A), logistische Regression,
+  L2 0,001, Lernrate 0,5, 1500 Epochen, Standardisierung nur aus dem Training. Verglichen werden
+  A (Solarwind), A + FMI, A + USGS und A + FMI/USGS. Ziel und Onset-Listen sind wie in Phase 2:
+  Onset in `(t, t+60 min]`, AL aus 1-min-AL und SML aus der SuperMAG-`newell`-Liste.
+- **Fairer Vergleich:** Alle Varianten werden auf denselben 5-Minuten-Schritten mit vollständigen
+  10 Solarwind-Merkmalen und allen drei Magnetometer-Kennzahlen ausgewertet. Schwellen werden
+  auf der Validierung so gewählt, dass das Alarmvolumen gleich dem von A bei 0,5 ist, und dann
+  unverändert auf den Test angewendet.
+
+**Datenumfang (gemeinsame gültige Samples):**
+
+| Zeitraum | Jahre | Samples | AL-Onsets | SML-Onsets |
+| --- | ---: | ---: | ---: | ---: |
+| Training | 2010–2013 | 412 715 | 3 756 | 4 883 |
+| Validierung | 2014–2015 | 210 142 | 2 534 | 3 304 |
+| Test | 2016–2018 | 314 998 | 4 288 | 5 766 |
+
+Auswertbare Onsets mit vollständigem 60-min-Fenster: Validierung AL 2 534 / SML 3 303; Test AL
+4 282 / SML 5 758. Die gemeinsame Abdeckung liegt 2010 bei 96,7 %, 2011 bei 96,1 % und 2012–2018
+bei über 99 % der 5-Minuten-Schritte.
+
+**Ergebnis Validierung 2014–2015 (gleiches Alarmvolumen):**
+
+| Variante | AUC AL | Brier AL | Treffer AL | Treffer ≥ 15 min AL | Fehlalarm-Ep./Tag AL | AUC SML | Treffer SML | Fehlalarm-Ep./Tag SML |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A Solarwind | 0,8262 | 0,0945 | 33,07 % | 29,60 % | 0,216 | 0,8176 | 33,06 % | 0,192 |
+| A + FMI | 0,8263 | 0,0945 | 33,07 % | 29,60 % | 0,218 | 0,8176 | 33,06 % | 0,193 |
+| A + USGS | 0,8277 | 0,0944 | 33,07 % | 29,79 % | 0,233 | 0,8188 | 33,18 % | 0,188 |
+| A + FMI/USGS | 0,8271 | 0,0945 | 33,15 % | 29,68 % | 0,218 | 0,8184 | 33,06 % | 0,184 |
+
+**Ergebnis Test 2016–2018 (gleiches Alarmvolumen, Schwelle aus Validierung):**
+
+| Variante | AUC AL | Brier AL | Treffer AL | Treffer ≥ 15 min AL | Fehlalarm-Ep./Tag AL | AUC SML | Brier SML | Treffer SML | Fehlalarm-Ep./Tag SML |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A Solarwind | 0,8412 | 0,1000 | 34,12 % | 30,34 % | 0,228 | 0,8224 | 0,1223 | 31,73 % | 0,182 |
+| A + FMI | 0,8412 | 0,1000 | 34,07 % | 30,31 % | 0,229 | 0,8225 | 0,1223 | 31,73 % | 0,183 |
+| A + USGS | 0,8417 | 0,1001 | 34,73 % | 31,13 % | 0,240 | 0,8222 | 0,1225 | 32,20 % | 0,193 |
+| A + FMI/USGS | 0,8414 | 0,1001 | 34,61 % | 30,90 % | 0,235 | 0,8225 | 0,1225 | 32,11 % | 0,193 |
+
+Die Schwellen lagen bei 0,500011 (A), 0,500199 (FMI), 0,50186 (USGS) und 0,500335 (FMI/USGS).
+
+**Einordnung der Kennzahl:**
+
+- **Allein brauchbar, aber redundant:** Univariate ROC-AUC im Test für `mag_unrest` 0,7756 (AL)
+  und 0,7553 (SML); FMI allein 0,7557 / 0,7472, USGS allein 0,7613 / 0,7326. Im Modell erhält
+  die Kennzahl nur kleine standardisierte Gewichte: FMI +0,003, USGS +0,069, FMI/USGS +0,052
+  (zum Vergleich: Bz-südwärts 60 min +0,866, Geschwindigkeit 60 min +0,799).
+- **Nicht stabil über die Jahre:** AL-Trefferquote bei gleichem Alarmvolumen 2014: A 22,66 %,
+  FMI/USGS 22,33 %, USGS 22,44 %; 2015: 38,89 % / 39,08 % / 38,95 %; 2016: 37,19 % / 37,88 % /
+  37,82 %; 2017: 38,28 % / 38,94 % / 39,18 %; 2018: 22,66 % / 22,56 % / 22,17 %. Die
+  Fehlalarm-Episoden steigen bei USGS vor allem 2015 (0,260 → 0,288/Tag) und 2016 (0,243 →
+  0,287/Tag).
+- **Grenzen:** Nur eine einfache Indexdefinition (30-min-Spannweite) und nur 4 Trainingsjahre.
+  Andere Kennzahlen (z. B. lokale AL-ähnliche Buchtiefe oder Basislinien-entfernte Störungen)
+  oder ein längeres Training mit früheren USGS-Daten könnten anders abschneiden. Für den
+  vorliegenden einfachen Ansatz reicht der Gewinn nicht für einen Modelleinbau.
+
+**Reproduktion:**
+
+```bash
+node --experimental-strip-types scripts/compare-magnetometer-index.mts /tmp/omni
+```
+
+Ausgabe: `public/data/validation-magnetometer-index.json`. Die Rohdaten (FMI-IMAGE-CSV je Jahr,
+USGS-HAPI-CSV je Station/Jahr, OMNI/AL/SuperMAG-Onsets) liegen lokal unter `/tmp/omni`.
