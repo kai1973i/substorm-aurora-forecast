@@ -1,0 +1,814 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import LineChart from "@/components/LineChart";
+import AuroralOvalChart from "@/components/AuroralOvalChart";
+import { getLiveForecast, type LiveForecast } from "@/lib/live";
+import { getGemReproduction, type GemResult } from "@/lib/gem";
+import { PROB_MODEL } from "@/lib/probabilistic";
+
+function fmtTime(iso: string): string {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "–";
+  return d.toLocaleString("de-DE", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+  }) + " UTC";
+}
+
+function fmtShortTime(iso: string): string {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "–";
+  return d.toLocaleTimeString("de-DE", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
+}
+
+function fmtNum(x: number, digits = 1): string {
+  return x.toLocaleString("de-DE", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
+function probCategory(p: number): { label: string; color: string } {
+  if (p < 0.15) return { label: "niedrig", color: "var(--good)" };
+  if (p < 0.35) return { label: "erhöht", color: "var(--warn)" };
+  return { label: "hoch", color: "var(--bad)" };
+}
+
+function mltSectorLabel(mlt: number): string {
+  if (mlt === 0) return "Mitternacht (00)";
+  if (mlt === 6) return "Morgen (06)";
+  if (mlt === 12) return "Mittag (12)";
+  if (mlt === 18) return "Abend (18)";
+  return `${String(mlt).padStart(2, "0")} MLT`;
+}
+
+export default function Home() {
+  const [live, setLive] = useState<LiveForecast | null>(null);
+  const [liveError, setLiveError] = useState<string | null>(null);
+  const [liveLoading, setLiveLoading] = useState(true);
+  const [gem, setGem] = useState<GemResult | null>(null);
+  const [gemError, setGemError] = useState<string | null>(null);
+
+  const loadLive = useCallback(async () => {
+    setLiveLoading(true);
+    setLiveError(null);
+    try {
+      setLive(await getLiveForecast(true));
+    } catch (e) {
+      setLiveError(e instanceof Error ? e.message : "Unbekannter Fehler");
+    } finally {
+      setLiveLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadLive();
+    try {
+      setGem(getGemReproduction());
+    } catch (e) {
+      setGemError(e instanceof Error ? e.message : "Unbekannter Fehler");
+    }
+  }, [loadLive]);
+
+  const liveChart = useMemo(() => {
+    if (!live?.windmi) return null;
+    return {
+      times: live.windmi.times.map((t) => Date.parse(t)),
+      bz: live.windmi.bz,
+      al: live.windmi.al,
+    };
+  }, [live]);
+
+  const gemChart = useMemo(() => {
+    if (!gem) return null;
+    return {
+      times: gem.series.times.map((t) => Date.parse(t)),
+      alObs: gem.series.alObs,
+      alModel: gem.series.alModel,
+      bz: gem.series.bz,
+    };
+  }, [gem]);
+
+  const drivers = useMemo(() => {
+    if (!live?.probability) return [];
+    return [...live.probability.features]
+      .sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution))
+      .slice(0, 5);
+  }, [live]);
+
+  const prob = live?.probability?.probability ?? null;
+  const cat = prob !== null ? probCategory(prob) : null;
+  const v = PROB_MODEL.validation;
+
+  return (
+    <main className="page">
+      <header className="topbar">
+        <div>
+          <h1>Substurm-Vorhersage für Polarlicht</h1>
+          <p className="subtitle">
+            Magnetische Rekonnexion im Sonnenwind lädt den Magnetschweif. Ein deterministisches
+            Physikmodell (WINDMI) und ein statistisches Modell schätzen daraus Substürme und
+            Polarlicht-Aktivität.
+          </p>
+        </div>
+        <span className="badge">Kein operationeller Warndienst</span>
+      </header>
+
+      <nav className="toc">
+        <a href="#live">Live-Vorhersage</a>
+        <a href="#gem">GEM-Reproduktion 2000</a>
+        <a href="#methode">Methodik</a>
+        <a href="#grenzen">Grenzen</a>
+        <a href="#quellen">Quellen</a>
+      </nav>
+
+      {/* ---------------- LIVE ---------------- */}
+      <section id="live">
+        <div className="section-head">
+          <div>
+            <h2>Live-Vorhersage</h2>
+            <p className="muted">
+              NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE am L1-Punkt. Der Sonnenwind braucht bis zur
+              Erde etwa 30–60 Minuten.
+            </p>
+          </div>
+          <div>
+            <button onClick={loadLive} disabled={liveLoading}>
+              {liveLoading ? "Lädt …" : "Daten aktualisieren"}
+            </button>
+          </div>
+        </div>
+
+        {liveError ? (
+          <div className="alert error">
+            {liveError}. Die Live-Daten sind derzeit nicht erreichbar. Die GEM-Reproduktion unten
+            bleibt verfügbar.
+          </div>
+        ) : null}
+
+        {liveLoading && !live ? (
+          <div className="alert">Live-Daten werden geladen …</div>
+        ) : null}
+
+        {live ? (
+          <>
+            {live.warnings.length > 0 ? (
+              <div className="alert warn">{live.warnings.join(" ")}</div>
+            ) : null}
+
+            <div className="grid grid-3">
+              <div className="card">
+                <div className="card-label">Substurm-Onset in den nächsten 60 min</div>
+                {live.probability ? (
+                  <>
+                    <div className="big" style={{ color: cat?.color }}>
+                      {fmtNum(live.probability.percent, 1)} <small>%</small>
+                    </div>
+                    <div className="gauge">
+                      <div
+                        className="gauge-fill"
+                        style={{
+                          width: `${Math.max(2, Math.min(100, live.probability.percent))}%`,
+                          background: cat?.color,
+                        }}
+                      />
+                    </div>
+                    <div>
+                      Einstufung: <span className="pill">{cat?.label}</span>
+                    </div>
+                    <p className="muted" style={{ marginTop: 8 }}>
+                      Logistische Regression, trainiert auf 2001. Basisrate im Testjahr 2002:{" "}
+                      {fmtNum(v.baseRate * 100, 1)} %.
+                    </p>
+                  </>
+                ) : (
+                  <p className="muted">{live.probabilityError ?? "Nicht verfügbar."}</p>
+                )}
+              </div>
+
+              <div className="card">
+                <div className="card-label">Deterministisch · WINDMI</div>
+                {live.windmi ? (
+                  <>
+                    <div className="big">
+                      {fmtNum(live.windmi.alNow, 0)} <small>nT Modell-AL</small>
+                    </div>
+                    <dl className="kv" style={{ marginTop: 10 }}>
+                      <dt>AL-Minimum (ca. 7 h)</dt>
+                      <dd>{fmtNum(live.windmi.alMin, 0)} nT</dd>
+                      <dt>Onsets im Modell-AL</dt>
+                      <dd>{live.windmi.onsets.length}</dd>
+                      <dt>Laufzeit L1 → Erde</dt>
+                      <dd>{live.delayMinutes ?? "–"} min</dd>
+                    </dl>
+                  </>
+                ) : (
+                  <p className="muted">Zu wenige Daten für den WINDMI-Lauf.</p>
+                )}
+              </div>
+
+              <div className="card">
+                <div className="card-label">Solarwind am L1-Punkt</div>
+                {live.current ? (
+                  <dl className="kv">
+                    <dt>Bz (südwärts &lt; 0)</dt>
+                    <dd>{fmtNum(live.current.bz, 2)} nT</dd>
+                    <dt>By</dt>
+                    <dd>{fmtNum(live.current.by, 2)} nT</dd>
+                    <dt>Bt</dt>
+                    <dd>{fmtNum(live.current.bt, 2)} nT</dd>
+                    <dt>Geschwindigkeit</dt>
+                    <dd>{fmtNum(live.current.v, 0)} km/s</dd>
+                    <dt>Dichte</dt>
+                    <dd>{fmtNum(live.current.n, 2)} cm⁻³</dd>
+                    <dt>Newell-Reconnectionsrate</dt>
+                    <dd>
+                      {live.coupling ? fmtNum(live.coupling.newellNow, 0) : "–"}
+                      {live.coupling
+                        ? ` (Ø 30 min ${fmtNum(live.coupling.newellMean30, 0)})`
+                        : ""}
+                    </dd>
+                  </dl>
+                ) : (
+                  <p className="muted">Keine aktuellen Werte.</p>
+                )}
+              </div>
+            </div>
+
+            {live.oval ? (
+              <div className="two-col" style={{ marginTop: 14 }}>
+                <div className="card">
+                  <div className="section-head" style={{ marginBottom: 4 }}>
+                    <h3>Polarlicht-Oval (Breite und MLT)</h3>
+                    <span className="muted">
+                      |AL| = {fmtNum(Math.abs(live.oval.inputAl), 0)} nT (WINDMI-Modell)
+                    </span>
+                  </div>
+                  <AuroralOvalChart oval={live.oval} />
+                  <p className="muted" style={{ marginTop: 8 }}>
+                    Statistisches Oval nach Feldstein-Starkov für die aktuelle Modell-Aktivität.
+                    Nordhalbkugel, korrigierte geomagnetische Breite (MLAT) über magnetischer
+                    Ortszeit (MLT, 0 = Mitternacht). Die Südhalbkugel ist das Spiegelbild.
+                  </p>
+                </div>
+                <div className="card">
+                  <h3>Grenzen nach magnetischer Ortszeit</h3>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>MLT</th>
+                        <th className="num">Polwärts</th>
+                        <th className="num">Äquatorwärts</th>
+                        <th className="num">Diffus</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {live.oval.sectors.map((s) => (
+                        <tr key={s.mlt}>
+                          <td>{mltSectorLabel(s.mlt)}</td>
+                          <td className="num">{fmtNum(s.polewardLat, 1)}°</td>
+                          <td className="num">{fmtNum(s.equatorwardLat, 1)}°</td>
+                          <td className="num">{fmtNum(s.diffuseLat, 1)}°</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="muted" style={{ marginTop: 10 }}>
+                    Erwartete Erdezeit: {fmtTime(live.oval.earthTime)}
+                    {live.delayMinutes !== null
+                      ? ` (L1-Laufzeit ${live.delayMinutes} min)`
+                      : ""}
+                    . Eingabe: |WINDMI-Modell-AL| = {fmtNum(Math.abs(live.oval.inputAl), 1)} nT
+                    {live.oval.clamped
+                      ? `, auf ${fmtNum(live.oval.usedAl, 0)} nT begrenzt (Gültigkeitsbereich 18–650 nT)`
+                      : ""}
+                    .
+                  </p>
+                  <p className="muted">
+                    Das Oval zeigt die typische Lage für diese Aktivität. Nach einem Substurm-Onset
+                    dehnt es sich aus. Die Onset-Wahrscheinlichkeit oben sagt, wie wahrscheinlich das
+                    in den nächsten 60 Minuten ist. Lokale Sichtbarkeit (Wolken, Tageslicht) ist darin
+                    nicht enthalten.
+                  </p>
+                </div>
+              </div>
+            ) : null}
+
+            {live.windmi && liveChart ? (
+              <div className="card" style={{ marginTop: 14 }}>
+                <div className="section-head" style={{ marginBottom: 4 }}>
+                  <h3>Solarwind Bz und WINDMI-Modell-AL (L1-Zeit)</h3>
+                  <span className="muted">
+                    Stand: {live.current ? fmtTime(live.current.time) : "–"}
+                    {live.delayMinutes !== null
+                      ? ` · erreicht die Erde ca. +${live.delayMinutes} min später`
+                      : ""}
+                  </span>
+                </div>
+                <LineChart
+                  times={liveChart.times}
+                  timeMode="hm"
+                  unit="nT"
+                  ariaLabel="Bz und WINDMI Modell-AL der letzten Stunden"
+                  series={[
+                    { name: "Bz (nT)", color: "var(--violet)", values: liveChart.bz },
+                    { name: "WINDMI AL (nT)", color: "var(--accent)", values: liveChart.al },
+                  ]}
+                />
+              </div>
+            ) : null}
+
+            {live.windmi && live.windmi.onsets.length > 0 ? (
+              <div className="alert warn">
+                WINDMI erkennt im Datenfenster (ca. 7 h) {live.windmi.onsets.length} Onset
+                {live.windmi.onsets.length === 1 ? "" : "s"} im Modell-AL, zuletzt vor{" "}
+                {live.windmi.onsets[live.windmi.onsets.length - 1].minutesAgo} min.
+              </div>
+            ) : null}
+
+            {drivers.length > 0 ? (
+              <details>
+                <summary>Was treibt die Wahrscheinlichkeit? (größte Beiträge)</summary>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Merkmal</th>
+                      <th className="num">Rohwert</th>
+                      <th className="num">Standardisiert</th>
+                      <th className="num">Beitrag zum Logit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {drivers.map((f) => (
+                      <tr key={f.name}>
+                        <td>{f.label}</td>
+                        <td className="num">{fmtNum(f.raw, 2)}</td>
+                        <td className="num">{fmtNum(f.standardized, 2)}</td>
+                        <td className="num" style={{ color: f.contribution >= 0 ? "var(--bad)" : "var(--good)" }}>
+                          {f.contribution >= 0 ? "+" : ""}
+                          {fmtNum(f.contribution, 2)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="muted">
+                  Positive Beiträge erhöhen die Wahrscheinlichkeit, negative senken sie. Die
+                  Standardisierung nutzt Mittelwert und Streuung der Trainingsdaten (2001).
+                </p>
+              </details>
+            ) : null}
+
+            <p className="muted" style={{ marginTop: 8 }}>
+              Modellstand: {fmtTime(live.source.magLatest)} · Quelle: {live.source.name}.
+              Berechnet um {fmtTime(live.fetchedAt)}.
+            </p>
+          </>
+        ) : null}
+      </section>
+
+      {/* ---------------- GEM ---------------- */}
+      <section id="gem">
+        <div className="section-head">
+          <div>
+            <h2>GEM-Reproduktion: Sturm vom 3.–7. Oktober 2000</h2>
+            <p className="muted">
+              WINDMI mit nominellen Parametern (Mays et al. 2009) und gleichgerichteter v·Bs-Kopplung,
+              getrieben mit OMNI-5-Minuten-Daten. Vergleich mit dem beobachteten AL-Index.
+            </p>
+          </div>
+          {gem ? (
+            <span className="muted">
+              {fmtTime(gem.window.start)} – {fmtTime(gem.window.end)} · Rechenzeit{" "}
+              {fmtNum(gem.computedMs, 0)} ms
+            </span>
+          ) : null}
+        </div>
+
+        {gemError ? <div className="alert error">{gemError}</div> : null}
+        {!gem && !gemError ? <div className="alert">Reproduktion wird geladen …</div> : null}
+
+        {gem ? (
+          <>
+            <div className="two-col">
+              <div className="card">
+                <h3>Kennzahlen gegen beobachtetes AL</h3>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Zeitraum</th>
+                      <th className="num">ARV</th>
+                      <th className="num">Korrelation</th>
+                      <th className="num">RMSE</th>
+                      <th className="num">Min. AL (Modell / Beob.)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Gesamt (5 Tage)</td>
+                      <td className="num">{fmtNum(gem.metrics.full.arv, 3)}</td>
+                      <td className="num">{fmtNum(gem.metrics.full.cor, 3)}</td>
+                      <td className="num">{fmtNum(gem.metrics.full.rmse, 1)} nT</td>
+                      <td className="num">
+                        {fmtNum(gem.metrics.full.minModel, 0)} / {fmtNum(gem.metrics.full.minObs, 0)} nT
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Ohne 12 h Einschwingzeit</td>
+                      <td className="num">{fmtNum(gem.metrics.afterSpinup.arv, 3)}</td>
+                      <td className="num">{fmtNum(gem.metrics.afterSpinup.cor, 3)}</td>
+                      <td className="num">{fmtNum(gem.metrics.afterSpinup.rmse, 1)} nT</td>
+                      <td className="num">
+                        {fmtNum(gem.metrics.afterSpinup.minModel, 0)} / {fmtNum(gem.metrics.afterSpinup.minObs, 0)} nT
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p className="muted" style={{ marginTop: 10 }}>
+                  Veröffentlichte Referenz für diesen Sturm: ARV {fmtNum(gem.published.arvNominalRectified, 2)} mit
+                  physikalischen Nominellwerten und {fmtNum(gem.published.arvOptimizedRectified, 2)} mit optimierten
+                  Parametern (Horton et al. 2005). Modell-AL = −I₁ / {gem.lambdaAL} (Spencer et al. 2009).
+                </p>
+                <p className="muted">
+                  Onsets mit der 5-Minuten-Regel: beobachtet {gem.onsets.observed}, im Modell{" "}
+                  {gem.onsets.model}.
+                </p>
+              </div>
+
+              <div className="card">
+                <h3>Eingabe: interplanetares Magnetfeld Bz (GSM)</h3>
+                {gemChart ? (
+                  <LineChart
+                    times={gemChart.times}
+                    timeMode="dm"
+                    unit="nT"
+                    height={230}
+                    ariaLabel="Bz während des GEM-Sturms"
+                    series={[{ name: "Bz GSM (nT)", color: "var(--violet)", values: gemChart.bz }]}
+                  />
+                ) : null}
+              </div>
+            </div>
+
+            {gemChart ? (
+              <div className="card" style={{ marginTop: 14 }}>
+                <h3>WINDMI-Modell-AL gegen beobachtetes AL</h3>
+                <LineChart
+                  times={gemChart.times}
+                  timeMode="dm"
+                  unit="nT"
+                  height={300}
+                  ariaLabel="Modelliertes und beobachtetes AL im Oktober 2000"
+                  series={[
+                    { name: "AL beobachtet (OMNI 5-min)", color: "var(--warn)", values: gemChart.alObs },
+                    { name: "WINDMI Modell-AL", color: "var(--accent)", values: gemChart.alModel },
+                  ]}
+                />
+                <p className="muted" style={{ marginTop: 8 }}>
+                  Das Modell startet am 3. Oktober um 00:00 UTC aus dem Ruhezustand. Die erste
+                  Stunde enthält das Einschwingen; deshalb sind beide Kennzahlen angegeben. Die
+                  Modellkurve trifft die beobachteten Substürme in der Zeit und Größenordnung,
+                  unterschätzt aber die stärksten Peaks (GEM-Sturm). Der Dst-Output ist in dieser
+                  Darstellung nicht gezeigt.
+                </p>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </section>
+
+      {/* ---------------- METHODE ---------------- */}
+      <section id="methode">
+        <h2>Methodik</h2>
+        <div className="two-col">
+          <div className="card">
+            <h3>Deterministisch: WINDMI</h3>
+            <p className="muted">
+              Acht gekoppelte nichtlineare Differenzialgleichungen (Runge-Kutta 4. Ordnung,
+              Zeitschritt 5 s) beschreiben Energiefluss zwischen Magnetosphärenschweif,
+              Zentrum der Plasmaschicht, Ringstrom und ionosphärischem Stromkreis.
+            </p>
+            <ul className="tight">
+              <li>Eingabe: gleichgerichtete Kopplungsspannung v·Bs mit L_eff = 10 R_E, Basis 4 kV.</li>
+              <li>
+                Entladen (Substurm) beginnt, wenn der Schweifstrom I die kritische Schwelle I_c
+                überschreitet; die Übergangsfunktion Θ(U) mit U = (I − I_c)/ΔI steuert den
+                Energieverlust.
+              </li>
+              <li>Ausgabe: AL = −I₁ / λ_AL, λ_AL = 3275 A/nT für den Sturm im Oktober 2000.</li>
+              <li>
+                Parameter: L = 90 H, C = 5·10⁴ F, Σ = 8 S, I_c = 1,78·10⁷ A, Ω_cps = 2,6·10²⁴ m³,
+                u₀ = 4·10⁻⁹, α = 8·10¹¹, τ_E = 30 min, τ_∥ = 10 min, L₁ = 20 H, C_I = 800 F,
+                Σ_I = 3 S, L₂ = 8 H, R_prc = 0,1 Ω, R_A2 = 0,3 Ω, B_tr = 5 nT, A_eff = 8,14·10¹³ m²,
+                L_y = 3,2·10⁷ m, ΔI = 1,25·10⁵ A (Mays et al. 2009, Tabelle 1).
+              </li>
+              <li>Gleiche Eingabe ergibt immer die gleiche Ausgabe. Keine Zufallszahlen.</li>
+            </ul>
+          </div>
+
+          <div className="card">
+            <h3>Probabilistisch: logistische Regression</h3>
+            <p className="muted">
+              Ziel: Wahrscheinlichkeit für einen Substurm-Onset innerhalb der nächsten 60 Minuten.
+              Onsets wurden mit den Kriterien von Newell &amp; Gjerloev (2011) aus dem 1-Minuten-AL
+              bestimmt.
+            </p>
+            <ul className="tight">
+              <li>
+                Merkmale: Newell-Reconnectionsrate (Mittel über 30/60/120/240 min), südwärts
+                gerichtetes IMF (60/180 min), Geschwindigkeit, Dichte, Anstieg der
+                Reconnectionsrate, Querfeldstärke Bt.
+              </li>
+              <li>Training: 2001 (OMNI 5-min, 105 071 Beispiele, Basisrate 13,1 %).</li>
+              <li>
+                Zeitgetrennte Prüfung: 2002 (105 071 Beispiele, Basisrate {fmtNum(v.baseRate * 100, 1)} %).
+              </li>
+              <li>
+                ROC-AUC {fmtNum(v.auc, 3)} · Brier-Score {fmtNum(v.brier, 3)} · TSS {fmtNum(v.tss, 3)}{" "}
+                bei Schwelle 0,5 (Trefferquote {fmtNum(v.tpr * 100, 1)} %, Fehlalarmquote{" "}
+                {fmtNum(v.fpr * 100, 1)} %).
+              </li>
+              <li>
+                Rücktest 2002–2004 gegen AL- und SML-Onsets (Schwelle 0,5): 34 % der Onsets erkannt,
+                Fehlalarmquote 2,7 % (AL) bzw. 2,5 % (SML), Median-Vorlaufzeit 56 min. Details in
+                VALIDATION.md.
+              </li>
+              <li>
+                Der TSS ist bei Schwelle 0,5 niedrig, weil die Basisrate klein ist. Die
+                Wahrscheinlichkeit ist deshalb als kontinuierlicher Wert zu lesen, nicht als Ja/Nein-Alarm.
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="card" style={{ marginTop: 14 }}>
+          <h3>Polarlicht-Oval: Feldstein-Starkov</h3>
+          <p className="muted">
+            Die Breite und MLT des Polarlicht-Ovals werden aus dem Betrag des WINDMI-Modell-AL mit
+            dem statistischen Modell von Starkov (1994a) berechnet. Die Koeffizienten stehen in
+            Sigernes et al. (2011), Anhang A.
+          </p>
+          <ul className="tight">
+            <li>
+              In korrigierter geomagnetischer Kolatitude θ und magnetischer Ortszeit t: θ_m = A_0m +
+              A_1m cos[15(t + α_1m)] + A_2m cos[15(2t + α_2m)] + A_3m cos[15(3t + α_3m)]. m = 0 ist die
+              polwärtige Grenze, m = 1 die äquatorwärtige Grenze des Ovals, m = 2 die äquatorwärtige
+              Grenze des diffusen Polarlichts.
+            </li>
+            <li>
+              Jeder Koeffizient A_im und α_im ist ein kubisches Polynom in log10|AL| (Starkov 1994a;
+              Sigernes et al. 2011, Gl. 3). Die Breite ist MLAT = 90° − θ.
+            </li>
+            <li>
+              Eingabe ist |AL| aus dem WINDMI-Lauf (Modell-AL, kein beobachtetes AL). Der
+              Gültigkeitsbereich ist auf 18–650 nT begrenzt; das entspricht Kp 0–9 nach der
+              Umrechnung von Starkov (1994b): AL = 18 − 12,3 Kp + 27,2 Kp² − 2,0 Kp³.
+            </li>
+            <li>
+              Die Zeiten sind magnetische Ortszeit (MLT, 12 = Mittag, 0 = Mitternacht) und beziehen
+              sich auf die Nordhalbkugel; die Südhalbkugel ist das Spiegelbild. Das Oval ist eine
+              statistische Klimatologie für die aktuelle Aktivität, keine Vorhersage der Feinstruktur.
+            </li>
+            <li>
+              Abgleich: Eine Live-Stichprobe gegen NOAA OVATION (18.12.2026, ruhige Aktivität) zeigt
+              eine starke Abhängigkeit von der Wahrscheinlichkeitsschwelle. Bei 10 % liegt die
+              äquatorwärtige OVATION-Grenze im Mittel 4,5° weiter äquatorwärts, bei 20 % stimmen die
+              Nachtgrenzen auf etwa 1° überein. Gegen Satellitengrenzen (IMAGE FUV WIC, 7 Tage
+              2000–2002, 29 904 MLT-Sektoren) in gemeinsamen CGM-Koordinaten passt die polwärtige
+              Grenze gut (Abweichung +0,7°, MAE 3,1°); die äquatorwärtige WIC-Grenze liegt im Mittel
+              5,3° weiter äquatorwärts (aktiv 6,9°, ruhig 3,2°) und das WIC-Oval ist 6,0° breiter.
+              Die Richtung der Abweichung ist an allen 7 Tagen gleich. Die Umrechnung der WIC-Grenzen
+              von AACGM nach CGM ändert die Abweichungen um höchstens 0,2°. Gegen die Modellgrenze
+              des diffusen Polarlichts (m = 2) sinkt die äquatorwärtige Abweichung auf −1,7°
+              (MAE 3,0°); an ruhigen Tagen passt sie fast genau, an Sturmtagen bleibt ein Rest von
+              1,8° bis 4,4° (siehe VALIDATION.md).
+            </li>
+          </ul>
+        </div>
+
+        <div className="card" style={{ marginTop: 14 }}>
+          <h3>Daten</h3>
+          <ul className="tight">
+            <li>
+              Echtzeit: NOAA SWPC Real-Time Solar Wind (DSCOVR/ACE), Felder Bz GSM, By GSM,
+              Geschwindigkeit, Protonendichte; 1-Minuten-Werte, zu 5-Minuten-Mitteln
+              zusammengefasst.
+            </li>
+            <li>
+              Historie: NASA CDAWeb HAPI, OMNI_HRO_1MIN (AL_INDEX, 2001–2002) und OMNI_HRO_5MIN
+              (By, Bz, Geschwindigkeit, Vx, Dichte, T, AL) für Training und GEM-Reproduktion.
+              OMNI-Daten sind zeitlich auf die Magnetopause verschoben.
+            </li>
+            <li>
+              Oval-Abgleich: NOAA OVATION (Live-Stichprobe) und IMAGE-FUV-WIC-Grenzen (Version 2,
+              7 Tage 2000–2002) des UK Polar Data Centre.
+            </li>
+            <li>
+              Alle Zeiten in UTC. Die Live-Kurve zeigt L1-Zeit; die Laufzeit zur Erde steht an
+              jedem Wert.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      {/* ---------------- GRENZEN ---------------- */}
+      <section id="grenzen">
+        <h2>Grenzen und Einordnung</h2>
+        <div className="card">
+          <ul className="tight">
+            <li>
+              <strong>Kein sicherer Warndienst.</strong> Beide Modelle sind Forschungs- und
+              Demonstrationswerkzeuge. Für operationelle Warnungen gelten die Produkte der NOAA
+              (z. B. SWPC, OVATION-Auroravorhersage).
+            </li>
+            <li>
+              <strong>Substürme sind teilweise intern ausgelöst.</strong> Horton et al. (2003)
+              ordnen etwa 40 % der Substürme internen Prozessen zu, etwa 40 % einem externen
+              Auslöser und 20 % einer Mischform. Ein reines Solarwind-Modell kann intern
+              ausgelöste Substürme nicht vorhersagen.
+            </li>
+            <li>
+              <strong>WINDMI trifft nicht jeden Onset.</strong> Adhya et al. (2025) finden eine
+              Übereinstimmung mit beobachteten Substürmen bei etwa 32 % der Fälle. Der Modell-AL
+              unterschätzt außerdem starke Spitzen.
+            </li>
+            <li>
+              <strong>Onset-Listen sind unsicher.</strong> Verschiedene Verfahren zur
+              Substurm-Erkennung stimmen oft zu weniger als 50 % überein (Lao et al. 2024). Auch
+              die hier genutzte AL-basierte Erkennung ist eine Näherung an die SML-basierte Liste
+              von Newell &amp; Gjerloev (2011).
+            </li>
+            <li>
+              <strong>Statistik: Training nur 2001.</strong> Das Wahrscheinlichkeitsmodell ist auf
+              ein Jahr mit AL-Onsets trainiert und wurde auf 2002–2004 gegen AL- und SML-Onsets
+              geprüft (siehe VALIDATION.md). Bei Schwelle 0,5 erkennt es rund 34 % der Onsets;
+              niedrigere Schwellen liefern mehr Treffer, aber auch mehr Fehlalarme. Es kennt nicht
+              die ganze Bandbreite des Sonnenzyklus und ist nicht für Extremereignisse validiert.
+            </li>
+            <li>
+              <strong>Das Polarlicht-Oval ist statistisch.</strong> Breite (MLAT) und MLT werden mit
+              dem Feldstein-Starkov-Modell (Starkov 1994a; Sigernes et al. 2011) aus dem Betrag des
+              WINDMI-Modell-AL geschätzt. Es ist eine Klimatologie für die Nordhalbkugel
+              (Südhalbkugel gespiegelt). Geprüft wurde es in einer Live-Stichprobe gegen NOAA
+              OVATION und an sieben Tagen (2000–2002) gegen Satellitengrenzen von IMAGE FUV
+              (VALIDATION.md); eine Langzeitvalidierung fehlt. Es zeigt nicht, ob das
+              Polarlicht an einem Ort sichtbar ist (Wolken, Tageslicht, Helligkeit). WINDMI
+              unterschätzt starke AL-Spitzen; deshalb ist die Ausdehnung bei starken Stürmen unsicher.
+            </li>
+            <li>
+              <strong>Datenlücken.</strong> SWPC-Daten können fehlen, veraltete Werte enthalten
+              oder einen anderen Satelliten (ACE/DSCOVR) verwenden. Die App füllt kurze Lücken auf
+              und weist auf Probleme hin.
+            </li>
+            <li>
+              <strong>GEM-Reproduktion.</strong> Nominelle Parameter liefern ARV ≈{" "}
+              {gem ? fmtNum(gem.metrics.full.arv, 2) : "–"} (veröffentlicht: 0,78 mit
+              Nominellwerten, 0,58 optimiert). Die Abweichung ist erwartbar, weil Spencer et al.
+              (2007) für diesen Sturm Parameter optimierten und hier 5-Minuten-Mittel verwendet
+              werden. Es wurde nichts an das Ergebnis angepasst.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      {/* ---------------- QUELLEN ---------------- */}
+      <section id="quellen">
+        <h2>Quellen</h2>
+        <div className="card">
+          <ol className="refs">
+            <li>
+              Horton, W., &amp; Doxas, I. (1996). A low-dimensional energy-conserving state space
+              model for substorm dynamics. <em>JGR</em> 101(A12), 27223–27237.{" "}
+              <a href="https://doi.org/10.1029/96JA01638" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              Spencer, E., Horton, W., Mays, M. L., Doxas, I., &amp; Kozyra, J. (2007). Analysis of
+              the 3–7 October 2000 and 15–24 April 2002 geomagnetic storms with an optimized
+              nonlinear dynamical model. <em>JGR</em> 112, A05S21.{" "}
+              <a href="https://doi.org/10.1029/2006JA012019" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              Mays, M. L., Horton, W., Spencer, E., &amp; Kozyra, J. (2009). Real-time predictions
+              of geomagnetic storms and substorms: Use of the Solar Wind Magnetosphere-Ionosphere
+              System model. <em>Space Weather</em> 7, S07001.{" "}
+              <a href="https://doi.org/10.1029/2008SW000459" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              Spencer, E., et al. (2009). Evaluation of solar wind-magnetosphere coupling functions
+              during geomagnetic storms with the WINDMI model. <em>JGR</em> 114, A02206.{" "}
+              <a href="https://doi.org/10.1029/2008JA013530" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              Horton, W., et al. (2005). Analysis of the October 3–7 2000 GEM storm with the WINDMI
+              model. <em>GRL</em> 32, L22103.{" "}
+              <a href="https://doi.org/10.1029/2005GL023515" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              Spencer, E., et al. (2018). The dynamics of geomagnetic substorms with the WINDMI
+              model. <em>Earth, Planets and Space</em> 70, 118.{" "}
+              <a href="https://doi.org/10.1186/s40623-018-0882-9" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              Newell, P. T., et al. (2007, 2008). Coupling function dΦ_MP/dt.{" "}
+              <a href="https://doi.org/10.1029/2007JA012365" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              Newell, P. T., &amp; Gjerloev, J. W. (2011). Evaluation of SuperMAG auroral electrojet
+              indices as indicators of substorms and auroral power. <em>JGR</em> 116, A12211.{" "}
+              <a href="https://doi.org/10.1029/2011JA016863" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              Horton, W., et al. (2003). Substorm classification with the WINDMI model.{" "}
+              <em>Nonlinear Processes in Geophysics</em> 10, 363–371.{" "}
+              <a href="https://doi.org/10.5194/npg-10-363-2003" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              Adhya, S., et al. (2025). Substorm identification with the WINDMI
+              magnetosphere-ionosphere nonlinear physics model. <em>Space Weather</em>.{" "}
+              <a href="https://doi.org/10.1029/2024SW003960" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              Lao, et al. (2024). On the association of substorm identification methods.{" "}
+              <em>JGR Space Physics</em>.{" "}
+              <a href="https://doi.org/10.1029/2024JA032762" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              Starkov, G. V. (1994a). Mathematical model of the auroral boundaries.{" "}
+              <em>Geomagnetism and Aeronomy</em> 34(3), 331–336. Starkov, G. V. (1994b). Statistical
+              dependences between the magnetic activity indices.{" "}
+              <em>Geomagnetism and Aeronomy</em> 34(1), 101–103.
+            </li>
+            <li>
+              Sigernes, F., Dyrland, M., Brekke, P., Chernouss, S., Lorentzen, D. A., Oksavik, K.,
+              &amp; Deehr, C. S. (2011). Two methods to forecast auroral displays.{" "}
+              <em>Journal of Space Weather and Space Climate</em> 1, A03.{" "}
+              <a href="https://doi.org/10.1051/swsc/2011003" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              Longden, N., Chisham, G., Freeman, M. P., Abel, G. A., &amp; Sotirelis, T. (2010).
+              Estimating the location of the open-closed magnetic field line boundary from auroral
+              images. <em>Annales Geophysicae</em> 28, 1659–1678.{" "}
+              <a href="https://doi.org/10.5194/angeo-28-1659-2010" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              Chisham, G. (2022). Ionospheric boundaries derived from IMAGE satellite mission data
+              (May 2000 - October 2002) - VERSION 2.0 [Data set]. NERC EDS UK Polar Data Centre.{" "}
+              <a href="https://doi.org/10.5285/fa592594-93e0-4ee1-8268-b031ce21c3ca" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              Newell, P. T., Sotirelis, T., &amp; Wing, S. (2009). Diffuse, monoenergetic, and
+              broadband aurora: The global precipitation budget. <em>JGR</em> 114, A09207.{" "}
+              <a href="https://doi.org/10.1029/2009JA014326" target="_blank" rel="noreferrer">doi</a>
+              ; Machol, J. L., et al. (2012). Evaluation of OVATION Prime as a forecast model for
+              visible aurorae. <em>Space Weather</em> 10.{" "}
+              <a href="https://doi.org/10.1029/2011SW000746" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              NASA CDAWeb HAPI:{" "}
+              <a href="https://cdaweb.gsfc.nasa.gov/hapi/info?id=OMNI_HRO_1MIN" target="_blank" rel="noreferrer">
+                OMNI_HRO_1MIN
+              </a>{" "}
+              und{" "}
+              <a href="https://cdaweb.gsfc.nasa.gov/hapi/info?id=OMNI_HRO_5MIN" target="_blank" rel="noreferrer">
+                OMNI_HRO_5MIN
+              </a>
+              . NOAA SWPC:{" "}
+              <a href="https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json" target="_blank" rel="noreferrer">
+                RTSW Magnetfeld
+              </a>{" "}
+              und{" "}
+              <a href="https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json" target="_blank" rel="noreferrer">
+                RTSW Plasma
+              </a>{" "}
+              und{" "}
+              <a href="https://services.swpc.noaa.gov/json/ovation_aurora_latest.json" target="_blank" rel="noreferrer">
+                OVATION-Auroraraster
+              </a>{" "}
+              und{" "}
+              <a href="https://data.bas.ac.uk/full-record.php?id=GB/NERC/BAS/PDC/01631" target="_blank" rel="noreferrer">
+                IMAGE-FUV-Grenzen (Version 2)
+              </a>
+              .
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <footer>
+        <p>
+          Substurm-Vorhersage-Demo · WINDMI-Physikmodell und logistische Regression · Zeiten in
+          UTC · Datenquellen NASA OMNI, NOAA SWPC und UK Polar Data Centre (IMAGE). Kein operationeller Warndienst.{" "}
+          {live ? `Letzte Aktualisierung: ${fmtTime(live.fetchedAt)}.` : ""}
+        </p>
+      </footer>
+    </main>
+  );
+}

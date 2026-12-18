@@ -1,0 +1,84 @@
+{
+  "version": "1.0.0",
+  "type": "logistic_regression",
+  "target": "substorm onset within 60 min",
+  "onsetDefinition": "Newell & Gjerloev (2011) criteria applied to 1-min AL (WDC Kyoto via OMNI)",
+  "features": [
+    "newell_30",
+    "newell_60",
+    "newell_120",
+    "newell_240",
+    "bz_south_60",
+    "bz_south_180",
+    "v_60",
+    "logn_60",
+    "newell_trend",
+    "bt_60"
+  ],
+  "standardization": {
+    "mean": [
+      2129.59,
+      2129.68,
+      2129.85,
+      2130.14,
+      1.50131,
+      1.50114,
+      4.23231,
+      0.672556,
+      -0.275988,
+      5.35519
+    ],
+    "std": [
+      3780.62,
+      3604.26,
+      3390.28,
+      3119.55,
+      2.41056,
+      2.19295,
+      0.890036,
+      0.327443,
+      2519.86,
+      3.73652
+    ]
+  },
+  "weights": [
+    0.235642,
+    -0.0967011,
+    -0.113508,
+    0.108737,
+    0.960223,
+    -0.154103,
+    0.610171,
+    0.303447,
+    0.125435,
+    -0.0475628
+  ],
+  "bias": -2.21123,
+  "training": {
+    "period": "2001-01-01 to 2001-12-31 (OMNI 5-min; onsets from OMNI 1-min AL)",
+    "samples": 105071,
+    "baseRate": 0.1308
+  },
+  "validation": {
+    "period": "2002-01-01 to 2002-12-31 (chronological hold-out)",
+    "n": 105071,
+    "baseRate": 0.149,
+    "auc": 0.8288,
+    "brier": 0.1024,
+    "tss": 0.1587,
+    "tpr": 0.1779,
+    "fpr": 0.0193,
+    "threshold": 0.5
+  },
+  "trainMetrics": {
+    "n": 105071,
+    "baseRate": 0.1308,
+    "auc": 0.8208,
+    "brier": 0.092,
+    "tss": 0.1695,
+    "tpr": 0.1869,
+    "fpr": 0.0175,
+    "threshold": 0.5
+  },
+  "dataSource": "NASA CDAWeb HAPI: OMNI_HRO_1MIN AL_INDEX, OMNI_HRO_5MIN BY_GSM/BZ_GSM/flow_speed/Vx/proton_density"
+}

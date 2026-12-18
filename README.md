@@ -1,0 +1,153 @@
+# Substurm-Vorhersage für Polarlicht
+
+Next.js-App mit einem deterministischen Physikmodell (WINDMI) und einem probabilistischen
+Modell (logistische Regression) für Substurm-Onsets aus Solarwind-Daten.
+
+**Kein operationeller Warndienst.** Die App ist eine Forschungs- und Demonstrationsanwendung.
+
+## Starten
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm run build && npm run start
+```
+
+Die App läuft auch als statische Seite auf GitHub Pages:
+https://kai1973i.github.io/substorm-aurora-forecast/
+
+## GitHub Pages (CI/CD)
+
+Der Workflow `.github/workflows/deploy.yml` baut die App bei jedem Push auf `main` als
+statische Seite (`output: "export"`, `basePath` = Repository-Name) und veröffentlicht sie
+über GitHub Pages. Die Live-Daten holt der Browser direkt von NOAA SWPC (CORS erlaubt);
+die GEM-Reproduktion wird im Browser aus den mitgelieferten OMNI-Daten berechnet.
+
+## Was die App zeigt
+
+1. **Live-Vorhersage** (clientseitig, NOAA SWPC): NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE (L1).
+   - Wahrscheinlichkeit eines Substurm-Onsets in den nächsten 60 min (logistische Regression).
+   - WINDMI-Modell-AL (Aktuell, Minimum, erkannte Onsets) und Laufzeit L1 → Erde.
+   - Polarlicht-Oval (Breite MLAT und MLT) aus dem Modell-AL mit dem Feldstein-Starkov-Modell
+     (Starkov 1994a; Sigernes et al. 2011), für die erwartete Erdezeit (L1-Laufzeit berücksichtigt).
+   - Diagramm Bz und Modell-AL der letzten ~7 h.
+2. **GEM-Reproduktion 3.–7. Oktober 2000** (clientseitig): WINDMI mit nominellen Parametern
+   (Mays et al. 2009) und gleichgerichteter v·Bs-Kopplung gegen beobachtetes AL (OMNI 5-min).
+   Angepasst wurde nichts. Gemessen: ARV 0,484, Korrelation 0,764, RMSE 223,7 nT (gesamt);
+   veröffentlichte Referenz für diesen Sturm: ARV 0,78 (Nominellwerte) bzw. 0,58 (optimiert),
+   Horton et al. (2005). λ_AL = 3275 A/nT (Spencer et al. 2009).
+3. **Prüfung der Live-Vorhersage 2002–2004** (siehe [VALIDATION.md](VALIDATION.md)): Rücktest der
+   Wahrscheinlichkeitsvorhersage auf OMNI-5-min-Daten gegen AL-Onsets (Newell & Gjerloev-Kriterien)
+   und die offizielle SML-Onset-Liste von SuperMAG. Bei Schwelle 0,5 (2002–2004): 34,0 % der
+   AL-Onsets und 34,1 % der SML-Onsets mit mindestens einem Alarm in den 60 min davor erkannt;
+   Fehlalarmquote 2,66 % (AL) bzw. 2,50 % (SML) der 5-min-Schritte; Median-Vorlaufzeit 56 min.
+   Bei Schwelle 0,3: 61,8 % (AL) bzw. 60,5 % (SML) erkannt, aber mehr Fehlalarme.
+   Eine auf SML-Onsets trainierte Modellvariante hat dieselbe Rangordnungsgüte (AUC 0,818 gegen AL,
+   0,803 gegen SML); bei gleichem Alarmvolumen sind beide Modelle praktisch gleich.
+4. **Abgleich des Polarlicht-Ovals mit NOAA OVATION** (siehe [VALIDATION.md](VALIDATION.md)):
+   Live-Stichprobe am 18.12.2026 bei ruhiger Aktivität (|AL| 57 nT). Bei Schwelle 10 % liegt die
+   äquatorwärtige OVATION-Grenze im Mittel 4,5° weiter äquatorwärts als das Modell, die polwärtige
+   Grenze passt besser (mittlere Abweichung −0,9°); OVATION ist 3,6° breiter. Bei 20 % stimmen die Nachtgrenzen
+   auf etwa 1° überein, bei 5 % ist OVATION 8,4° breiter. Das Ergebnis hängt stark von der
+   Wahrscheinlichkeitsschwelle ab.
+5. **Abgleich des Polarlicht-Ovals mit Satellitengrenzen** (siehe [VALIDATION.md](VALIDATION.md)):
+   an 7 ausgewählten Tagen aus 2000–2002 (3 Sturmtage, 3 ruhige Tage, GEM-Referenztag 3.10.2000)
+   gegen IMAGE-FUV-WIC-Grenzen (Version 2), 3 167 Zeitpunkte und 29 904 MLT-Sektoren. Satellit und
+   Modell werden in CGM verglichen; die WIC-Grenzen werden von AACGM nach CGM umgerechnet. Die
+   Korrektur ändert die Abweichungen um höchstens 0,2°. Die polwärtige Grenze passt gut
+   (Abweichung +0,7°, MAE 3,1°). Die äquatorwärtige WIC-Grenze liegt im Mittel 5,3° weiter
+   äquatorwärts (aktiv 6,9°, ruhig 3,2°); die Richtung ist an allen 7 Tagen gleich. Das WIC-Oval
+   ist 6,0° breiter (11,6° gegenüber 5,6°). WIC ist eine Luminiszenzgrenze und schließt diffuses
+   Polarlicht ein. Gegen die Modellgrenze des diffusen Polarlichts (Feldstein-Starkov, m = 2)
+   sinkt die äquatorwärtige Abweichung von −5,3° auf −1,7° (MAE 5,6° auf 3,0°); an ruhigen Tagen
+   passt sie fast genau, an Sturmtagen bleibt ein Rest von 1,8° bis 4,4°.
+6. **Methodik, Grenzen, Quellen** mit Links zu den Studien und Datensätzen.
+
+## Rechenkern
+
+- `src/lib/windmi.ts`: 8 gekoppelte nichtlineare ODEs (Horton & Doxas 1996; Horton et al. 2018,
+  Gl. 1–8), Runge-Kutta 4. Ordnung mit 5-s-Schritt, nominelle Parameter nach Mays et al. (2009)
+  Tabelle 1. Ausgaben: AL = −I₁/λ_AL, Dst über die Dessler-Parker-Sckopke-Beziehung.
+  Kopplungen: gleichgerichtetes v·Bs (WINDMI-Eingang) und Newell-Reconnectionsrate
+  dΦ_MP/dt = v^(4/3)·B_T^(2/3)·sin^(8/3)(θ/2) (Newell et al. 2007/2008).
+- `src/lib/probabilistic.ts`: Merkmale und Vorhersage mit `src/lib/probabilistic-model.json`.
+  Training: 2001 (OMNI 5-min, Onsets aus 1-min-AL nach Newell & Gjerloev 2011), zeitgetrennte
+  Prüfung: 2002. Testwerte: ROC-AUC 0,829, Brier 0,102, TSS 0,159 bei Schwelle 0,5
+  (Basisrate 14,9 %).
+- `src/lib/auroral-oval.ts`: Feldstein-Starkov-Oval (Starkov 1994a; Koeffizienten aus Sigernes
+  et al. 2011, Anhang A). Eingabe ist |AL| (auf 18–650 nT begrenzt), Ausgabe sind polwärtige und
+  äquatorwärtige Grenze sowie die Grenze des diffusen Polarlichts über MLT. Anzeige in
+  `src/components/AuroralOvalChart.tsx`.
+- `src/lib/gem.ts`: liest `public/data/gem-2000-10.json` (statisch eingebunden) und berechnet
+  die Reproduktion im Browser.
+- `src/lib/live.ts`: holt und verschmilzt die SWPC-Dateien im Browser, bildet 5-Minuten-Mittel,
+  führt WINDMI und das Wahrscheinlichkeitsmodell aus. Cache 45 s.
+- `scripts/validate-live.mjs`: Rücktest der Live-Vorhersage auf OMNI-5-min (2002–2004) gegen AL- und
+  SML-Onsets; Ausgabe `public/data/validation-live.json`, Bericht `VALIDATION.md`.
+- `scripts/compare-sml-al.mjs`: trainiert die SML-Onset-Variante auf 2001 und vergleicht sie mit dem
+  AL-Modell auf 2002–2004; Ausgabe `public/data/validation-sml-model.json` und
+  `src/lib/probabilistic-model-sml.json` (nicht in der App verwendet).
+- `scripts/check-oval-ovation.mjs`: vergleicht das Live-Oval aus `getLiveForecast`
+  (`src/lib/live.ts`) mit NOAA OVATION (Wahrscheinlichkeitsraster, 1° geografisch). Ausgabe
+  `public/data/validation-oval-live.json`, Bericht in [VALIDATION.md](VALIDATION.md).
+- `scripts/check-oval-satellite.mts`: vergleicht das Oval (WINDMI-AL, 7 h Vorgeschichte) an
+  7 ausgewählten Tagen 2000–2002 mit Auroralgrenzen aus IMAGE FUV WIC (Version 2) in CGM; Ausgabe
+  `public/data/validation-oval-satellite.json` (mit Vergleich zur Modellgrenze des diffusen
+  Polarlichts, Ergebnissen je Tag und AACGM-Baseline), Bericht in [VALIDATION.md](VALIDATION.md).
+- `scripts/convert-oval-satellite-coords.mjs`: rechnet die WIC-Grenzen von AACGM nach CGM um
+  (AACGM-v2, IGRF-14); Ausgabe `public/data/validation-oval-satellite-cgm.json`. Die
+  Stichprobe, Download- und Parse-Helfer für WIC und OMNI teilen sich beide Satellitenskripte in
+  `scripts/lib/oval-satellite-data.mjs`.
+
+## Training und Daten neu erzeugen
+
+OMNI-Daten von NASA CDAWeb HAPI (Beispiel 2001; für 2002–2004 analog mit `omni_YYYY.csv`):
+
+```bash
+mkdir -p /tmp/omni && cd /tmp/omni
+curl -sS "https://cdaweb.gsfc.nasa.gov/hapi/data?id=OMNI_HRO_1MIN&time.min=2001-01-01T00:00:00Z&time.max=2001-12-31T23:59:00Z&parameters=AL_INDEX" -o al1m_2001.csv
+curl -sS "https://cdaweb.gsfc.nasa.gov/hapi/data?id=OMNI_HRO_5MIN&time.min=2001-01-01T00:00:00Z&time.max=2001-12-31T23:55:00Z&parameters=BY_GSM,BZ_GSM,flow_speed,Vx,proton_density,T,AL_INDEX" -o omni_2001.csv
+cd -
+node scripts/train-probabilistic.mjs /tmp/omni
+node --experimental-strip-types scripts/gem-metrics.mts
+```
+
+Für den Rücktest zusätzlich AL 2003–2004 und die SML-Onset-Liste von SuperMAG (Listentyp `newell`):
+
+```bash
+for y in 2003 2004; do
+  curl -sS "https://cdaweb.gsfc.nasa.gov/hapi/data?id=OMNI_HRO_1MIN&time.min=${y}-01-01T00:00:00Z&time.max=${y}-12-31T23:59:00Z&parameters=AL_INDEX" -o /tmp/omni/al1m_${y}.csv
+done
+for y in 2001 2002 2003 2004; do
+  y2=$((y+1))
+  curl -sS "https://supermag.jhuapl.edu/lib/services/data.php?service=substorms&downloadtype=substorm_list&user=guest&fmt=ascii&start=${y}-01-01T00:00:00Z&end=${y2}-01-01T00:00:00Z&list=newell" -o /tmp/omni/sml_newell_${y}.txt
+done
+node scripts/validate-live.mjs /tmp/omni
+node scripts/compare-sml-al.mjs /tmp/omni
+```
+
+Die GEM-Datei `public/data/gem-2000-10.json` enthält 5-Minuten-Mittel von OMNI 1-min
+(3.–7. Oktober 2000) mit den Spalten `by, bz, v, vx, n, T, al, symh`.
+
+Der Satelliten-Abgleich wird mit `node --experimental-strip-types scripts/check-oval-satellite.mts`
+erzeugt. Das Skript lädt die IMAGE-FUV-WIC-Grenzen und die OMNI-5-min-Daten der 7 Stichprobentage
+(plus je 7 h Vorgeschichte) automatisch von den öffentlichen Diensten. Die Stichprobe ist in
+`scripts/lib/oval-satellite-data.mjs` festgelegt. Die CGM-Koordinatentabelle wird vorher mit
+`node scripts/convert-oval-satellite-coords.mjs` erzeugt (benötigt `gcc` und `tar`).
+
+## Grenzen
+
+- Modelle sind probabilistisch bzw. stark vereinfacht; keine Garantie für einzelne Substürme.
+- Ein Teil der Substürme ist intern ausgelöst (Horton et al. 2003: ca. 40 %).
+- WINDMI trifft beobachtete Onsets nur zu etwa 32 % (Adhya et al. 2025) und unterschätzt
+  starke AL-Spitzen.
+- Onset-Listen verschiedener Verfahren stimmen oft zu weniger als 50 % überein (Lao et al. 2024).
+- Das Statistikmodell ist nur auf 2001 mit AL-Onsets trainiert. Geprüft wurde es auf 2002–2004
+  gegen AL- und SML-Onsets (siehe VALIDATION.md). Bei Schwelle 0,5 werden nur etwa 34 % der
+  Onsets erkannt; niedrigere Schwellen erhöhen die Trefferquote, aber auch die Fehlalarme.
+  Ein auch auf SML-Onsets trainiertes Modell hat dieselbe Rangordnungsgüte (AUC 0,818/0,803).
+- Das Polarlicht-Oval (Breite/MLT) ist eine statistische Klimatologie für die Nordhalbkugel,
+  gesteuert vom WINDMI-Modell-AL (nicht beobachtetem AL) und begrenzt auf 18–650 nT. Es wurde in
+  einer Live-Stichprobe gegen NOAA OVATION und an sieben Tagen (2000–2002) gegen IMAGE-FUV-WIC-
+  Satellitengrenzen geprüft (siehe VALIDATION.md). Eine Langzeitvalidierung fehlt. Es sagt nichts
+  über lokale Sichtbarkeit (Wolken, Tageslicht).

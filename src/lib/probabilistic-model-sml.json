@@ -1,0 +1,63 @@
+{
+  "version": "1.0.0-sml",
+  "type": "logistic_regression",
+  "target": "substorm onset within 60 min",
+  "onsetDefinition": "Official SuperMAG Newell & Gjerloev (2011) onset list (determined from 1-min SML)",
+  "features": [
+    "newell_30",
+    "newell_60",
+    "newell_120",
+    "newell_240",
+    "bz_south_60",
+    "bz_south_180",
+    "v_60",
+    "logn_60",
+    "newell_trend",
+    "bt_60"
+  ],
+  "standardization": {
+    "mean": [
+      2129.59,
+      2129.68,
+      2129.85,
+      2130.14,
+      1.50131,
+      1.50114,
+      4.23231,
+      0.672556,
+      -0.275988,
+      5.35519
+    ],
+    "std": [
+      3780.62,
+      3604.26,
+      3390.28,
+      3119.55,
+      2.41056,
+      2.19295,
+      0.890036,
+      0.327443,
+      2519.86,
+      3.73652
+    ]
+  },
+  "weights": [
+    0.226343,
+    -0.00576817,
+    -0.111361,
+    0.0333037,
+    0.868773,
+    -0.108901,
+    0.647527,
+    0.299447,
+    0.110739,
+    -0.00929959
+  ],
+  "bias": -2.01294,
+  "training": {
+    "period": "2001-01-01 to 2001-12-31 (OMNI 5-min; onsets as stated above)",
+    "samples": 105071,
+    "baseRate": 0.1503,
+    "positives": 15794
+  }
+}

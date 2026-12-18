@@ -1,0 +1,649 @@
+# Prüfung der Live-Vorhersage gegen SML-/AL-Daten, NOAA OVATION und Satellitengrenzen
+
+Rücktest der Wahrscheinlichkeitsvorhersage aus der Live-Ansicht über drei Jahre außerhalb des
+Trainingszeitraums (2002–2004). Gemessen werden Trefferquote, Fehlalarme und Vorlaufzeit gegen
+zwei unabhängige Onset-Listen: AL (WDC Kyoto über OMNI) und SML (SuperMAG). Dazu kommen zwei
+Abgleiche des Polarlicht-Ovals: live gegen NOAA OVATION und an sieben Tagen (2000–2002) gegen
+Satellitengrenzen von IMAGE FUV (eigene Abschnitte unten).
+
+**Kurzfassung (Schwelle 0,5, 2002–2004):**
+
+- Trefferquote auf Onset-Ebene: **34,0 %** (AL) bzw. **34,1 %** (SML) der Onsets hatten mindestens
+  einen Alarm in den 60 Minuten davor.
+- Fehlalarmquote auf 5-Minuten-Schritten: **2,66 %** (AL) bzw. **2,50 %** (SML); Fehlalarmanteil an
+  allen Alarm-Schritten 34,3 % (AL) bzw. 31,4 % (SML); 0,31 (AL) bzw. 0,27 (SML) Fehlalarm-Episoden pro Tag.
+- Vorlaufzeit: Median **56 min**, Mittel 44,1 min (AL) bzw. 43,1 min (SML); die letzte Warnung vor
+  dem Onset lag im Median 4 min zurück.
+- Die Rangordnungsgüte ist mit beiden Listen ähnlich: ROC-AUC 0,818 (AL) und 0,803 (SML).
+- Mit tieferer Schwelle (0,3) steigt die Trefferquote auf 61,8 % (AL) bzw. 60,5 % (SML), aber die
+  Fehlalarmquote auf 8,7 % bzw. 8,4 % und die Fehlalarm-Episoden auf 0,71 bzw. 0,64 pro Tag.
+- Ein auf SML-Onsets trainiertes Modell (sonst identisch) hat dieselbe Rangordnungsgüte: AUC 0,818
+  gegen AL und 0,803 gegen SML (AL-trainiert: 0,818 bzw. 0,803). Bei fester Schwelle 0,5 warnt es
+  häufiger und erkennt 40,3 % der Onsets (AL- und SML-Liste), mit mehr Fehlalarmen (0,35 bzw.
+  0,31 Episoden/Tag). Bei gleichem Alarmvolumen sind beide Modelle praktisch gleich (siehe unten).
+
+## Daten und Methode
+
+- **Eingabe:** OMNI 5-Minuten-Daten (`OMNI_HRO_5MIN`: By GSM, Bz GSM, Geschwindigkeit, Dichte),
+  2001–2004. Die Merkmale sind dieselben 10 Größen wie in `src/lib/probabilistic.ts`
+  (4 Stunden Vorgeschichte, 5-Minuten-Raster).
+- **Vorhersage:** dieselbe logistische Regression (`src/lib/probabilistic-model.json`) an jedem
+  5-Minuten-Schritt. Ziel: Onset innerhalb der nächsten 60 Minuten. Training nur auf 2001
+  (AL-Onsets). 2002–2004 sind außerhalb des Trainings; 2002 war bereits das zeitgetrennte
+  Prüfjahr, 2003–2004 kommen neu dazu.
+- **AL-Onsets:** Newell-&-Gjerloev-(2011)-Kriterien auf 1-Minuten-AL (`OMNI_HRO_1MIN`, WDC Kyoto),
+  mit mindestens 30 Minuten Abstand zwischen Onsets (dieselbe Regel wie beim Training).
+- **SML-Onsets:** offizielle Onset-Liste von SuperMAG zum Verfahren von Newell & Gjerloev (2011),
+  bestimmt aus dem 1-Minuten-SML-Index (Listentyp `newell`). Die SML-Zeitreihe selbst ist nur mit
+  SuperMAG-Login abrufbar; deshalb wird die öffentliche, aus SML abgeleitete Onset-Liste verwendet.
+- **Schwelle:** 0,5 ist die bereits dokumentierte Schwelle. Die Schwellen 0,2–0,6 werden nur als
+  Übersicht gezeigt; keine Schwelle wurde auf den Testjahren optimiert.
+- **Kontrolle:** Der Rücktest reproduziert die gespeicherten Testwerte für 2002 exakt
+  (AUC 0,8288, Brier 0,1024, TSS 0,1587, Trefferquote 17,79 %, Fehlalarmquote 1,93 % bei Schwelle 0,5).
+
+### Definitionen
+
+- **Alarm:** Wahrscheinlichkeit ≥ Schwelle an einem 5-Minuten-Schritt.
+- **Basisrate:** Anteil der 5-Minuten-Schritte, deren Fenster (t, t + 60 min] einen Onset enthält.
+- **Trefferquote (TPR):** Anteil der positiven 5-Minuten-Schritte mit Alarm.
+- **Fehlalarmquote (FPR):** Anteil der negativen 5-Minuten-Schritte mit Alarm.
+- **Präzision:** Anteil der Alarm-Schritte, auf die ein Onset in den nächsten 60 Minuten folgt.
+  Der Fehlalarmanteil an Alarmen ist 1 − Präzision.
+- **Erkannte Onsets (Ereignis-Ebene):** Ein Onset gilt als erkannt, wenn mindestens ein Alarm-Schritt
+  in den 60 Minuten davor liegt. Die Trefferquote auf Ereignis-Ebene ist Anteil erkannter Onsets an
+  allen bewertbaren Onsets. Bewertbar sind Onsets ab der zweiten Stunde des Jahres (davor fehlt
+  das vollständige 60-Minuten-Fenster).
+- **Vorlaufzeit:** Abstand zwischen Onset und der frühesten Warnung im 60-Minuten-Fenster davor.
+  Weil der Horizont 60 Minuten beträgt, ist die Vorlaufzeit auf 60 Minuten begrenzt. Zusätzlich ist
+  der Abstand zur letzten Warnung vor dem Onset angegeben.
+- **Alarm-Episode:** aufeinanderfolgende Alarm-Schritte mit höchstens 30 Minuten Abstand.
+  Eine Episode ist eine **Fehlalarm-Episode**, wenn keiner ihrer Alarm-Schritte von einem Onset
+  innerhalb von 60 Minuten gefolgt wird.
+
+## Ergebnis 2002–2004 gesamt (Schwelle 0,5)
+
+Bewertet: 315 501 5-Minuten-Schritte (1461 Tage).
+
+| Kennzahl | AL-Onsets | SML-Onsets |
+| --- | ---: | ---: |
+| Basisrate (Onset in nächsten 60 min) | 21,1 % | 23,5 % |
+| ROC-AUC | 0,818 | 0,803 |
+| Brier-Score | 0,135 | 0,148 |
+| Trefferquote (TPR, 5-Minuten-Schritte) | 18,9 % | 17,8 % |
+| Fehlalarmquote (FPR, 5-Minuten-Schritte) | 2,66 % | 2,50 % |
+| Präzision (Alarm-Schritte mit Onset) | 65,7 % | 68,6 % |
+| Fehlalarmanteil an Alarmen (1 − Präzision) | 34,3 % | 31,4 % |
+| TSS (TPR − FPR) | 0,163 | 0,153 |
+| Alarmstunden (Summe) | 1 603 h | 1 603 h |
+| Bewertbare Onsets | 6 255 | 7 732 |
+| Erkannte Onsets | 2 125 (34,0 %) | 2 634 (34,1 %) |
+| Verpasste Onsets | 4 130 | 5 098 |
+| Vorlaufzeit Median (früheste Warnung) | 56 min | 56 min |
+| Vorlaufzeit Mittel | 44,1 min | 43,1 min |
+| Vorlaufzeit 25.–75. Perzentil | 31–58 min | 28–58 min |
+| Letzte Warnung vor Onset, Median | 4 min | 4 min |
+| Alarm-Episoden | 1 350 | 1 350 |
+| Fehlalarm-Episoden | 342 (0,31/Tag) | 299 (0,27/Tag) |
+| Alarm-Episoden mit Onset | 74,7 % | 77,9 % |
+
+## Ergebnis je Jahr (Schwelle 0,5)
+
+2001 ist das Trainingsjahr und nur als Referenz genannt. 2002–2004 sind außerhalb des Trainings.
+
+**AL-Onsets**
+
+| Jahr | AUC | Basisrate | TPR | FPR | Präzision | erkannte Onsets | Fehlalarm-Episoden/Tag | Vorlaufzeit Median |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2001 (Training) | 0,821 | 13,1 % | 18,7 % | 1,75 % | 61,7 % | 29,1 % (364/1253) | 0,15 | 56 min |
+| 2002 | 0,829 | 14,9 % | 17,8 % | 1,93 % | 61,8 % | 30,6 % (441/1443) | 0,23 | 56 min |
+| 2003 | 0,775 | 30,7 % | 21,9 % | 5,05 % | 65,8 % | 40,3 % (1232/3057) | 0,47 | 56 min |
+| 2004 | 0,822 | 17,8 % | 14,8 % | 1,40 % | 69,7 % | 25,8 % (452/1754) | 0,24 | 56 min |
+
+**SML-Onsets**
+
+| Jahr | AUC | Basisrate | TPR | FPR | Präzision | erkannte Onsets | Fehlalarm-Episoden/Tag | Vorlaufzeit Median |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2001 (Training) | 0,806 | 15,0 % | 17,1 % | 1,64 % | 64,8 % | 28,3 % (443/1568) | 0,13 | 57 min |
+| 2002 | 0,788 | 18,3 % | 15,4 % | 1,80 % | 65,8 % | 28,7 % (556/1936) | 0,20 | 56 min |
+| 2003 | 0,773 | 32,4 % | 21,6 % | 4,78 % | 68,4 % | 41,7 % (1516/3636) | 0,44 | 54 min |
+| 2004 | 0,818 | 19,7 % | 13,9 % | 1,31 % | 72,2 % | 26,0 % (562/2158) | 0,19 | 56 min |
+
+2003 war deutlich aktiver (Basisrate 31–32 %, TPR und FPR höher, AUC niedriger). Die Ergebnisse
+sind über die Jahre stabil; die Ereignis-Trefferquote liegt zwischen 26 % und 42 %.
+
+## Schwellenabhängigkeit (2002–2004 gesamt)
+
+| Schwelle | TPR AL | TPR SML | FPR AL | FPR SML | Präzision AL | Präzision SML | erkannte Onsets AL | erkannte Onsets SML | Fehlalarm-Episoden/Tag AL | Fehlalarm-Episoden/Tag SML |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0,2 | 62,8 % | 60,0 % | 18,3 % | 17,8 % | 47,9 % | 50,8 % | 79,7 % | 77,7 % | 0,99 | 0,93 |
+| 0,3 | 41,7 % | 39,4 % | 8,72 % | 8,44 % | 56,2 % | 58,8 % | 61,8 % | 60,5 % | 0,71 | 0,64 |
+| 0,4 | 28,1 % | 26,5 % | 4,67 % | 4,45 % | 61,7 % | 64,6 % | 46,1 % | 45,7 % | 0,46 | 0,41 |
+| 0,5 | 18,9 % | 17,8 % | 2,66 % | 2,50 % | 65,7 % | 68,6 % | 34,0 % | 34,1 % | 0,31 | 0,27 |
+| 0,6 | 12,9 % | 12,0 % | 1,48 % | 1,39 % | 70,1 % | 72,5 % | 24,2 % | 24,0 % | 0,21 | 0,20 |
+
+Die Median-Vorlaufzeit beträgt in allen Schwellen 56–57 Minuten; der Unterschied liegt in der Zahl
+der erkannten Onsets und Fehlalarme. Die App zeigt die Wahrscheinlichkeit als kontinuierlichen Wert,
+nicht als binären Alarm. Bei Schwelle 0,5 bleibt sie in ruhigen Zeiten meist unter der Schwelle.
+
+## Vergleich der Onset-Listen AL und SML
+
+| Jahr | SML-Onsets | AL-Onsets | SML-Onsets mit AL-Onset ±10 min | AL-Onsets mit SML-Onset ±10 min |
+| --- | ---: | ---: | ---: | ---: |
+| 2001 | 1568 | 1253 | 823 (52,5 %) | 822 (65,6 %) |
+| 2002 | 1936 | 1443 | 956 (49,4 %) | 955 (66,2 %) |
+| 2003 | 3637 | 3057 | 2007 (55,2 %) | 1999 (65,4 %) |
+| 2004 | 2159 | 1755 | 1188 (55,0 %) | 1185 (67,5 %) |
+
+Die SML-Liste enthält rund 24 % mehr Onsets als die AL-Regel. Nur etwa die Hälfte der SML-Onsets
+hat einen AL-Onset innerhalb von ±10 Minuten (umgekehrt etwa zwei Drittel). Das ist erwartbar:
+verschiedene Indizes und Erkennungsverfahren stimmen oft nur teilweise überein (Lao et al. 2024).
+Trotzdem sind AUC, Trefferquote und Fehlalarmquote gegen beide Listen fast gleich. Das Ergebnis
+hängt also nicht stark von der Wahl des Index ab.
+
+## SML-trainiertes Modell im Vergleich
+
+Variante: Das Wahrscheinlichkeitsmodell wird auf 2001 mit SML-Onsets als Zielgröße trainiert.
+Merkmale, Standardisierung, Lernrate, Regularisierung und Epochenzahl sind gleich wie beim
+AL-trainierten Modell (`scripts/compare-sml-al.mjs`). Geprüft werden beide Modelle auf denselben
+Jahren 2002–2004, jeweils gegen beide Onset-Listen. Das SML-Modell liegt in
+`src/lib/probabilistic-model-sml.json`; die App nutzt weiter das AL-Modell.
+
+**Gewichte (standardisierte Merkmale) und Bias:**
+
+| Merkmal | AL-Modell | SML-Modell |
+| --- | ---: | ---: |
+| newell_30 | 0,236 | 0,226 |
+| newell_60 | −0,097 | −0,006 |
+| newell_120 | −0,114 | −0,111 |
+| newell_240 | 0,109 | 0,033 |
+| bz_south_60 | 0,960 | 0,869 |
+| bz_south_180 | −0,154 | −0,109 |
+| v_60 | 0,610 | 0,648 |
+| logn_60 | 0,303 | 0,299 |
+| newell_trend | 0,125 | 0,111 |
+| bt_60 | −0,048 | −0,009 |
+| Bias | −2,211 | −2,013 |
+| Trainings-Basisrate 2001 | 13,1 % | 15,0 % |
+
+Die Gewichte sind ähnlich: starkes Gewicht auf südwärts gerichtetem IMF (60 min), Geschwindigkeit
+und Dichte, kleiner Beitrag der 4-Stunden-Reconnectionsrate. Der Bias ist beim SML-Modell höher,
+weil SML-Onsets häufiger sind (Basisrate 15,0 % gegenüber 13,1 %).
+
+**Ergebnis 2002–2004 gesamt, Schwelle 0,5:**
+
+| Trainiert auf | Geprüft gegen | AUC | Brier | TPR | FPR | Präzision | TSS | erkannte Onsets | Fehlalarm-Episoden/Tag | Vorlaufzeit Median |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| AL | AL | 0,818 | 0,1345 | 18,9 % | 2,66 % | 65,7 % | 0,163 | 34,0 % (2125/6255) | 0,31 | 56 min |
+| AL | SML | 0,803 | 0,1484 | 17,8 % | 2,50 % | 68,6 % | 0,153 | 34,1 % (2634/7732) | 0,27 | 56 min |
+| SML | AL | 0,818 | 0,1318 | 24,2 % | 3,78 % | 63,2 % | 0,204 | 40,3 % (2519/6255) | 0,35 | 56 min |
+| SML | SML | 0,803 | 0,1441 | 22,9 % | 3,58 % | 66,2 % | 0,193 | 40,3 % (3114/7732) | 0,31 | 56 min |
+
+**Gleiches Alarmvolumen (faire Schwelle):** Bei fester Schwelle 0,5 erzeugt das SML-Modell mehr
+Alarm-Schritte (2 130 h gegenüber 1 603 h beim AL-Modell). Wählt man die Schwelle des SML-Modells
+so, dass es gleich viele Alarm-Schritte erzeugt wie das AL-Modell bei 0,5 (19 241 Schritte), liegt
+sie bei 0,5611. Dann sind die Ergebnisse fast gleich:
+
+| Vergleich bei gleichem Alarmvolumen | AL-Modell (Schwelle 0,5) | SML-Modell (Schwelle 0,5611) |
+| --- | ---: | ---: |
+| AUC gegen AL / gegen SML | 0,818 / 0,803 | 0,818 / 0,803 |
+| erkannte AL-Onsets | 34,0 % (2125/6255) | 33,6 % (2101/6255) |
+| erkannte SML-Onsets | 34,1 % (2634/7732) | 33,8 % (2613/7732) |
+| Fehlalarm-Episoden/Tag (AL / SML) | 0,31 / 0,27 | 0,30 / 0,25 |
+| Vorlaufzeit Median | 56 min | 56 min |
+
+**Ergebnis je Jahr (jedes Modell gegen die eigene Zielgröße):**
+
+| Jahr | AL-Modell → AL: AUC / erkannt / Fehlalarm-Ep./Tag | AL-Modell → SML: AUC / erkannt / Fehlalarm-Ep./Tag | SML-Modell → AL: AUC / erkannt / Fehlalarm-Ep./Tag | SML-Modell → SML: AUC / erkannt / Fehlalarm-Ep./Tag |
+| --- | ---: | ---: | ---: | ---: |
+| 2001 (Training) | 0,821 / 29,1 % / 0,15 | 0,806 / 28,3 % / 0,13 | 0,819 / 32,6 % / 0,18 | 0,806 / 31,3 % / 0,16 |
+| 2002 | 0,829 / 30,6 % / 0,23 | 0,788 / 28,7 % / 0,20 | 0,828 / 35,1 % / 0,29 | 0,787 / 33,4 % / 0,23 |
+| 2003 | 0,775 / 40,3 % / 0,47 | 0,773 / 41,7 % / 0,44 | 0,774 / 48,4 % / 0,52 | 0,772 / 49,2 % / 0,49 |
+| 2004 | 0,822 / 25,8 % / 0,24 | 0,818 / 26,0 % / 0,19 | 0,822 / 30,5 % / 0,24 | 0,818 / 31,4 % / 0,20 |
+
+**Befund:** Die Wahl der Zielgröße ändert die Rangordnungsgüte nicht (AUC bei beiden Modellen und
+beiden Listen gleich, auch in jedem Jahr). Der Unterschied bei Schwelle 0,5 kommt fast nur vom
+höheren Bias des SML-Modells: Es warnt öfter und erkennt dadurch mehr Onsets, erzeugt aber auch
+mehr Fehlalarme. Bei gleichem Alarmvolumen sind die Modelle praktisch gleich; das SML-Modell hat
+einen leicht tieferen Brier-Score (0,1318 gegenüber 0,1345 gegen AL), weil die Basisrate höher ist.
+Das AL-trainierte Modell bleibt in der App, weil es bereits dokumentiert und geprüft ist.
+
+## Prüfung des Polarlicht-Ovals gegen NOAA OVATION (Live-Stichprobe)
+
+Einmaliger Abgleich im Live-Betrieb am 18.12.2026 um 07:57 UTC. Geprüft wurde das Oval aus
+`getLiveForecast` (`src/lib/live.ts`) gegen die Auroravorhersage des NOAA-SWPC-Modells OVATION
+(`https://services.swpc.noaa.gov/json/ovation_aurora_latest.json`). Das Ergebnis ist eine
+Stichprobe bei ruhiger Aktivität, keine statistische Validierung.
+
+**Kurzfassung:**
+
+- Bei ruhiger Aktivität (Modell-AL −56,6 nT) sagt OVATION im Norden maximal 24 % Wahrscheinlichkeit
+  vorher. Eine fertige Ovallinie enthält das Produkt nicht.
+- Bei Schwelle 10 % liegt die äquatorwärtige OVATION-Grenze im Mittel 4,5° weiter äquatorwärts als
+  das Modell (mittlere absolute Abweichung 4,5°). Die polwärtige Grenze passt besser (mittlere
+  Abweichung −0,9°, mittlere absolute Abweichung 2,9°). OVATION ist im Mittel 3,6° breiter.
+- Auf der Tagseite (MLT 6–12) bleibt OVATION unter 10 %. Dort ist bei dieser Schwelle keine Grenze
+  definiert.
+- Die Abweichung hängt stark von der Schwelle ab. Bei 20 % stimmen die Grenzen in den Nachtstunden
+  im Mittel auf etwa 1° überein. Bei 5 % ist die OVATION-Fläche 8,4° breiter und reicht 6,0° weiter
+  äquatorwärts.
+
+**Momentaufnahme:**
+
+| Größe | Wert |
+| --- | --- |
+| App-Abruf | 2026-12-18 07:57:46 UTC |
+| Solarwind-Bin (5 min) | 2026-12-18 07:50 UTC |
+| Modell-AL | −56,6 nT (\|AL\| 56,6 nT, nicht begrenzt) |
+| Laufzeit L1 → Erde | 69 min |
+| Oval, Erdezeit | 2026-12-18 08:59 UTC |
+| OVATION-Beobachtung | 2026-12-18 07:52 UTC |
+| OVATION-Vorhersage | 2026-12-18 09:09 UTC (+77 min) |
+| Zeitversatz OVATION − Oval | +10 min |
+| OVATION, max. Wahrscheinlichkeit Nord | 24 % |
+
+### Methode
+
+- OVATION liefert die Wahrscheinlichkeit sichtbaren Polarlichts über dem Kopf auf einem
+  1°-Raster in geografischen Koordinaten. Eine Ovallinie liefert das Produkt nicht.
+- Deshalb wird eine Grenze über eine Wahrscheinlichkeitsschwelle definiert. Für jede MLT-Stunde
+  werden alle Rasterzellen im Abstand von ±1 h verwendet. Die äquatorwärtige Grenze ist die
+  niedrigste magnetische Breite mit Wahrscheinlichkeit ≥ Schwelle. Die polwärtige Grenze ist die
+  höchste. Die Breite ist der Abstand beider Grenzen. Hauptschwelle ist 10 %; zusätzlich werden
+  5 % und 20 % gezeigt.
+- Das Ovalmodell wird an denselben MLT-Stunden und für seine Erdezeit ausgewertet. Die Abweichung
+  ist OVATION minus Modell in Breitengraden. Positive Werte bedeuten: OVATION liegt weiter polwärts
+  oder ist breiter.
+- Koordinaten: Das OVATION-Raster ist geografisch. Für den Vergleich werden die Zellen in einen
+  zentrierten geomagnetischen Dipol umgerechnet (IGRF-14/WMM2025, geomagnetischer Nordpol
+  80,85° N, 72,76° W; Sonnenpunkt zur OVATION-Vorhersagezeit). Es gilt
+  MLT = 12 + (geomagnetische Länge − geomagnetische Länge des Sonnenpunkts) / 15. Die App nutzt
+  korrigierte geomagnetische Breite. Dieser Unterschied ist nicht korrigiert und in den
+  Abweichungen enthalten.
+- Beide Quellen nutzen Solarwind von L1. Unabhängig sind hier das Modell und das Produkt, nicht die
+  Eingabe. Die Zeitpunkte liegen 10 min auseinander; bei ruhigem Solarwind ist der Einfluss klein.
+
+### Ergebnis bei Schwelle 10 %
+
+Grenzen in Grad magnetischer Breite (MLAT). Abweichung = OVATION − Modell.
+
+| MLT | Modell: äquatorwärts–polwärts (Breite) | OVATION: äquatorwärts–polwärts (Breite) | Δ äquatorwärts | Δ polwärts | Δ Breite |
+| ---: | --- | --- | ---: | ---: | ---: |
+| 00 | 65,8–70,4 (4,5) | 61,4–73,2 (11,8) | −4,4 | +2,8 | +7,3 |
+| 06 | 69,5–74,2 (4,7) | kein Signal (max. 8 %) | – | – | – |
+| 12 | 74,6–76,6 (2,1) | kein Signal (max. 8 %) | – | – | – |
+| 18 | 72,0–74,7 (2,7) | 66,0–67,4 (1,4) | −6,0 | −7,3 | −1,3 |
+
+Bei MLT 18 erreichen nur 11 Rasterzellen 10 %. Die Grenze beschreibt dort einen kleinen Fleck, nicht
+das ganze Oval. Bei MLT 06 und 12 liegt das Maximum bei 8 %; deshalb gibt es dort keine Grenze.
+
+### Schwellenabhängigkeit
+
+Mittel über alle MLT-Stunden mit mindestens einer Rasterzelle ≥ Schwelle. Das Modell wird über
+dieselben Stunden gemittelt. MAE = mittlere absolute Abweichung.
+
+| Schwelle | MLT-Stunden mit Signal | OVATION: äquatorwärts / polwärts / Breite | Modell: äquatorwärts / polwärts / Breite | Δ äquatorwärts (MAE) | Δ polwärts (MAE) | Δ Breite (MAE) |
+| ---: | ---: | --- | --- | ---: | ---: | ---: |
+| 5 % | 24/24 | 64,5 / 76,3 / 11,8 | 70,5 / 74,0 / 3,5 | −6,0 (6,0) | +2,3 (3,8) | +8,4 (8,4) |
+| 10 % | 12/24 | 63,2 / 71,4 / 8,2 | 67,7 / 72,4 / 4,6 | −4,5 (4,5) | −0,9 (2,9) | +3,6 (4,8) |
+| 20 % | 5/24 | 65,0 / 69,7 / 4,7 | 66,1 / 70,9 / 4,8 | −1,1 (1,1) | −1,2 (1,2) | 0,0 (1,0) |
+
+### Befund und Grenzen
+
+- **Kein scharfes Oval in OVATION.** OVATION liefert Wahrscheinlichkeiten. Die Breite der
+  OVATION-Fläche ändert sich mit der Schwelle um mehr als einen Faktor 2 (4,7° bei 20 % gegenüber
+  11,8° bei 5 %). Eine einzelne „wahre“ Grenze gibt es nicht.
+- **Das Modelloval ist schmaler als die niedrige Wahrscheinlichkeitsschwelle.** Bei 20 % stimmen
+  die Nachtgrenzen gut überein (mittlere Abweichung um 1°). Bei 5 % ist die OVATION-Fläche 8,4° breiter und reicht
+  6,0° weiter äquatorwärts. Das Feldstein-Starkov-Oval beschreibt vor allem das helle Hauptoval;
+  OVATION enthält auch diffuses Polarlicht und Protonenpräzipitation.
+- **Tagseite schwach.** Bei 10 % fehlt auf der Tagseite jedes Signal. Der Tagesvergleich stützt sich
+  deshalb auf 5 % und ist nur eingeschränkt aussagekräftig.
+- **Zeit und Eingabe.** OVATION gilt 10 min später als das Oval. Beide Produkte hängen vom selben
+  L1-Solarwind ab. Der Vergleich prüft also die unterschiedliche Modellierung, nicht unabhängige
+  Eingabedaten.
+- **Nur eine Stichprobe.** Die Aktivität war ruhig (|AL| 57 nT, OVATION maximal 24 %). Für belastbare
+  Aussagen sind viele Zeitpunkte und Stürme nötig. Der Vergleich mit Satellitengrenzen an sieben
+  Tagen (2000–2002) steht im nächsten Abschnitt.
+- **Koordinaten näherungsweise.** OVATION wurde in zentrierte Dipolkoordinaten umgerechnet; das
+  Modelloval nutzt korrigierte geomagnetische Breite. Dieser Fehler ist in den Zahlen enthalten.
+
+## Prüfung des Polarlicht-Ovals gegen Satellitengrenzen (IMAGE FUV, 7 Stichprobentage 2000–2002)
+
+Abgleich des Modellovals wie in der App gegen Auroralgrenzen aus den WIC-Bildern des IMAGE-Satelliten
+(Version 2, Chisham 2022) an 7 Tagen aus den Jahren 2000–2002. Die WIC-Grenzen liegen in AACGM
+vor, das Modelloval in CGM; für den Vergleich werden die WIC-Grenzen nach CGM umgerechnet. Die
+frühere AACGM-Rechnung steht als Baseline daneben. Weil WIC auch diffuses Polarlicht erfasst, wird
+die WIC-Grenze zusätzlich mit der Modellgrenze des diffusen Polarlichts (Feldstein-Starkov, m = 2)
+verglichen. Die Stichprobe ist keine Langzeitvalidierung: von 734 Tagen mit gültigen WIC-Grenzen
+wurden 7 Tage ausgewählt.
+
+**Kurzfassung:**
+
+- 7 Stichprobentage aus 2000, 2001 und 2002: 3 Sturmtage, 3 ruhige Tage und der GEM-Referenztag
+  2000-10-03. Insgesamt 3 167 ausgewertete Satellitenzeitpunkte und 29 904 gültige MLT-Sektoren.
+- Koordinaten: Satellit und Modell werden in CGM verglichen (WIC von AACGM nach CGM umgerechnet).
+  Die Korrektur ändert die Abweichungen um höchstens 0,2°; die Aussagen bleiben gleich.
+- Die Richtung der Abweichung ist über alle 7 Tage stabil. Die äquatorwärtige WIC-Grenze liegt an
+  jedem Tag weiter äquatorwärts als die Grenze des Hauptovals (m = 1), mit Tages-Bias zwischen
+  −2,4° und −8,2°. Im Mittel sind es −5,3° (MAE 5,6°). Die Stärke hängt von der Aktivität ab:
+  bei aktiven Zeiten (AL ≤ −100 nT) sind es −6,9° (MAE 6,9°), bei ruhigen Zeiten −3,2° (MAE 3,7°).
+- Die polwärtige Grenze passt an allen Tagen gut: Abweichung im Mittel +0,7°, MAE 3,1°; Tages-Bias
+  zwischen −1,5° und +3,2°. Das WIC-Oval ist an allen Tagen breiter (Bias +4,7° bis +7,8°, Mittel
+  +6,0°; WIC 11,6° gegenüber Modell 5,6°).
+- Gegen die Modellgrenze des diffusen Polarlichts (m = 2) wird die Abweichung an allen 7 Tagen
+  kleiner: Bias −1,7° statt −5,3°, MAE 3,0° statt 5,6°, RMSE 3,9° statt 6,4°. Bei ruhigen Zeiten
+  passt die diffuse Modellgrenze fast genau (−0,1°, MAE 2,2°); bei aktiven Zeiten bleibt ein Rest
+  von −2,9° (MAE 3,5°). An Sturmtagen bleibt der Rest zwischen −1,8° und −4,4°.
+- Die vier MLT-Bereiche zeigen fast dieselbe äquatorwärtige Abweichung (−5,2° bis −6,1°). Das ist
+  kein reiner Tages- oder Nachtseiten-Effekt.
+- WINDMI unterschätzt starke negative AL-Spitzen: bei aktiven Zeiten im Mittel −302 nT Modell
+  gegenüber −378 nT beobachtet; am aktivsten Zeitpunkt −867 nT gegenüber −2 863 nT. Bei ruhigen
+  Zeiten sagt das Modell etwas mehr Aktivität voraus (−48 nT gegenüber −24 nT).
+
+**Stichprobe und Auswahl:**
+
+Die 7 Tage wurden nach einer festen Regel aus den Tagen mit WIC-Grenzen und OMNI-Daten gewählt:
+Je Jahr 2000, 2001 und 2002 der Tag mit dem tiefsten und der Tag mit dem höchsten Tagesminimum von
+beobachtetem OMNI-AL, sofern mindestens 1 500 gültige WIC-Sektoren vorliegen. Dazu kommt der
+GEM-Referenztag 2000-10-03 (erster Tag des GEM-Sturms). Die Auswahl nutzt beobachtetes AL und die
+WIC-Abdeckung, nicht das Modellergebnis. Die Zuordnung zu „Sturmtag“ und „Ruhigem Tag“ folgt dem
+Tagesminimum von AL; der GEM-Tag ist ebenfalls ein Sturmtag, wird aber getrennt geführt.
+
+| Tag (UTC) | Rolle | WIC-Zeilen | Ausgewertet | Sektoren | AL beobachtet / Modell (Mittel, nT) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 2000-09-30 | Sturmtag | 525 | 456 | 4 915 | −393,9 / −290,4 |
+| 2000-10-03 | GEM-Referenztag (Sturm) | 452 | 367 | 3 944 | −306,4 / −226,8 |
+| 2000-10-20 | Ruhiger Tag | 511 | 311 | 1 891 | −17,7 / −32,9 |
+| 2001-11-12 | Ruhiger Tag | 599 | 522 | 3 498 | −21,4 / −28,5 |
+| 2001-11-24 | Sturmtag | 493 | 457 | 4 547 | −360,2 / −389,7 |
+| 2002-01-05 | Ruhiger Tag | 584 | 574 | 4 144 | −20,7 / −56,5 |
+| 2002-01-10 | Sturmtag | 486 | 480 | 6 965 | −213,0 / −139,6 |
+
+**Umfang der Stichprobe:**
+
+| Größe | Wert |
+| --- | --- |
+| Satellit | IMAGE FUV WIC, Version 2 (EALB und PALB) |
+| Zeitraum | 2000-09-30 bis 2002-01-10 (7 ausgewählte Tage) |
+| Satellitengrenzen vorhanden | 3 650 Zeilen mit gültiger beidseitiger Grenze |
+| Ausgewertet | 3 167 Zeilen (2000-09-30 00:01:28 bis 2002-01-10 23:58:41 UTC) |
+| Ausgeschlossene Zeilen | 483 ohne gültige beidseitige Grenze; 0 ohne 7-h-Vorgeschichte, 0 ohne AL, 0 ohne CGM, 0 ohne Modell |
+| Gültige MLT-Sektoren | 29 904 |
+| Zeitraster | WIC ca. 2 min; Zuordnung zum letzten OMNI-5-min-Bin davor, Abstand höchstens 5,0 min |
+| Modell-AL | WINDMI über die vorherigen 7 h, Start aus dem Nullzustand um 17:00 UTC des Vortags (wie Live-App) |
+| Begrenzung des Modell-AL | 137 von 3 167 Zeitpunkten, alle am 2001-11-24 (Gültigkeitsbereich 18–650 nT; Modell-AL wird für das Oval begrenzt) |
+| Koordinaten | Satellit: AACGM, umgerechnet nach CGM; Modell: CGM |
+| Koordinatenkorrektur | AACGM → CGM mit AACGM-v2 und IGRF-14; Tabelle `public/data/validation-oval-satellite-cgm.json` (3 167 Zeilen, 59 808 Grenzpunkte, 0 fehlend) |
+| Solarwind | NASA CDAWeb HAPI, OMNI_HRO_5MIN (By, Bz, v, AL), je Tag ab 17:00 UTC des Vortags; Füllwerte werden als fehlend behandelt, By/Bz/v linear interpoliert |
+
+**Methode:**
+
+- Die IMAGE-FUV-WIC-Grenzen sind die äquatorwärtige (EALB) und die polwärtige (PALB)
+  Auroraluminiszenzgrenze. Sie wurden für 1-h-MLT-Bins (00–01 bis 23–24 MLT) aus der
+  Intensitätsverteilung der WIC-Bilder bestimmt (Gaussian-FWHM-Verfahren; Longden et al. 2010;
+  Datensatz Chisham 2022). Der Wert 0 bedeutet: keine Grenze bestimmbar. Die Daten liegen in AACGM
+  (Altitude Adjusted Corrected Geomagnetic) vor.
+- Koordinaten: Die WIC-Grenzen werden von AACGM nach CGM umgerechnet. Dazu wird die AACGM-MLT
+  in AACGM-Länge umgerechnet (AACGM-v2), dann AACGM-Breite/-Länge bei 110 km in geografische
+  Koordinaten. Die IGRF-14-Feldlinie wird zum Dipoläquator verfolgt und entlang einer Dipol-Feldlinie
+  auf 110 km zurückgeführt; das ergibt die CGM-Breite. Die CGM-MLT folgt aus dem Großkreis durch
+  Punkt und CGM-Pol (Definition des NASA-OMNIWeb-CGM-Dienstes). Die Tabelle liegt in
+  `public/data/validation-oval-satellite-cgm.json` (kompaktes JSON); erzeugt wird sie mit
+  `scripts/convert-oval-satellite-coords.mjs`.
+- Das Modelloval wird wie in der Live-App berechnet: WINDMI mit nominellen Parametern
+  (λ_AL = 3275 A/nT) über die vorherigen 7 h der 5-Minuten-OMNI-Daten (By, Bz, v), danach das
+  Feldstein-Starkov-Oval aus dem WINDMI-AL am Satellitenzeitpunkt. Für jeden Stichprobentag startet
+  WINDMI um 17:00 UTC des Vortags aus dem Nullzustand; damit wird der ganze Tag ab 00:00 UTC
+  ausgewertet. Alle Zeilen haben eine vollständige 7-h-Vorgeschichte.
+- Zusätzlich wird die WIC-Grenze mit der Grenze des diffusen Polarlichts aus demselben
+  Feldstein-Starkov-Oval verglichen (m = 2, mit demselben |AL|). Für |AL| = 18–650 nT liegt diese
+  Grenze im Mittel etwa 4,3° äquatorwärts der Hauptoval-Grenze (m = 1). Die Modellbreite bis zur
+  diffusen Grenze ist im Mittel 9,2° gegenüber 5,6° bis zur Hauptoval-Grenze.
+- Jeder Satellitenzeitpunkt wird dem letzten OMNI-5-min-Bin davor zugeordnet. Das Modelloval wird
+  linear zwischen den 0,25-h-MLT-Stützstellen interpoliert. Die äquatorwärtige und die diffuse
+  Modellgrenze werden am CGM-MLT der äquatorwärtigen WIC-Grenze ausgewertet, die polwärtige
+  Modellgrenze am CGM-MLT der polwärtigen WIC-Grenze; die Modellbreite am mittleren CGM-MLT beider
+  Grenzen. Verglichen werden nur Bins, in denen beide Satellitengrenzen > 0 sind und die polwärtige
+  über der äquatorwärtigen liegt.
+- AACGM-Baseline: Dieselbe Stichprobe wird zusätzlich in AACGM gerechnet. Das Modell wird dabei am
+  AACGM-MLT-Bin-Mittelpunkt (00:30, 01:30, …, 23:30 MLT) mit dem 0,25-h-Raster ausgewertet. Die
+  Differenz CGM minus AACGM zeigt den Effekt der Koordinatenkorrektur.
+- Abweichung = Satellit − Modell in Grad magnetischer Breite (MLAT). Positiv heißt: Satellit liegt
+  weiter polwärts oder ist breiter. MAE = mittlere absolute Abweichung, RMSE = Wurzel der mittleren
+  quadratischen Abweichung.
+- Aktiv/Ruhig: beobachtetes OMNI-AL am zugeordneten 5-min-Zeitpunkt ≤ −100 nT bzw. > −100 nT.
+  Damit wird auch geprüft, wie gut der WINDMI-AL selbst an diesen Zeiten passt.
+- AACGM und CGM sind beide korrigierte geomagnetische Systeme, aber nicht identisch. Die
+  Umrechnung nutzt den Dipolpol 79,5683° N, −71,5700° O (IGRF-14) und den CGM-Pol für 2000 bei
+  110 km: 81,68° N, 277,66° O (NASA OMNIWeb). Die verbleibende Unsicherheit der Umrechnung ist
+  klein (weniger als etwa 0,1° gegen den NASA-Dienst). Die Tabelle speichert Breite und MLT
+  gerundet auf 0,01° bzw. 0,01 h.
+
+**Ergebnis gesamt (29 904 MLT-Sektoren, CGM):**
+
+Mittelwerte in Grad MLAT; Abweichung = Satellit − Modell.
+
+| Größe | Satellit | Modell | Abweichung (Bias) | MAE | RMSE | Median | Spanne |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Äquatorwärtige Grenze (Modell m = 1) | 62,1 | 67,4 | −5,3 | 5,6 | 6,4 | −5,1 | −22,9 bis +11,7 |
+| Polwärtige Grenze | 73,7 | 73,0 | +0,7 | 3,1 | 3,8 | +0,9 | −11,3 bis +13,2 |
+| Breite (Modell m = 1) | 11,6 | 5,6 | +6,0 | 6,2 | 7,3 | +5,6 | −5,9 bis +30,7 |
+| Äquatorwärtige Grenze gegen Modell diffus (m = 2) | 62,1 | 63,8 | −1,7 | 3,0 | 3,9 | −1,6 | −20,5 bis +15,2 |
+| Breite bis Modell diffus (m = 2) | 11,6 | 9,2 | +2,4 | 3,8 | 5,0 | +2,0 | −10,6 bis +28,4 |
+
+Vergleich der äquatorwärtigen WIC-Grenze mit beiden Modellgrenzen (CGM):
+
+| Modellgrenze | Modell-Lage | Abweichung (Bias) | MAE | RMSE | Median | Verringerung gegenüber m = 1 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Hauptoval (m = 1) | 67,4 | −5,3 | 5,6 | 6,4 | −5,1 | — |
+| Diffuses Polarlicht (m = 2) | 63,8 | −1,7 | 3,0 | 3,9 | −1,6 | Bias 3,6° kleiner, MAE 2,6° kleiner |
+
+**Ergebnis je Tag (CGM):**
+
+Abweichungen in Grad MLAT als Bias (MAE). Δ = Satellit − Modell.
+
+| Tag | Rolle | Ausgewertet / Sektoren | Satellit: äq / pol / Breite | Modell: äq / pol / Breite | Δ äq (MAE) | Δ pol (MAE) | Δ Breite (MAE) | Δ äq gegen diffus m = 2 (MAE) |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| 2000-09-30 | Sturmtag | 456 / 4 915 | 59,6 / 71,7 / 12,1 | 65,8 / 73,2 / 7,4 | −6,1 (6,2) | −1,5 (2,6) | +4,7 (5,0) | −2,0 (2,5) |
+| 2000-10-03 | GEM-Referenztag | 367 / 3 944 | 58,2 / 72,8 / 14,6 | 66,4 / 73,2 / 6,8 | −8,2 (8,2) | −0,3 (2,7) | +7,8 (7,9) | −4,4 (4,7) |
+| 2000-10-20 | Ruhig | 311 / 1 891 | 65,7 / 74,8 / 9,0 | 69,3 / 72,9 / 3,6 | −3,6 (3,8) | +1,9 (2,6) | +5,4 (5,5) | −0,4 (1,9) |
+| 2001-11-12 | Ruhig | 522 / 3 498 | 66,8 / 76,0 / 9,2 | 69,8 / 72,8 / 3,1 | −2,9 (3,5) | +3,2 (3,5) | +6,1 (6,1) | +0,1 (2,3) |
+| 2001-11-24 | Sturmtag | 457 / 4 547 | 58,9 / 71,7 / 12,7 | 66,2 / 72,8 / 6,6 | −7,3 (7,6) | −1,1 (3,9) | +6,2 (6,2) | −2,9 (4,3) |
+| 2002-01-05 | Ruhig | 574 / 4 144 | 65,7 / 75,0 / 9,3 | 68,1 / 72,7 / 4,5 | −2,4 (3,1) | +2,3 (3,0) | +4,7 (4,8) | +0,5 (1,8) |
+| 2002-01-10 | Sturmtag | 480 / 6 965 | 62,5 / 74,7 / 12,2 | 67,8 / 73,3 / 5,5 | −5,3 (5,4) | +1,4 (3,1) | +6,8 (6,9) | −1,8 (2,7) |
+
+Die äquatorwärtige Abweichung ist an allen 7 Tagen negativ, die Breitenabweichung an allen 7 Tagen
+positiv. Die drei Sturmtage liegen bei der äquatorwärtigen Abweichung zusammen mit dem GEM-Tag
+zwischen −5,3° und −8,2°, die drei ruhigen Tage zwischen −2,4° und −3,6°. Gegen die diffuse
+Modellgrenze sinkt der Bias an jedem Tag (Verringerung 1,9° bis 4,4°); an den ruhigen Tagen bleibt
+fast kein Bias, an den Sturmtagen 1,8° bis 4,4°.
+
+**Effekt der Koordinatenkorrektur (CGM gegenüber AACGM):**
+
+Dieselbe Stichprobe, einmal in AACGM (bisherige Rechnung) und einmal in CGM. Änderung = CGM − AACGM.
+
+| Größe | AACGM Bias | CGM Bias | Änderung Bias | AACGM MAE | CGM MAE | Änderung MAE |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Äquatorwärtige Grenze (m = 1) | −5,1 | −5,3 | −0,2 | 5,4 | 5,6 | +0,2 |
+| Polwärtige Grenze | +0,8 | +0,7 | −0,1 | 3,1 | 3,1 | 0,0 |
+| Breite (m = 1) | +5,9 | +6,0 | +0,1 | 6,0 | 6,2 | +0,2 |
+| Äquatorwärtige Grenze gegen diffus (m = 2) | −1,5 | −1,7 | −0,2 | 2,8 | 3,0 | +0,2 |
+| Breite bis diffus (m = 2) | +2,3 | +2,4 | +0,1 | 3,7 | 3,8 | +0,1 |
+
+Die mittlere WIC-Lage ändert sich von 62,3° auf 62,1° (äquatorwärtig), von 73,8° auf 73,7°
+(polwärtig) und die Breite von 11,5° auf 11,6°. Die mittlere Modellage ändert sich kaum
+(äquatorwärtig 67,4°, polwärtig 73,0°, Breite 5,6°; diffus 63,8°). Die Korrektur ist also klein:
+Alle Abweichungen ändern sich um höchstens 0,2°. Die früheren Aussagen bleiben gültig.
+
+**Ergebnis nach MLT-Bereich (CGM):**
+
+| MLT-Bereich | Sektoren | Satellit: äq / pol / Breite | Modell: äq / pol / Breite | Δ äq (MAE) | Δ pol (MAE) | Δ Breite (MAE) | Δ äq gegen diffus m = 2 (MAE) |
+| --- | ---: | --- | --- | ---: | ---: | ---: | ---: |
+| 00–06 (Nacht) | 11 599 | 60,5 / 72,5 / 12,0 | 65,7 / 72,9 / 7,2 | −5,3 (5,4) | −0,4 (2,9) | +4,8 (5,1) | −1,9 (2,5) |
+| 06–12 (Morgen) | 3 585 | 63,4 / 74,5 / 11,1 | 69,5 / 73,7 / 4,2 | −6,1 (6,2) | +0,8 (2,9) | +6,9 (6,9) | +0,2 (2,6) |
+| 12–18 (Tag) | 4 294 | 66,4 / 76,3 / 9,9 | 71,7 / 74,4 / 2,7 | −5,3 (5,4) | +1,9 (3,0) | +7,2 (7,2) | −1,3 (3,2) |
+| 18–24 (Abend) | 10 426 | 61,6 / 73,7 / 12,1 | 66,8 / 72,3 / 5,5 | −5,2 (5,6) | +1,4 (3,3) | +6,6 (6,6) | −2,4 (3,5) |
+
+Die Zahl der Sektoren ist ungleich: Der Morgen hat weniger gültige Grenzen als die Nacht oder der
+Abend. Die äquatorwärtige Abweichung ist in allen vier MLT-Bereichen fast gleich groß (−5,2° bis
+−6,1°). Gegen die Modellgrenze des diffusen Polarlichts (m = 2) ist der Bias am Morgen fast null
+(+0,2°), am Abend bleibt er am größten (−2,4°).
+
+**Ergebnis nach Aktivität (CGM):**
+
+| Klasse | Zeiten | AL beobachtet | AL Modell | Sektoren | Satellit: äq / pol / Breite | Modell: äq / pol / Breite | Δ äq (MAE) | Δ pol (MAE) | Δ Breite (MAE) | Δ äq gegen diffus m = 2 (MAE) |
+| --- | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |
+| Aktiv (AL ≤ −100 nT) | 1 442 | −378,3 | −301,7 | 17 394 | 59,6 / 72,6 / 13,0 | 66,4 / 73,1 / 6,7 | −6,9 (6,9) | −0,5 (3,0) | +6,4 (6,6) | −2,9 (3,5) |
+| Ruhig (AL > −100 nT) | 1 725 | −24,3 | −48,3 | 12 510 | 65,5 / 75,2 / 9,7 | 68,8 / 72,9 / 4,1 | −3,2 (3,7) | +2,3 (3,2) | +5,6 (5,6) | −0,1 (2,2) |
+
+Die Verringerung durch die diffuse Modellgrenze gilt für beide Aktivitätsklassen: Bei aktiven
+Zeiten sinkt der Bias von −6,9° auf −2,9° (MAE 6,9° auf 3,5°), bei ruhigen von −3,2° auf −0,1°
+(MAE 3,7° auf 2,2°). Bei ruhigen Zeiten passt die diffuse Grenze fast genau; bei aktiven Zeiten
+bleibt ein Rest von etwa 3°.
+
+**Beispiele (Mittel über die gültigen Sektoren des Zeitpunkts, CGM):**
+
+| Zeit UTC | AL beobachtet / Modell | Sektoren | Satellit: äq / pol / Breite | Modell: äq / pol / Breite | Δ äq (m = 1) | Δ äq gegen diffus (m = 2) | Δ pol | Δ Breite |
+| --- | --- | ---: | --- | --- | ---: | ---: | ---: | ---: |
+| 2001-11-24 13:51:28 | −2 863,0 / −866,5 | 9 | 53,0 / 68,7 / 15,7 | 61,6 / 72,6 / 11,0 | −8,6 | −1,7 | −3,9 | +4,7 |
+| 2002-01-10 07:13:31 | +7,0 / −42,3 | 15 | 65,8 / 76,0 / 10,2 | 69,3 / 73,1 / 3,8 | −3,5 | −0,6 | +2,8 | +6,4 |
+
+Die Beispiele zeigen die Extreme der Stichprobe (stärkstes beobachtetes AL und ruhigstes
+beobachtetes AL). Der aktive Fall hat nur 9 gültige Sektoren, der ruhige Fall 15.
+
+**Befund und Grenzen:**
+
+- **Richtung stabil, Stärke aktivitätsabhängig.** Die äquatorwärtige WIC-Grenze liegt an allen
+  7 Tagen weiter äquatorwärts als das Hauptoval (m = 1), und das WIC-Oval ist an allen Tagen
+  breiter. Die Stärke schwankt aber deutlich: −2,4° bis −8,2° an der äquatorwärtigen Grenze.
+  Die frühere Einzelmessung am GEM-Tag (−8,7° im alten Lauf mit Vorgeschichte ab 00:00 UTC) lag am
+  starken Ende; über alle 7 Tage und beide Aktivitätsklassen sind es −5,3° (aktiv −6,9°, ruhig
+  −3,2°). Die polwärtige Grenze bleibt dagegen mit MAE 3,1° stabil.
+- **Diffuses Polarlicht erklärt den größten Teil der äquatorwärtigen Abweichung.** Gegen die
+  Modellgrenze des diffusen Polarlichts (m = 2) sinkt der Bias an allen 7 Tagen, im Mittel von
+  −5,3° auf −1,7° (MAE 5,6° auf 3,0°). Bei ruhigen Zeiten verschwindet die Abweichung fast
+  (−0,1°); bei aktiven Zeiten bleibt ein Rest von −2,9° (MAE 3,5°), an Sturmtagen von 1,8° bis
+  4,4°. WIC ist eine Luminiszenzgrenze und keine Präzipitationsgrenze; die verbleibende Abweichung
+  misst Modell plus Definitionsunterschied.
+- **MLT-Bereiche ähnlich.** Die äquatorwärtige Abweichung liegt in allen vier MLT-Bereichen
+  zwischen −5,2° und −6,1°. Die diffuse Modellgrenze passt am Morgen am besten (+0,2°), am Abend
+  bleibt der größte Rest (−2,4°). Die Fallzahlen sind ungleich (3 585 bis 11 599 Sektoren).
+- **WINDMI-AL.** Bei aktiven Zeiten unterschätzt WINDMI die negative AL-Spitze im Mittel
+  (−302 nT gegenüber −378 nT); bei ruhigen Zeiten ist es zu negativ (−48 nT gegenüber −24 nT).
+  Das Oval folgt dem Modell-AL, nicht dem beobachteten AL. Der mittlere Fehler Modell minus
+  beobachtet ist +22 nT, MAE 136 nT, RMSE 324 nT. Am aktivsten Zeitpunkt steht −867 nT Modell
+  gegen −2 863 nT beobachtet. Am 2001-11-24 liegt der Modell-AL an 137 von 457 Zeitpunkten
+  außerhalb des Gültigkeitsbereichs von 18–650 nT; das Oval wird dort mit dem Grenzwert 650 nT
+  berechnet.
+- **Keine Zufallsstichprobe, keine Langzeitvalidierung.** 7 der 734 Tage mit gültigen
+  WIC-Grenzen wurden nach Tagesminimum von AL und WIC-Abdeckung ausgewählt (mindestens 1 500
+  Sektoren). Die Auswahl bevorzugt Tage mit guter Abdeckung und Extreme der Aktivität; sie ist
+  nicht repräsentativ für alle Wetterlagen. Es fehlen Sommer (WIC-Abdeckung in den gewählten
+  Monaten September, Oktober, November, Januar), weitere Jahre, die Südhalbkugel und die Zeit nach
+  Oktober 2002. Eine Aussage über die Häufigkeit oder Größe von Fehlern im Dauerbetrieb ist das
+  nicht.
+- **Ungleiche Abdeckung.** Die WIC-Auswertung liefert nicht zu jedem Zeitpunkt und nicht in jedem
+  MLT-Bin eine Grenze. 483 der 3 650 Satellitenzeilen haben keine gültige beidseitige Grenze.
+  Zwischen den Tagen schwanken die Sektoren von 1 891 (2000-10-20) bis 6 965 (2002-01-10).
+- **Zeit, Eingabe und Füllwerte.** Der Zeitversatz zwischen WIC-Zeitpunkt und OMNI-Bin beträgt
+  höchstens 5,0 min (5-Minuten-Raster). Die WIC-Grenzen sind auf 1-h-MLT-Bins und ca.
+  2-min-Zeitauflösung begrenzt. OMNI-Füllwerte (9999.99 für IMF, 99999.9 für Geschwindigkeit)
+  werden als fehlend behandelt; By, Bz und v werden linear interpoliert. An den ausgewerteten
+  Zeitpunkten fehlt kein beobachtetes AL. WINDMI startet an jedem Tag um 17:00 UTC des Vortags aus
+  dem Nullzustand; ein Einschwingfehler zu Tagesbeginn ist in den ersten Stunden nicht
+  auszuschließen.
+- **Koordinatenfehler klein.** Die WIC-Grenzen sind von AACGM nach CGM umgerechnet; die Korrektur
+  ändert die Abweichungen um höchstens 0,2°. Die verbleibende Unsicherheit der Umrechnung gegen
+  den NASA-OMNIWeb-Dienst ist kleiner als etwa 0,1°.
+- **Keine Live-Grenzen.** IMAGE war von 2000 bis 2002 aktiv. Der Vergleich ist daher historisch und
+  nicht wie OVATION live. Eine öffentliche, operationelle Grenze in MLT aus aktuellen
+  Satellitenbildern stand nicht zur Verfügung.
+
+## Einordnung und Grenzen
+
+- **Vorlaufzeit ist auf 60 Minuten begrenzt.** Der Median von 56 Minuten bedeutet, dass die
+  Wahrscheinlichkeit bei erkannten Onsets meist schon am Beginn des 60-Minuten-Fensters über der
+  Schwelle lag. Die letzte Warnung lag im Median 4 Minuten vor dem Onset. Eine Aussage über
+  Vorlaufzeiten länger als 60 Minuten ist mit diesem Modell nicht möglich.
+- **OMNI ist auf die Magnetopause zeitverschoben.** Der Rücktest misst die Modellgüte bei
+  zeitlich ausgerichteter Eingabe. Die Live-App nutzt L1-Daten; die Laufzeit zur Erde steht dort
+  als eigener Wert (ca. 30–60 Minuten). Diese Laufzeit ist in den Zahlen oben nicht enthalten.
+- **Wahrscheinlichkeitsmodell, nicht WINDMI.** Geprüft wurde die probabilistische Vorhersage
+  (die Karte „Substurm-Onset in den nächsten 60 min“). Der WINDMI-Modell-AL ist ein Nowcast und
+  nicht Teil dieser Trefferquoten; seine GEM-Reproduktion ist separat dokumentiert (README).
+- **Training nur 2001.** 2002–2004 sind außerhalb des Trainings, aber das Modell kennt nur die
+  Wetterlagen eines Sonnenzyklus-Jahres. 2003 war stark aktiv; die niedrigere AUC zeigt, dass die
+  Güte mit der Aktivität schwankt.
+- **Schwellen nicht optimiert.** 0,5 war bereits die dokumentierte Schwelle. Die Tabellen zeigen
+  den Kompromiss: tiefere Schwellen erkennen mehr Onsets, erzeugen aber deutlich mehr Fehlalarme.
+- **Onsets sind Definitionssache.** Die AL-Onsets stammen aus 1-Minuten-AL (WDC Kyoto über OMNI);
+  die SML-Onsets aus der offiziellen SuperMAG-Liste (Newell & Gjerloev 2011). Beide Listen sind
+  Näherungen; SuperMAG weist auf mögliche Datenfehler hin („not final data“).
+- **Kein operationeller Warndienst.** Die Zahlen belegen eine begrenzte, aber messbare
+  Vorhersagefähigkeit. Sie sind keine Zusage für einzelne Substürme.
+
+## Reproduktion
+
+Der Rücktest liegt in `scripts/validate-live.mjs` und schreibt `public/data/validation-live.json`.
+Benötigt werden in `/tmp/omni`:
+
+- `omni_2001.csv` … `omni_2004.csv` (OMNI_HRO_5MIN, Spalten By, Bz, v, Vx, n, T, AL)
+- `al1m_2001.csv` … `al1m_2004.csv` (OMNI_HRO_1MIN, AL_INDEX)
+- `sml_newell_2001.txt` … `sml_newell_2004.txt` (SuperMAG-Onset-Liste, `list=newell`)
+
+```bash
+node scripts/validate-live.mjs /tmp/omni
+```
+
+Der Modellvergleich (AL- vs. SML-Training) liegt in `scripts/compare-sml-al.mjs` und schreibt
+`public/data/validation-sml-model.json` sowie `src/lib/probabilistic-model-sml.json`:
+
+```bash
+node scripts/compare-sml-al.mjs /tmp/omni
+```
+
+Die Kontrolle im Skript bestätigt die gespeicherten Trainingswerte des AL-Modells für 2001
+(AUC 0,8208, Brier 0,0920, TPR 18,69 %, FPR 1,75 %) und reproduziert die Rücktestwerte für 2002
+exakt.
+
+Die Download-Befehle stehen in der README. Datenquellen: NASA CDAWeb HAPI (OMNI; AL-Index von
+WDC Kyoto) und SuperMAG (Gjerloev 2012; Newell & Gjerloev 2011).
+
+Der Oval-Abgleich liegt in `scripts/check-oval-ovation.mjs`. Das Skript berechnet die
+Live-Vorhersage direkt mit `getLiveForecast` (`src/lib/live.ts`), holt die aktuelle
+OVATION-Datei, vergleicht sie und schreibt `public/data/validation-oval-live.json`:
+
+```bash
+node --experimental-strip-types scripts/check-oval-ovation.mjs
+```
+
+Die gespeicherte Datei ist die Momentaufnahme vom 18.12.2026, 07:57 UTC. Ein neuer Lauf ersetzt sie
+durch eine neue Live-Stichprobe. OVATION-Daten: NOAA SWPC, OVATION Prime (Newell et al. 2009;
+Machol et al. 2012).
+
+Der Satelliten-Abgleich liegt in `scripts/check-oval-satellite.mts`. Die 7 Stichprobentage stehen
+in `scripts/lib/oval-satellite-data.mjs`. Das Skript lädt die IMAGE-WIC-Grenzen (EALB/PALB,
+Version 2, zusammen etwa 120 MB) und die OMNI-5-min-Daten (NASA CDAWeb HAPI) je Tag ab 17:00 UTC
+des Vortags einmalig in den Cache (`SAT_CACHE`, Standard `/tmp/oval-satellite`) und schreibt
+`public/data/validation-oval-satellite.json`. Für die CGM-Koordinaten liest es die Tabelle
+`public/data/validation-oval-satellite-cgm.json`:
+
+```bash
+node --experimental-strip-types scripts/check-oval-satellite.mts
+```
+
+Die CGM-Tabelle wird mit `scripts/convert-oval-satellite-coords.mjs` erzeugt. Beide Skripte
+nutzen dieselben Stichproben-, Download- und Parse-Helfer in `scripts/lib/oval-satellite-data.mjs`.
+Das Konvertierungsskript lädt die AACGM-v2-C-Bibliothek und die IGRF-14-Koeffizienten nach
+`/tmp/oval-satellite-cgm`, baut den kleinen Konverter `scripts/aacgm_to_cgm.c` mit `gcc` und
+rechnet die WIC-Grenzen der 7 Tage (59 808 Grenzpunkte) von AACGM nach CGM um:
+
+```bash
+node scripts/convert-oval-satellite-coords.mjs
+```
+
+Satellitendaten: Chisham, G. (2022), NERC EDS UK Polar Data Centre,
+doi:10.5285/fa592594-93e0-4ee1-8268-b031ce21c3ca. Die Dateien sind feste Archivdaten; ein neuer
+Lauf liefert dieselben Zahlen. Der Vergleich mit der Modellgrenze des diffusen Polarlichts (m = 2)
+steht im selben Skript und in derselben Ausgabedatei. Die AACGM-Baseline und die CGM-Ergebnisse
+stehen nebeneinander in `coordinateComparison`.
