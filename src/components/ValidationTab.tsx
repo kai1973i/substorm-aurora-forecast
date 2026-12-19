@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import modelValRaw from "../../public/data/validation-model.json";
 import ovalAllRaw from "../../public/data/validation-oval-satellite-all.json";
 import liveOpRaw from "../../public/data/validation-live-operational.json";
+import groundValRaw from "../../public/data/validation-ground-substorm.json";
 
 interface Stats {
   bias: number;
@@ -146,9 +148,25 @@ interface LiveOp {
   thresholdSweep?: unknown[];
 }
 
+interface GroundVal {
+  year: number;
+  stations: { code: string; name: string; geomagLatitude: number; validFraction: number }[];
+  method: { matchWindowMin: number; minStations: number };
+  alOnsetsEvaluable: number;
+  groundOnsetsEvaluable: number;
+  matchedAlOnsets: number;
+  hitRate: number | null;
+  matchedGroundOnsets: number;
+  precision: number | null;
+  offsetMedianMin: number | null;
+  correlationIlAl: number | null;
+  coverage: { validIlFraction: number };
+}
+
 const modelVal = modelValRaw as unknown as ModelValidation;
 const ovalAll = ovalAllRaw as unknown as OvalAll;
 const liveOp = liveOpRaw as unknown as LiveOp;
+const groundVal = groundValRaw as unknown as GroundVal;
 
 function fmt(x: number, digits = 1): string {
   return x.toLocaleString("de-DE", {
@@ -459,6 +477,87 @@ export default function ValidationTab({
             Workflow-Token haben; bis dahin zeigt dieser Abschnitt keine Zahlen.
           </p>
         )}
+      </div>
+
+      <div className="card" style={{ marginTop: 14 }}>
+        <div className="section-head" style={{ marginBottom: 4 }}>
+          <h3>Bodenbasierte Substurmerkennung: Breitengrad-Ring</h3>
+          <span className="muted">Testjahr {groundVal.year}</span>
+        </div>
+        <p className="muted">
+          Sieben INTERMAGNET-Magnetometer bei 63–69° geomagnetischer Breite (Alaska, Kanada,
+          Grönland, Skandinavien). IL ist die untere Einhüllende von ΔX über die Stationen
+          (mindestens {groundVal.method.minStations} Stationen); Onsets folgen denselben Regeln
+          wie für AL (Newell &amp; Gjerloev 2011). Verglichen mit den AL-Onsets aus OMNI im Jahr{" "}
+          {groundVal.year}; ein Treffer liegt vor, wenn ein Boden-Onset innerhalb von ±
+          {groundVal.method.matchWindowMin} min um einen AL-Onset liegt.
+        </p>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Kennzahl</th>
+                <th className="num">Wert</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Erkannte AL-Onsets (±{groundVal.method.matchWindowMin} min)</td>
+                <td className="num">
+                  {groundVal.hitRate !== null ? pct(groundVal.hitRate) : "–"} (
+                  {groundVal.matchedAlOnsets}/{groundVal.alOnsetsEvaluable})
+                </td>
+              </tr>
+              <tr>
+                <td>Boden-Onsets mit AL-Onset (±{groundVal.method.matchWindowMin} min)</td>
+                <td className="num">
+                  {groundVal.precision !== null ? pct(groundVal.precision) : "–"} (
+                  {groundVal.matchedGroundOnsets}/{groundVal.groundOnsetsEvaluable})
+                </td>
+              </tr>
+              <tr>
+                <td>Korrelation IL–AL</td>
+                <td className="num">
+                  {groundVal.correlationIlAl !== null ? fmt(groundVal.correlationIlAl, 2) : "–"}
+                </td>
+              </tr>
+              <tr>
+                <td>Median Zeitversatz Boden minus AL</td>
+                <td className="num">
+                  {groundVal.offsetMedianMin !== null
+                    ? `${fmt(groundVal.offsetMedianMin, 0)} min`
+                    : "–"}
+                </td>
+              </tr>
+              <tr>
+                <td>Gültige IL-Minuten</td>
+                <td className="num">{pct(groundVal.coverage.validIlFraction)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="muted" style={{ marginTop: 8 }}>
+          Stationen:{" "}
+          {groundVal.stations
+            .map((s) => `${s.code} (${fmt(s.geomagLatitude, 1)}°, ${pct(s.validFraction, 0)} gültig)`)
+            .join(", ")}
+          . Der Ring deckt Europa bis Alaska ab; Lücken in Asien und auf der Südhalbkugel sowie
+          einzelne fehlende oder verspätete Stationen senken die Trefferquote. Ein Boden-Onset
+          wird erst nach etwa 30 min Bestätigungszeit gemeldet und ist keine Vorhersage.
+        </p>
+      </div>
+
+      <div className="card" style={{ marginTop: 14 }}>
+        <h3>Gegenprobe: große Stürme ab G4 (2023–2026)</h3>
+        <p className="muted">
+          Zwölf schwere Stürme (Kp ≥ 8−, Stufe G4 oder G5) seit 2023, außerhalb des
+          Trainingszeitraums: WINDMI-Modell-AL und Wahrscheinlichkeitsmodell im Vergleich zu
+          beobachtetem AL (ACE-Echtzeitdaten, WDC Kyoto, GFZ Kp). Jeder Sturm hat eine eigene
+          Seite mit Zeitreihen und Kennzahlen.
+        </p>
+        <p style={{ marginBottom: 0 }}>
+          <Link href="/sturm">Zur Gegenprobe der Stürme ab G4 →</Link>
+        </p>
       </div>
 
       <div className="card" style={{ marginTop: 14 }}>

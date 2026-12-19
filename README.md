@@ -45,13 +45,20 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
    - Polarlicht-Oval (Breite MLAT und MLT) aus dem Modell-AL mit dem Feldstein-Starkov-Modell
      (Starkov 1994a; Sigernes et al. 2011), für die erwartete Erdezeit (L1-Laufzeit berücksichtigt).
    - Diagramm Bz und Modell-AL der letzten ~7 h.
-2. **Live-Magnetometer** (clientseitig, drei Netze): 1-Minuten-X-Werte aus Finnland
-   (FMI Open Data WFS, CC BY 4.0), Alaska (USGS Geomagnetism Web Service, Public Domain;
-   Barrow, Deadhorse, College, Sitka, Shumagin) und Nordeuropa/Svalbard (INTERMAGNET über den
-   BGS-Dienst GIN/HAPI; Sodankylä, Kiruna, Abisko, Lycksele, Hornsund; frei mit Quellenangabe).
-   2-Stunden-Kurven mit Stationsauswahl, ΔX gegen den Median der ersten 10 Minuten und
-   automatischer Aktualisierung alle 2 Minuten. Reine Anzeige; nicht Teil des Modells.
-   Quellenprüfung in [VALIDATION.md](VALIDATION.md).
+2. **Live-Magnetometer** (clientseitig, drei Netze plus Boden-Erkennung):
+   - **Substurmerkennung vom Boden** mit einem Ring aus sieben INTERMAGNET-Stationen auf einem
+     Breitengrad-Gürtel bei 63–69° geomagnetischer Breite (College, Yellowknife, Fort Churchill,
+     Narsarsuaq, Abisko, Lycksele, Sodankylä; BGS GIN/HAPI, 1-Minuten-X). Index IL = untere
+     Einhüllende von ΔX (Referenz: Median von [t − 120, t − 60] min); Onsets nach Newell &
+     Gjerloev (2011), wie für AL. Anzeige von IL-Kurve (3 h), Onsets, Status und Stationen.
+     Test 2016 gegen AL-Onsets: 47,4 % innerhalb ±15 min erkannt, Korrelation IL–AL 0,74
+     (Details unten und in [VALIDATION.md](VALIDATION.md)). Unabhängig vom Wahrscheinlichkeitsmodell.
+   - **Anzeige** der 1-Minuten-X-Werte aus Finnland (FMI Open Data WFS, CC BY 4.0), Alaska
+     (USGS Geomagnetism Web Service, Public Domain; Barrow, Deadhorse, College, Sitka, Shumagin)
+     und Nordeuropa/Svalbard (INTERMAGNET über BGS GIN/HAPI; Sodankylä, Kiruna, Abisko, Lycksele,
+     Hornsund; frei mit Quellenangabe): 2-Stunden-Kurven mit Stationsauswahl, ΔX gegen den Median
+     der ersten 10 Minuten, automatische Aktualisierung alle 2 Minuten. Reine Anzeige; nicht Teil
+     des Modells. Quellenprüfung in [VALIDATION.md](VALIDATION.md).
 3. **GEM-Reproduktion 3.–7. Oktober 2000** (clientseitig): WINDMI mit nominellen Parametern
    (Mays et al. 2009) und gleichgerichteter v·Bs-Kopplung gegen beobachtetes AL (OMNI 5-min).
    Angepasst wurde nichts. Gemessen: ARV 0,484, Korrelation 0,764, RMSE 223,7 nT (gesamt);
@@ -95,6 +102,16 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
    frühere Stichprobe von 7 Tagen (3 167 Zeitpunkte, 29 904 Sektoren) zeigt dieselbe Richtung:
    äquatorwärts −5,3°, polwärts +0,7°, Breite +6,0°, diffus −1,7°.
 8. **Methodik, Grenzen, Quellen** mit Links zu den Studien und Datensätzen.
+9. **Gegenprobe: große geomagnetische Stürme ab G4** (eigene Seiten `/sturm` und
+   `/sturm/<slug>`, verlinkt im Kopf der App und im Tab „Prüfung“): 12 schwere Stürme seit 2023
+   mit Kp ≥ 8− (Stufe G4 oder G5; streng größer als G4 ist nur der Mai-2024-Sturm). Für jeden
+   Sturm: beobachtetes AL (WDC Kyoto) gegen WINDMI-Modell-AL, Wahrscheinlichkeit des Modells
+   2.0.0 mit Schwelle 0,5, Onsets, ARV, Korrelation, AUC, Brier, Alarmstunden und
+   Fehlalarme/Tag. Daten: ACE-1-min-Echtzeitdaten (NOAA-SWPC-Archiv über NASA Solarsoft), auf
+   Erde verschoben und zu 5-min-Mitteln gemittelt; GFZ Kp; Kyoto Dst. Die Modelle wurden nicht
+   verändert. Ergebnis: WINDMI-Amplitude bei G4/G5 unzuverlässig (Median-ARV 1,05, Median-r
+   0,54; Mai 2024 −6089 statt −3338 nT), Wahrscheinlichkeitsmodell AUC 0,49–0,88 bei hoher
+   Basisrate (14–65 %) und bis zu 46 h Alarmzeit. Details in [VALIDATION.md](VALIDATION.md).
 
 ## Rechenkern
 
@@ -120,12 +137,27 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
   Browser, bildet ΔX und die 10-Minuten-Änderung. Anzeige in
   `src/components/LiveMagnetometers.tsx` (Aktualisierung alle 2 Minuten). Die Daten sind
   vorläufig und fließen nicht in das Prognosemodell ein.
+- `src/lib/ground-substorm.ts`: Boden-Substurmerkennung mit einem Ring aus sieben
+  INTERMAGNET-Stationen bei 62,9–68,9° geomagnetischer Breite (BGS GIN/HAPI, xyzf). Bildet den
+  Index IL (untere Einhüllende von ΔX) und erkennt Onsets mit den Newell-&-Gjerloev-Regeln.
+  Komponente `src/components/GroundSubstorm.tsx` (Live, Aktualisierung alle 2 Minuten); Prüfung
+  in `scripts/validate-ground-substorm.mts` → `public/data/validation-ground-substorm.json`,
+  angezeigt im Tab „Prüfung“.
 - `src/components/LocalVisibility.tsx`: geomagnetische Breite und MLT als Dipol-Näherung
   (Pol 80,85° N, 72,76° W), Sonnenhöhe, Vergleich mit den Ovalgrenzen und aktuelle Bewölkung
   von Open-Meteo (CORS, ohne Schlüssel).
 - `src/components/ValidationTab.tsx`: liest `public/data/validation-model.json`,
   `validation-oval-satellite-all.json` und `validation-live-operational.json` und zeigt
   Schwellentabelle, Modellvergleich, Oval-Abgleich und operative Prüfung.
+- `src/lib/storm-index.ts`, `src/app/sturm/page.tsx`, `src/app/sturm/[slug]/page.tsx`,
+  `src/components/StormDetail.tsx`: statische Seiten der Gegenprobe (`/sturm` mit Übersicht,
+  `/sturm/<slug>` je Sturm). Die Seiten lesen `public/data/storms/index.json` und
+  `public/data/storms/<slug>.json` beim Build; `generateStaticParams` erzeugt alle 12 Seiten.
+  Diagramme mit `LineChart` (AL beobachtet/Modell, Bz, v, Wahrscheinlichkeit).
+- `scripts/build-storm-replay.mts`: wählt die Stürme ab Kp 8− aus GFZ-Kp seit 2023, lädt
+  ACE-1-min (MAG, SWEPAM; L1 → Erde mit `(1,5·10⁹ m − 10 R_E)/v`, 5-min-Mittel) und Kyoto-AL/Dst,
+  rechnet WINDMI und das Wahrscheinlichkeitsmodell und schreibt `public/data/storms/index.json`
+  und die Sturmdateien.
 - `scripts/train-probabilistic.mjs`: bisheriges Trainingsskript (Training 2001, Test 2002).
   Das Skript bleibt zur Reproduktion der früheren Zahlen erhalten.
 - `scripts/train-probabilistic-long.mjs`: mehrjähriges Training (2001–2013), Validierung
@@ -177,6 +209,9 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
 - `scripts/evaluate-live-log.mts`: liest das Protokoll, lädt OMNI 5-min und 1-min-AL, bewertet
   jede Vorhersage gegen AL-Onsets (Erdezeit = L1-Bin + geschätzte Laufzeit, nur vollständig von
   OMNI abgedeckte 60-Minuten-Fenster) und schreibt `public/data/validation-live-operational.json`.
+- `scripts/validate-ground-substorm.mts`: prüft die Boden-Substurmerkennung gegen AL-Onsets
+  (Jahr 2016); liest die INTERMAGNET-Monatsdateien unter `/tmp/ring2016` und OMNI-AL aus
+  `/tmp/omni`; schreibt `public/data/validation-ground-substorm.json`.
 - `.github/workflows/live-check.yml`: protokolliert alle 15 Minuten auf dem Branch `live-log`
   und wertet täglich aus (Zeitplan 05:41 UTC; manuell per `workflow_dispatch`).
 
@@ -265,6 +300,23 @@ Das Skript nutzt die WIC-Dateien (EALB/PALB, Version 2) und lädt fehlende OMNI-
 automatisch in den Cache (`/tmp/oval-all`). Für die AACGM-nach-CGM-Umrechnung baut es die
 Hilfswerkzeuge (AACGM-v2, IGRF-14) einmalig. Mit warmem Cache dauert der Lauf etwa 1 Minute.
 
+Die Boden-Substurmerkennung wird mit den 1-Minuten-X-Werten (xyzf) der sieben Ring-Stationen
+geprüft. Die Daten werden nicht im Repository gespeichert: pro Station und Monat eine Datei
+`<code>_2016-MM.csv` über BGS GIN/HAPI laden (`<code>/best-avail/PT1M/xyzf`), z. B. mit
+`curl`, unter `/tmp/ring2016` ablegen und dann auswerten:
+
+```bash
+node --experimental-strip-types scripts/validate-ground-substorm.mts \
+  --ring-dir /tmp/ring2016 --omni-dir /tmp/omni --year 2016
+```
+
+Die Gegenprobe der großen Stürme ab G4 (2023–2026) wird so erzeugt (lädt GFZ-Kp,
+ACE-Tagesdateien und Kyoto-AL/Dst, Cache `/tmp/storm-replay`):
+
+```bash
+npm run storms:build
+```
+
 Die operative Prüfung wird automatisch vom Workflow ausgeführt. Lokal zum Testen:
 
 ```bash
@@ -300,12 +352,23 @@ nichts. Das Protokoll wächst dauerhaft um etwa 18 MB pro Jahr.
   können sich verzögern, und die Erdezeit wird aus der geschätzten L1-Laufzeit berechnet; OMNI
   ist auf die Magnetopause verschoben. Die Aussagekraft wächst erst mit vielen Wochen und
   verschiedenen Aktivitätsniveaus.
-- Die Live-Magnetometer (FMI, USGS, INTERMAGNET) sind vorläufig und nur eine Anzeige der lokalen
-  magnetischen Unruhe (ΔX). Sie sind kein Onset-Nachweis und nicht im Modell. Die Abdeckung
-  umfasst Finnland, Alaska sowie Nordeuropa und Svalbard; andere Längensektoren und die
-  Südhalbkugel fehlen. INTERMAGNET-Kurven können wenige Minuten bis etwa eine Stunde zurückliegen.
-  Die Daten werden frei mit Quellenangabe genutzt (wissenschaftliche, nicht-kommerzielle
-  Anwendung); die Nutzungsbedingungen der Observatorien sind zu beachten.
+- Die Gegenprobe der G4/G5-Stürme 2023–2026 nutzt ACE-Echtzeitdaten am L1-Punkt statt der
+  OMNI-Historie (CDAWeb war bei der Erstellung nicht erreichbar); die Verschiebung auf Erde ist
+  eine Näherung mit (1,5·10⁹ m − 10 R_E)/v. AL und Dst sind vorläufige Kyoto-Werte. Die 12
+  Stürme liegen außerhalb des Trainingszeitraums; ARV, Korrelation und die Wahrscheinlichkeits-
+  kennzahlen sind deshalb eine Gegenprobe, keine neue Validierung. Streng größer als G4 ist
+  nur der Mai-2024-Sturm (G5); die übrigen erreichen G4 (Kp 8− bis 9−).
+- Die Live-Magnetometer (FMI, USGS, INTERMAGNET) sind vorläufig und zeigen die lokale
+  magnetische Unruhe (ΔX); sie sind nicht im Wahrscheinlichkeitsmodell. Die Boden-Erkennung
+  nutzt einen Ring aus sieben INTERMAGNET-Stationen bei 63–69° geomagnetischer Breite (Alaska
+  bis Skandinavien). Im Testjahr 2016 erkannte sie 47,4 % der AL-Onsets innerhalb von ±15 min
+  (Korrelation IL–AL 0,74, Median-Zeitversatz 0 min); 65,8 % der Boden-Onsets passten zu einem
+  AL-Onset. Die Trefferquote ist begrenzt, weil Asien und die Südhalbkugel fehlen, nur wenige
+  Stationen verfügbar sind und einzelne Stationen verspätet oder gar nicht melden. IL ist ein
+  Näherungsindex, nicht das globale AL; ein Onset wird erst nach etwa 30 min Bestätigungszeit
+  gemeldet und ist keine Vorhersage. Die Daten werden frei mit Quellenangabe genutzt
+  (wissenschaftliche, nicht-kommerzielle Anwendung); die Nutzungsbedingungen der Observatorien
+  sind zu beachten.
 - Das Polarlicht-Oval (Breite/MLT) ist eine statistische Klimatologie für die Nordhalbkugel,
   gesteuert vom WINDMI-Modell-AL (nicht beobachtetem AL) und begrenzt auf 18–650 nT. Es wurde in
   einer Live-Stichprobe gegen NOAA OVATION und an allen 734 Tagen mit gültigen IMAGE-FUV-WIC-

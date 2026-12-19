@@ -12,7 +12,9 @@
     "check:oval": "node --experimental-strip-types scripts/check-oval-satellite.mts",
     "check:oval:all": "node --experimental-strip-types scripts/check-oval-satellite-all.mts",
     "live:log": "node --experimental-strip-types scripts/live-forecast-log.mts",
-    "live:evaluate": "node --experimental-strip-types scripts/evaluate-live-log.mts"
+    "live:evaluate": "node --experimental-strip-types scripts/evaluate-live-log.mts",
+    "validate:ground": "node --experimental-strip-types scripts/validate-ground-substorm.mts",
+    "storms:build": "node --experimental-strip-types scripts/build-storm-replay.mts"
   },
   "dependencies": {
     "next": "^16.5.3",

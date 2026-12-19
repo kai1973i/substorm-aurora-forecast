@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
     ? {
         output: "export" as const,
         basePath,
+        // GitHub Pages serves /path/index.html; emit directories instead of /path.html.
+        trailingSlash: true,
         images: { unoptimized: true },
       }
     : {}),

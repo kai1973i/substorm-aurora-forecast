@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import LineChart from "@/components/LineChart";
 import AuroralOvalChart from "@/components/AuroralOvalChart";
 import LiveMagnetometers from "@/components/LiveMagnetometers";
@@ -193,7 +194,12 @@ export default function Home() {
             Polarlicht-Aktivität.
           </p>
         </div>
-        <span className="badge">Kein operationeller Warndienst</span>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <Link href="/sturm" className="pill" style={{ textDecoration: "none" }}>
+            Gegenprobe: Stürme ab G4
+          </Link>
+          <span className="badge">Kein operationeller Warndienst</span>
+        </div>
       </header>
 
       <nav className="tabs" role="tablist" aria-label="Themen">
@@ -783,6 +789,66 @@ export default function Home() {
         </div>
 
         <div className="card" style={{ marginTop: 14 }}>
+          <h3>Boden-Substurmerkennung: Breitengrad-Ring</h3>
+          <ul className="tight">
+            <li>
+              Sieben INTERMAGNET-Stationen bei 62,9–68,9° geomagnetischer Breite (Dipol-Näherung,
+              Pol 80,85° N, 72,76° W): CMO (College), YKC (Yellowknife), FCC (Fort Churchill), NAQ
+              (Narsarsuaq), ABK (Abisko), LYC (Lycksele), SOD (Sodankylä). Sie liegen auf einem
+              Breitengrad-Gürtel des Polarlichtgürtels und verteilen sich über Längengrade von
+              Alaska bis Skandinavien.
+            </li>
+            <li>
+              Pro Station: ΔX(t) = X(t) − Median von X über [t − 120 min, t − 60 min]. Der
+              Abstand von 60 min hält die Onset-Bucht aus der Referenz heraus.
+            </li>
+            <li>
+              Index IL(t) = Minimum von ΔX(t) über alle Stationen mit gültigem Wert (mindestens 3
+              Stationen), analog zum IL-Index von Newell &amp; Gjerloev (2011).
+            </li>
+            <li>
+              Onsets: dieselben Regeln wie für AL (Newell &amp; Gjerloev 2011) auf IL: Abfall um
+              mehr als 15/30/45 nT in 1/2/3 min und mittlere Abnahme um mehr als 100 nT in den
+              folgenden 26 min (mindestens 21 gültige Werte), 30 min Sperrzeit.
+            </li>
+            <li>
+              Geprüft gegen AL-Onsets aus OMNI 2016 (1 600 auswertbare Onsets): 47,4 % innerhalb
+              von ±15 min erkannt (758), 65,8 % der Boden-Onsets passen zu einem AL-Onset
+              (757/1 151), Median des Zeitversatzes 0 min, Korrelation IL–AL 0,74. Gültige
+              IL-Werte in 99,97 % der Minuten. Einzelheiten in VALIDATION.md.
+            </li>
+          </ul>
+        </div>
+
+        <div className="card" style={{ marginTop: 14 }}>
+          <h3>Gegenprobe: große Stürme ab G4 (2023–2026)</h3>
+          <p className="muted">
+            Eigene Seiten mit 12 schweren Stürmen ab Stufe G4 (Kp ≥ 8−) seit 2023, außerhalb des
+            Trainingszeitraums. Je Sturm: beobachtetes AL (WDC Kyoto) gegen WINDMI-Modell-AL und
+            die Wahrscheinlichkeit des Modells 2.0.0, mit Kennzahlen (ARV, Korrelation, AUC,
+            Brier, Trefferquote, Fehlalarme pro Tag) und Zeitreihen.
+          </p>
+          <ul className="tight">
+            <li>
+              Daten: ACE-1-min-Echtzeitdaten (NOAA-SWPC-Archiv über NASA Solarsoft), mit
+              (1,5·10⁹ m − 10 R_E)/v auf Erde verschoben und zu 5-min-Mitteln gemittelt, sowie
+              Kyoto-AL/Dst (vorläufig) und GFZ-Kp. Die Zeitverschiebung ist genähert und ersetzt
+              keine OMNI-Korrektur.
+            </li>
+            <li>
+              Ergebnis: WINDMI-Amplitude bei G4/G5 unzuverlässig (Median-ARV 1,05, Median-r 0,54;
+              im Mai 2024 −6089 statt −3338 nT, bei 9 von 12 Stürmen bleibt die Modellspitze
+              flacher als beobachtet). Wahrscheinlichkeitsmodell: AUC 0,49–0,88, Trefferquote
+              23–94 % bei Basisrate 14–65 % und bis zu 46 h Alarmzeit je Sturm; hohe
+              Trefferquoten bei Daueralarm sind kein Prognosegewinn. Details in VALIDATION.md.
+            </li>
+          </ul>
+          <p style={{ marginBottom: 0 }}>
+            <Link href="/sturm">Zur Gegenprobe der Stürme ab G4 →</Link>
+          </p>
+        </div>
+
+        <div className="card" style={{ marginTop: 14 }}>
           <h3>Daten</h3>
           <ul className="tight">
             <li>
@@ -795,8 +861,16 @@ export default function Home() {
               CC BY 4.0), USGS Geomagnetism Web Service (Alaska: Barrow, Deadhorse, College,
               Sitka, Shumagin; 1-Minuten-Variation, Public Domain) und INTERMAGNET über den
               BGS-Dienst GIN/HAPI (Sodankylä, Kiruna, Abisko, Lycksele, Hornsund; 1-Minuten-Werte,
-              frei mit Quellenangabe). Die Anzeige zeigt ΔX über 2 h; die Daten sind vorläufig und
-              fließen nicht in das Wahrscheinlichkeitsmodell ein. Quellenprüfung in VALIDATION.md.
+              frei mit Quellenangabe). Die Anzeige zeigt ΔX über 2 h.
+            </li>
+            <li>
+              Boden-Substurmerkennung: sieben INTERMAGNET-Stationen auf einem Breitengrad-Gürtel
+              bei 63–69° geomagnetischer Breite (College, Yellowknife, Fort Churchill,
+              Narsarsuaq, Abisko, Lycksele, Sodankylä; 1-Minuten-X-Werte, „best-avail“ xyzf, BGS
+              GIN/HAPI). Geprüft gegen AL-Onsets 2016 (Details in VALIDATION.md und im Tab
+              „Prüfung“). Die Daten sind vorläufig; die Boden-Erkennung ist unabhängig von der
+              Wahrscheinlichkeit aus dem Sonnenwind und fließt nicht in das
+              Wahrscheinlichkeitsmodell ein. Quellenprüfung in VALIDATION.md.
             </li>
             <li>
               Historie: NASA CDAWeb HAPI, OMNI_HRO_1MIN (AL_INDEX, 2001–2018) und OMNI_HRO_5MIN
@@ -816,6 +890,13 @@ export default function Home() {
             <li>
               Operative Prüfung: Ein GitHub-Actions-Workflow protokolliert die Live-Vorhersage
               alle 15 Minuten und vergleicht sie täglich mit AL-Onsets aus OMNI.
+            </li>
+            <li>
+              Gegenprobe G4/G5-Stürme (Seiten /sturm und /sturm/&lt;Datum&gt;): ACE-1-min-
+              Echtzeitdaten (MAG, SWEPAM) aus dem NOAA-SWPC-Archiv über NASA Solarsoft, mit
+              (1,5·10⁹ m − 10 R_E)/v auf Erde verschoben und zu 5-min-Mitteln gemittelt;
+              1-min-AL und Stunden-Dst vom WDC for Geomagnetism, Kyoto (vorläufig); Kp von GFZ
+              Potsdam (CC BY 4.0). Die Modelle wurden für diese Stürme nicht verändert.
             </li>
             <li>
               Alle Zeiten in UTC. Die Live-Kurve zeigt L1-Zeit; die Laufzeit zur Erde steht an
@@ -878,12 +959,27 @@ export default function Home() {
               unterschätzt starke AL-Spitzen; deshalb ist die Ausdehnung bei starken Stürmen unsicher.
             </li>
             <li>
-              <strong>Magnetometer nur zur Anzeige.</strong> FMI-, USGS- und
-              INTERMAGNET-Daten sind vorläufig. ΔX ist ein lokales Maß für magnetische Unruhe,
-              kein Onset-Nachweis. Die Abdeckung umfasst Finnland, Alaska sowie Nordeuropa und
-              Svalbard; andere Längensektoren und die Südhalbkugel fehlen. Die
-              INTERMAGNET-Kurven können einige Minuten bis etwa eine Stunde zurückliegen. Die
-              Magnetometer sind nicht Teil des Wahrscheinlichkeitsmodells (siehe VALIDATION.md).
+              <strong>Magnetometer-Anzeige und Boden-Erkennung getrennt vom Modell.</strong> FMI-,
+              USGS- und INTERMAGNET-Daten sind vorläufig. ΔX der drei Netze ist ein lokales Maß für
+              magnetische Unruhe. Die Substurmerkennung vom Boden nutzt einen Ring aus sieben
+              INTERMAGNET-Stationen bei 63–69° geomagnetischer Breite (Alaska bis Skandinavien); die
+              Lücke in Asien, die fehlende Südhalbkugel und verspätete oder fehlende Stationen
+              senken die Trefferquote. Im Testjahr 2016 wurden 47,4 % der AL-Onsets innerhalb von
+              ±15 min erkannt (Korrelation IL–AL 0,74); ein Onset wird erst nach etwa 30 min
+              Bestätigungszeit gemeldet und ist keine Vorhersage. IL ist ein Näherungsindex aus
+              wenigen Stationen, nicht das globale AL. Weder Anzeige noch Boden-Erkennung sind
+              Teil des Wahrscheinlichkeitsmodells (siehe VALIDATION.md). Die INTERMAGNET-Kurven
+              können einige Minuten bis etwa eine Stunde zurückliegen, einzelne Stationen auch
+              länger.
+            </li>
+            <li>
+              <strong>Gegenprobe G4/G5 nur mit Echtzeitdaten und außerhalb des Trainings.</strong>{" "}
+              Die 12 Stürme 2023–2026 nutzen ACE-Echtzeitdaten am L1-Punkt statt OMNI; die
+              Verschiebung auf Erde mit (1,5·10⁹ m − 10 R_E)/v ist genähert, AL und Dst von WDC
+              Kyoto sind vorläufig. Streng größer als G4 ist nur der Mai-2024-Sturm (G5). WINDMI
+              überschätzt oder unterschätzt die AL-Spitze je Sturm deutlich (ARV 0,63–5,42), und
+              das Wahrscheinlichkeitsmodell warnt in Stürmen lange am Stück (bis 46 h je Sturm);
+              die Kennzahlen sind eine Gegenprobe, keine neue Validierung.
             </li>
             <li>
               <strong>Lokale Sichtbarkeit ist eine Näherung.</strong> Die geomagnetische Breite
@@ -1065,7 +1161,17 @@ export default function Home() {
               <a href="https://geomag.usgs.gov/ws/docs" target="_blank" rel="noreferrer">
                 Web Service
               </a>{" "}
-              (Public Domain). INTERMAGNET über BGS GIN/HAPI:{" "}
+              (Public Domain). Gegenprobe:{" "}
+              <a href="https://sohoftp.nascom.nasa.gov/sdb/goes/ace/daily/" target="_blank" rel="noreferrer">
+                ACE-Echtzeitarchiv (NASA Solarsoft/NOAA SWPC)
+              </a>,{" "}
+              <a href="https://wdc.kugi.kyoto-u.ac.jp/hapi" target="_blank" rel="noreferrer">
+                WDC Kyoto HAPI (AL, Dst)
+              </a>{" "}
+              und{" "}
+              <a href="https://kp.gfz.de/" target="_blank" rel="noreferrer">
+                GFZ Potsdam Kp (CC BY 4.0)
+              </a>. INTERMAGNET über BGS GIN/HAPI:{" "}
               <a href="https://imag-data.bgs.ac.uk/GIN_V1/hapi" target="_blank" rel="noreferrer">
                 GIN/HAPI
               </a>{" "}

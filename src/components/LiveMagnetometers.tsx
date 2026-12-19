@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import LineChart from "@/components/LineChart";
+import GroundSubstorm from "@/components/GroundSubstorm";
 import {
   fetchMagnetometers,
   type MagnetometerData,
@@ -180,12 +181,15 @@ export default function LiveMagnetometers() {
     <section id="magnetometer" role="tabpanel" aria-labelledby="tab-magnetometer">
       <div className="section-head">
         <div>
-          <h2>Live-Magnetometer: Finnland, Alaska und Nordeuropa</h2>
+          <h2>Substurmerkennung vom Boden und Live-Magnetometer</h2>
           <p className="muted">
-            Bodenmessungen der X-Komponente (Nordrichtung) von FMI, USGS und INTERMAGNET. Sie
-            zeigen die aktuelle magnetische Unruhe in mehreren Längensektoren des
-            Polarlichtgürtels: Finnland, Alaska sowie Nordeuropa und Svalbard. Die Anzeige ist
-            vorläufig und fließt nicht in die Substurm-Wahrscheinlichkeit ein.
+            Oben erkennt ein Ring aus Magnetometern auf einem geomagnetischen Breitengrad
+            Substürme direkt am Boden. Darunter zeigen Bodenmessungen der X-Komponente
+            (Nordrichtung) von FMI, USGS und INTERMAGNET die aktuelle magnetische Unruhe in
+            mehreren Längensektoren des Polarlichtgürtels: Finnland, Alaska sowie Nordeuropa und
+            Svalbard. Die Daten sind vorläufig; die Boden-Erkennung ist unabhängig von der
+            Wahrscheinlichkeit aus dem Sonnenwind und fließt nicht in das Wahrscheinlichkeitsmodell
+            ein.
           </p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading}>
@@ -206,6 +210,8 @@ export default function LiveMagnetometers() {
             Alle Magnetometerquellen sind derzeit nicht erreichbar. Bitte später erneut versuchen.
           </div>
       ) : null}
+
+      <GroundSubstorm />
 
       {data && !bothEmpty ? (
         <>

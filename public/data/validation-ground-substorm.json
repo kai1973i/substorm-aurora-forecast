@@ -1,0 +1,188 @@
+{
+  "title": "Bodenbasierte Substurmerkennung mit einem Breitengrad-Ring",
+  "year": 2016,
+  "stations": [
+    {
+      "code": "CMO",
+      "name": "College, Alaska",
+      "latitude": 64.874,
+      "longitude": -147.86,
+      "geomagLatitude": 65.7,
+      "validFraction": 0.999
+    },
+    {
+      "code": "YKC",
+      "name": "Yellowknife, Kanada",
+      "latitude": 62.48,
+      "longitude": -114.48,
+      "geomagLatitude": 68.5,
+      "validFraction": 0.996
+    },
+    {
+      "code": "FCC",
+      "name": "Fort Churchill, Kanada",
+      "latitude": 58.759,
+      "longitude": -94.088,
+      "geomagLatitude": 67.1,
+      "validFraction": 0.9781
+    },
+    {
+      "code": "NAQ",
+      "name": "Narsarsuaq, Grönland",
+      "latitude": 61.17,
+      "longitude": -45.43,
+      "geomagLatitude": 68.9,
+      "validFraction": 0.9996
+    },
+    {
+      "code": "ABK",
+      "name": "Abisko, Schweden",
+      "latitude": 68.358,
+      "longitude": 18.823,
+      "geomagLatitude": 66.4,
+      "validFraction": 0.9997
+    },
+    {
+      "code": "LYC",
+      "name": "Lycksele, Schweden",
+      "latitude": 64.612,
+      "longitude": 18.748,
+      "geomagLatitude": 62.9,
+      "validFraction": 0.9997
+    },
+    {
+      "code": "SOD",
+      "name": "Sodankylä, Finnland",
+      "latitude": 67.37,
+      "longitude": 26.63,
+      "geomagLatitude": 64.3,
+      "validFraction": 0.9997
+    }
+  ],
+  "method": {
+    "index": "IL(t) = min over stations of deltaX(t); deltaX = X(t) - median(X over [t-120 min, t-60 min])",
+    "baselineFromMin": 120,
+    "baselineToMin": 60,
+    "minBaselineValues": 30,
+    "minStations": 3,
+    "onsetCriteria": "Newell & Gjerloev (2011) on IL: -15/-30/-45 nT in 1/2/3 min, mean decrease > 100 nT over next 26 min (>= 21 valid), refractory 30 min",
+    "matchWindowMin": 15
+  },
+  "coverage": {
+    "minutes": 527040,
+    "validIlMinutes": 526908,
+    "validIlFraction": 0.9997
+  },
+  "alOnsetsTotal": 1603,
+  "alOnsetsEvaluable": 1600,
+  "groundOnsetsEvaluable": 1151,
+  "matchedAlOnsets": 758,
+  "hitRate": 0.4738,
+  "matchedGroundOnsets": 757,
+  "precision": 0.6577,
+  "unmatchedGroundOnsets": 394,
+  "offsetMedianMin": 0,
+  "offsetGroundMedianMin": 0,
+  "commonValidMinutes": 526908,
+  "correlationIlAl": 0.7391,
+  "medianIl": -69.4,
+  "medianAl": -127.2,
+  "monthly": [
+    {
+      "month": 1,
+      "alOnsets": 108,
+      "groundOnsets": 57,
+      "matchedAl": 43,
+      "hitRate": 0.3981,
+      "corr": 0.7057
+    },
+    {
+      "month": 2,
+      "alOnsets": 104,
+      "groundOnsets": 70,
+      "matchedAl": 51,
+      "hitRate": 0.4904,
+      "corr": 0.7343
+    },
+    {
+      "month": 3,
+      "alOnsets": 118,
+      "groundOnsets": 90,
+      "matchedAl": 55,
+      "hitRate": 0.4661,
+      "corr": 0.7421
+    },
+    {
+      "month": 4,
+      "alOnsets": 92,
+      "groundOnsets": 65,
+      "matchedAl": 42,
+      "hitRate": 0.4565,
+      "corr": 0.7309
+    },
+    {
+      "month": 5,
+      "alOnsets": 138,
+      "groundOnsets": 119,
+      "matchedAl": 71,
+      "hitRate": 0.5145,
+      "corr": 0.7226
+    },
+    {
+      "month": 6,
+      "alOnsets": 75,
+      "groundOnsets": 62,
+      "matchedAl": 37,
+      "hitRate": 0.4933,
+      "corr": 0.7487
+    },
+    {
+      "month": 7,
+      "alOnsets": 108,
+      "groundOnsets": 90,
+      "matchedAl": 59,
+      "hitRate": 0.5463,
+      "corr": 0.7751
+    },
+    {
+      "month": 8,
+      "alOnsets": 129,
+      "groundOnsets": 98,
+      "matchedAl": 67,
+      "hitRate": 0.5194,
+      "corr": 0.7897
+    },
+    {
+      "month": 9,
+      "alOnsets": 200,
+      "groundOnsets": 158,
+      "matchedAl": 107,
+      "hitRate": 0.535,
+      "corr": 0.7475
+    },
+    {
+      "month": 10,
+      "alOnsets": 224,
+      "groundOnsets": 170,
+      "matchedAl": 105,
+      "hitRate": 0.4688,
+      "corr": 0.7452
+    },
+    {
+      "month": 11,
+      "alOnsets": 150,
+      "groundOnsets": 93,
+      "matchedAl": 69,
+      "hitRate": 0.46,
+      "corr": 0.7089
+    },
+    {
+      "month": 12,
+      "alOnsets": 154,
+      "groundOnsets": 79,
+      "matchedAl": 52,
+      "hitRate": 0.3377,
+      "corr": 0.6772
+    }
+  ]
+}

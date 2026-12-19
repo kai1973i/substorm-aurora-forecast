@@ -5,7 +5,9 @@ der Live-Datenquellen. **Aktueller Stand:** Das Wahrscheinlichkeitsmodell hat Ve
 (Training 2001–2013, Validierung 2014–2015 nur zur Schwellenwahl, Test 2016–2018; Abschnitt
 „Aktuelles Modell“). Das Oval wurde an allen 734 Tagen mit gültigen IMAGE-FUV-WIC-Grenzen
 geprüft (Abschnitt „Oval gegen IMAGE FUV WIC: alle verfügbaren Tage“). Die Live-Vorhersage wird
-im Betrieb protokolliert und täglich ausgewertet (Abschnitt „Operative Prüfung“). Die späteren
+im Betrieb protokolliert und täglich ausgewertet (Abschnitt „Operative Prüfung“). Neu ist außerdem
+eine Ground-Substurmerkennung mit einem Ring aus Magnetometern auf einem Breitengrad
+(Abschnitt „Bodenbasierte Substurmerkennung mit einem Breitengrad-Ring“). Die späteren
 Abschnitte zum Rücktest 2002–2004 und zur 7-Tage-Oval-Stichprobe beschreiben das frühere Modell
 (Version 1.0.0, Training 2001) und bleiben als frühere Prüfung erhalten.
 
@@ -22,6 +24,15 @@ Abschnitte zum Rücktest 2002–2004 und zur 7-Tage-Oval-Stichprobe beschreiben 
   erkannt, 0,31 bzw. 0,27 Fehlalarm-Episoden pro Tag, AUC 0,818 (AL) und 0,803 (SML).
 - Operative Prüfung: Workflow und Auswertung sind eingebaut und lokal getestet; auf GitHub
   müssen sie noch laufen. Bis genügend Vorhersagen vorliegen, zeigt die App keine Kennzahlen.
+- Boden-Substurmerkennung (Breitengrad-Ring, 7 Stationen, 63–69° geomagnetische Breite), Test
+  2016 gegen AL-Onsets: 47,4 % der AL-Onsets innerhalb von ±15 min erkannt (758/1 600),
+  65,8 % der Boden-Onsets passen zu einem AL-Onset (757/1 151), Median-Zeitversatz 0 min,
+  Korrelation IL–AL 0,74. Unabhängig vom Wahrscheinlichkeitsmodell.
+- Gegenprobe große Stürme 2023–2026 (12 Stürme ab G4, Kp ≥ 8−): WINDMI-Median-ARV 1,05,
+  Median-Korrelation 0,54; bei 3 Stürmen überschätzt das Modell die AL-Spitze (Mai 2024:
+  −6089 statt −3338 nT), bei 9 unterschätzt es sie. Wahrscheinlichkeitsmodell: AUC 0,49–0,88,
+  Trefferquote 23–94 % bei hoher Basisrate (14–65 %) und bis zu 46 h Alarmzeit. Abschnitt
+  „Gegenprobe: G4/G5-Stürme 2023–2026“.
 
 ## Aktuelles Modell (Version 2.0.0): Training 2001–2013, Test 2016–2018
 
@@ -1191,14 +1202,205 @@ Bodenmagnetometer.
   Median der ersten 10 Minuten und berechnet die Änderung der letzten 10 Minuten. Die FMI-Antwort
   wird mit `DOMParser` gelesen; `NaN`-Werte und fehlende Stationen werden verworfen. Die drei
   Netze werden parallel geladen und getrennt ausgewertet.
-- `src/components/LiveMagnetometers.tsx` zeigt die drei Netze in einem Raster mit
+-   `src/components/LiveMagnetometers.tsx` zeigt die drei Netze in einem Raster mit
   Stationsauswahl, 2-Stunden-Kurve, Fehlermeldungen je Quelle und automatischer Aktualisierung
   alle 2 Minuten.
-- Die Magnetometer sind **nur Anzeige**. Sie fließen nicht in die Substurm-Wahrscheinlichkeit
-  oder in WINDMI ein. ΔX ist ein lokaler Unruhe-Indikator, kein Onset-Nachweis.
+- Die drei Netze dienen der **Anzeige** der lokalen Unruhe (ΔX). Zusätzlich nutzt die
+  **Boden-Substurmerkennung** einen eigenen Breitengrad-Ring aus sieben INTERMAGNET-Stationen
+  (Abschnitt „Bodenbasierte Substurmerkennung mit einem Breitengrad-Ring“). Weder Anzeige noch
+  Boden-Erkennung fließen in die Substurm-Wahrscheinlichkeit oder in WINDMI ein. Die spätere
+  Offline-Prüfung einer 30-Minuten-Unruhe-Kennzahl (Abschnitt unten) fand für das
+  Wahrscheinlichkeitsmodell keinen Nutzen; die Boden-Erkennung ist davon unabhängig.
 - Pflicht zur Namensnennung: Finnish Meteorological Institute (CC BY 4.0), USGS Geomagnetism
-  Program (Public Domain) und INTERMAGNET mit den Observatorien SOD, KIR, ABK, LYC und HRN. Die
-  Daten sind vorläufig; die App bleibt kein amtlicher Warndienst.
+  Program (Public Domain) und INTERMAGNET mit den Observatorien SOD, KIR, ABK, LYC, HRN und den
+  sieben Stationen des Breitengrad-Rings (CMO, YKC, FCC, NAQ, ABK, LYC, SOD). Die Daten sind
+  vorläufig; die App bleibt kein amtlicher Warndienst.
+
+## Bodenbasierte Substurmerkennung mit einem Breitengrad-Ring (Test 2016)
+
+Die App erkennt Substürme zusätzlich direkt am Boden: mit Magnetometern, die auf einem
+geomagnetischen Breitengrad-Gürtel liegen. Vorbild ist der IL-Index (Newell & Gjerloev 2011):
+die untere Einhüllende der horizontalen Störungen mehrerer Stationen im Polarlichtgürtel.
+Die Erkennung ist unabhängig von der Wahrscheinlichkeit aus dem Sonnenwind und ändert weder
+`src/lib/probabilistic.ts` noch WINDMI.
+
+**Stationen (INTERMAGNET, 1-Minuten-X, „best-avail“ xyzf über BGS GIN/HAPI):**
+
+| Code | Ort | Geografisch | Geomag. Breite (Dipol) | Länge |
+| --- | --- | --- | ---: | ---: |
+| CMO | College, Alaska | 64,87° N, 147,86° W | 65,7° | −147,9° |
+| YKC | Yellowknife, Kanada | 62,48° N, 114,48° W | 68,5° | −114,5° |
+| FCC | Fort Churchill, Kanada | 58,76° N, 94,09° W | 67,1° | −94,1° |
+| NAQ | Narsarsuaq, Grönland | 61,17° N, 45,43° W | 68,9° | −45,4° |
+| ABK | Abisko, Schweden | 68,36° N, 18,82° O | 66,4° | 18,8° |
+| LYC | Lycksele, Schweden | 64,61° N, 18,75° O | 62,9° | 18,7° |
+| SOD | Sodankylä, Finnland | 67,37° N, 26,63° O | 64,3° | 26,6° |
+
+Die geomagnetische Breite ist eine Dipol-Näherung mit Pol bei 80,85° N, 72,76° W (wie in der
+lokalen Sichtbarkeit). Die sieben Stationen liegen bei 62,9–68,9° geomagnetischer Breite
+(„ein Breitengrad-Gürtel“) und verteilen sich über Längengrade von Alaska bis Skandinavien.
+Koordinaten aus `https://imag-data.bgs.ac.uk/GIN_V1/GINForms2?request=ObservatoryDetails`
+(abgerufen am 19.12.2026).
+
+**Methode (kausal, `src/lib/ground-substorm.ts`):**
+
+- Pro Station und Minute t: ΔX(t) = X(t) − Median(X über [t − 120 min, t − 60 min]).
+  Mindestens 30 gültige Werte im 61-Werte-Fenster; der Abstand von 60 min hält die
+  Onset-Bucht aus der Referenz heraus. X ist die Nordkomponente (xyzf).
+- Index IL(t) = Minimum von ΔX(t) über alle Stationen mit gültigem Wert; mindestens 3
+  Stationen nötig. IL ist stark negativ, wenn der Polarlicht-Elektrojet über einer Station
+  liegt (negative Bucht).
+- Boden-Onsets: dieselben Regeln wie für AL (Newell & Gjerloev 2011, wie in
+  `scripts/evaluate-live-log.mts`): Abfall um mehr als 15/30/45 nT in 1/2/3 min und mittlere
+  Abnahme um mehr als 100 nT in den folgenden 26 min (mindestens 21 gültige Werte), 30 min
+  Sperrzeit. Ein Onset wird also erst nach etwa 30 min bestätigt; die gemeldete Zeit ist der
+  Beginn des Abfalls.
+- Live-Anzeige: 6-Stunden-Fenster, IL-Kurve über 3 h, Status (Onset in den letzten 90 min bis
+  zum letzten gültigen Wert), Liste der Onsets und ΔX je Station. Fehlende oder verspätete
+  Stationen fallen automatisch aus dem Index; der letzte gemeinsame Wert wird mit Alter
+  angezeigt. Aktualisierung alle 2 Minuten.
+
+**Daten und Prüfung:**
+
+- Zeitraum: Kalenderjahr 2016 (527 040 Minuten). Daten: `<code>/best-avail/PT1M/xyzf` über
+  BGS GIN/HAPI, pro Station und Monat geladen; Rohdaten nur lokal unter `/tmp/ring2016`
+  (nicht im Repository).
+- Referenz: OMNI 1-min-AL (`al1m_2016.csv`, CDAWeb HAPI); AL-Onsets mit denselben
+  Newell-&-Gjerloev-Regeln (1 603 im Jahr, 1 600 nach 2 h Einschwingzeit).
+- Vergleich: ein AL-Onset gilt als erkannt, wenn ein Boden-Onset innerhalb von ±15 min liegt.
+  Zusätzlich: Anteil der Boden-Onsets mit AL-Onset (±15 min) und Pearson-Korrelation von IL
+  und AL auf gemeinsamen gültigen Minuten.
+
+**Ergebnis 2016:**
+
+| Kennzahl | Wert |
+| --- | ---: |
+| Auswertbare AL-Onsets | 1 600 |
+| Davon mit Boden-Onset ±15 min erkannt | 758 (47,4 %) |
+| Boden-Onsets insgesamt | 1 151 |
+| Davon mit AL-Onset ±15 min | 757 (65,8 %) |
+| Median Zeitversatz Boden minus AL | 0 min |
+| Korrelation IL–AL | 0,739 |
+| Gültige IL-Minuten | 526 908 (99,97 %) |
+
+Gültige ΔX-Anteile der Stationen: CMO 99,9 %, YKC 99,6 %, FCC 97,8 %, NAQ 99,96 %, ABK 99,97 %,
+LYC 99,97 %, SOD 99,97 %. Monatliche Trefferquote 33,8 % (Dezember) bis 54,6 % (Juli);
+Korrelation je Monat 0,68–0,79.
+
+**Einordnung:**
+
+- IL aus sieben Stationen ist nur eine Näherung des globalen AL (das aus mehr Stationen und
+  mit ruhigem Tagesgang-Baseline gebildet wird). Deshalb liegt die Korrelation bei 0,74 und
+  nicht höher; ein Teil der AL-Onsets findet in Längensektoren statt, die der Ring nicht
+  abdeckt (Asien, Südatlantik).
+- Die 30-Minuten-Bestätigung und der 30-min-Abstand zur Baseline führen zu einer Mindestlatenz;
+  die gemeldete Onset-Zeit passt im Median auf 0 min zu AL, die Bestätigung erfolgt aber erst
+  nach etwa 30 min.
+- 394 Boden-Onsets (34 %) haben keinen AL-Onset innerhalb von ±15 min. Das können lokale
+  Buchten, Fehlalarme durch einzelne Stationen oder Onsets sein, die die AL-Kriterien nicht
+  erfüllen. Die Erkennung ist kein amtlicher Nachweis.
+- Einzelne Stationen melden zeitweise verspätet: am 19.12.2026 endeten YKC und FCC etwa 1–1,5 Tage
+  früher als die übrigen Stationen; im laufenden Betrieb werden sie dann nicht verwendet.
+- Reproduktion: `node --experimental-strip-types scripts/validate-ground-substorm.mts
+  --ring-dir /tmp/ring2016 --omni-dir /tmp/omni --year 2016`; Ausgabe
+  `public/data/validation-ground-substorm.json` (wird im Tab „Prüfung“ angezeigt).
+
+## Gegenprobe: G4/G5-Stürme 2023–2026
+
+Das Wahrscheinlichkeitsmodell (2.0.0) wurde auf 2001–2013 trainiert und auf 2016–2018
+getestet. Die Jahre mit den stärksten Stürmen dieses Zeitraums sind nur schwach vertreten.
+Deshalb prüft eine Gegenprobe die letzten schweren Stürme aus dem aktuellen Sonnenzyklus
+(2023 bis Dezember 2026), ohne WINDMI oder das Wahrscheinlichkeitsmodell zu verändern.
+Sie ist als eigene Seiten in der App abgebildet: `/sturm` mit einer Übersicht und
+`/sturm/<slug>` je Sturm (Link im Kopf der App und im Tab „Prüfung“).
+
+**Auswahl:**
+
+- Grundlage ist der Kp-Index von GFZ Potsdam (`https://kp.gfz.de/app/json/`, CC BY 4.0) ab
+  1.1.2023. Ein Slot zählt ab Kp ≥ 8− (GFZ 7,67), also NOAA-Stufe G4 oder G5.
+- Slots mit höchstens 12 h Abstand werden zu einem Sturm zusammengefasst.
+- Ergebnis: 12 Stürme. Streng „größer als G4“ ist nur der Sturm vom Mai 2024 (G5); er ist
+  enthalten. 11 Stürme haben G4 (Kp max 8− bis 9−), der Mai-2024-Sturm G5 (Kp 9).
+- Zeitfenster je Sturm: 24 h vor dem ersten hohen Kp-Slot bis 21 h nach dem letzten hohen
+  Kp-Slot (auch für Einschwingzeit von WINDMI und 4 h Merkmalsgeschichte).
+
+**Daten (alle öffentlich, keine Anmeldung):**
+
+- **Sonnenwind:** ACE-1-Minuten-Echtzeitdaten (MAG und SWEPAM) aus dem NOAA-SWPC-Archiv
+  über NASA Solarsoft (`https://sohoftp.nascom.nasa.gov/sdb/goes/ace/daily/`). By/Bz in GSM,
+  Geschwindigkeit in km/s, Dichte in cm⁻³.
+- **AL und Dst:** WDC for Geomagnetism, Kyoto, HAPI (`min_ae`, `hour_dst`, vorläufig).
+- **Kp:** GFZ Potsdam (CC BY 4.0).
+- CDAWeb/OMNI war bei der Erstellung am 19.12.2026 aus der Arbeitsumgebung nicht erreichbar.
+  Deshalb ACE-Echtzeitdaten statt OMNI-Historie. Jede ACE-Minute wird mit derselben Formel wie
+  in der Live-App auf Erde verschoben, `(1,5·10⁹ m − 10 R_E)/v`, und zu 5-Minuten-Mitteln
+  gebinnt. Kurze Lücken (≤ 30 min) werden vorwärts gefüllt. Das ist eine Näherung und keine
+  OMNI-Korrektur auf die Magnetopause; die Daten sind vorläufig.
+- Beobachtetes AL: 1-Minuten-AL aus Kyoto, zu 5-Minuten-Mitteln gemittelt; Onsets nach den
+  Newell-&-Gjerloev-Regeln wie im Projekt.
+
+**Modelle:**
+
+- **WINDMI:** nominelle Parameter (Mays et al. 2009), gleichgerichtete v·Bs-Kopplung,
+  λ_AL = 3275 A/nT, Start aus dem Ruhezustand am Fensterbeginn; Kennzahlen nach 12 h
+  Einschwingzeit gegen das beobachtete AL (ARV = mittlerer quadratischer Fehler durch
+  AL-Varianz, Korrelation, RMSE, Minimum).
+- **Wahrscheinlichkeitsmodell 2.0.0:** unverändert, 10 Merkmale aus den jeweils letzten 4 h,
+  5-Minuten-Raster. Zielgröße: AL-Onset innerhalb der nächsten 60 min. Alarm bei
+  Wahrscheinlichkeit ≥ 0,5; Trefferquote auf Onset-Ebene (Alarm in den 60 min davor),
+  Fehlalarm-Episoden pro Tag, Alarmstunden, ROC-AUC, Brier-Score.
+
+**Ergebnis (12 Stürme):**
+
+| Sturm (UTC) | Stufe | Kp max | Dst min | AL min beob. | AL min Modell | ARV | r | AUC | Brier | Onsets erkannt | Alarm-h | Fehlalarm/Tag |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 24.03.2023 | G4 | 8 | −163 | −1641 | −1129 | 1,01 | 0,54 | 0,653 | 0,343 | 58,6 % (17/29) | 11,9 | 0,00 |
+| 23.–24.04.2023 | G4 | 8+ | −213 | −1675 | −2568 | 2,77 | 0,30 | 0,827 | 0,200 | 41,9 % (13/31) | 7,9 | 0,00 |
+| 24.03.2024 | G4 | 8+ | −128 | −2549 | −1817 | 1,07 | 0,55 | 0,489 | 0,280 | 55,6 % (10/18) | 17,5 | 2,99 |
+| 10.–12.05.2024 | G5 | 9 | −406 | −3338 | −6089 | 5,42 | 0,47 | 0,868 | 0,164 | 93,5 % (43/46) | 46,3 | 0,34 |
+| 28.06.2024 | G4 | 8− | −107 | −1191 | −1014 | 0,78 | 0,80 | 0,807 | 0,224 | 36,8 % (7/19) | 4,7 | 0,00 |
+| 12.08.2024 | G4 | 8 | −188 | −1377 | −1377 | 0,87 | 0,60 | 0,832 | 0,190 | 66,7 % (16/24) | 14,3 | 0,00 |
+| 10.–11.10.2024 | G4 | 9− | −333 | −3226 | −3972 | 2,77 | 0,44 | 0,840 | 0,155 | 68,8 % (22/32) | 17,9 | 0,00 |
+| 01.01.2025 | G4 | 8 | −212 | −2013 | −1496 | 1,47 | 0,19 | 0,760 | 0,248 | 22,7 % (5/22) | 5,7 | 0,00 |
+| 16.04.2025 | G4 | 8− | −138 | −1186 | −1014 | 0,63 | 0,68 | 0,674 | 0,102 | 25,0 % (3/12) | 3,4 | 0,60 |
+| 01.06.2025 | G4 | 8− | −119 | −1930 | −1169 | 1,03 | 0,73 | 0,612 | 0,282 | 80,0 % (16/20) | 22,3 | 1,20 |
+| 12.11.2025 | G4 | 9− | −217 | −3328 | −2662 | 0,86 | 0,66 | 0,883 | 0,170 | 48,4 % (15/31) | 7,3 | 0,00 |
+| 19.–21.01.2026 | G4 | 9− | −236 | −3498 | −2432 | 1,22 | 0,49 | 0,749 | 0,241 | 60,3 % (35/58) | 29,8 | 0,00 |
+
+AL, Dst in nT. Dst aus Kyoto-Stundenwerten (vorläufig). Basisrate (Onset in 60 min) je Sturm
+13,6 % bis 64,8 %.
+
+**Befunde:**
+
+- **WINDMI-Amplitude bei G4/G5 unzuverlässig.** Der Median-ARV ist 1,05 (bei 8 von 12 Stürmen
+  über 1), die Median-Korrelation 0,54 (0,19 bis 0,80). Bei 3 Stürmen sagt das Modell eine
+  tiefere AL-Spitze voraus als beobachtet, besonders im Mai 2024 (−6089 gegen −3338 nT); bei
+  9 Stürmen bleibt die Modellspitze flacher als die Beobachtung (z. B. Januar 2026: −2432
+  gegen −3498 nT). Das Modell ist für diese Stärke nicht validiert; die feste Umrechnung
+  λ_AL = 3275 A/nT stammt vom Sturm im Oktober 2000.
+- **Wahrscheinlichkeitsmodell:** Die Rangordnungsgüte bleibt in den meisten Stürmen erhalten
+  (AUC 0,61–0,88 bei 11 von 12; 0,489 im März 2024). Die Trefferquote auf Onset-Ebene ist
+  wegen der hohen Basisrate während eines Sturms nur eingeschränkt aussagekräftig: Im Mai 2024
+  wurden 43 von 46 Onsets erkannt, aber bei 46 h Alarmzeit in einem gut 3-tägigen Fenster.
+  Die Fehlalarm-Episoden pro Tag bleiben meist niedrig, weil fast jeder Zeitpunkt ein Onset
+  in den nächsten 60 min hat. In ruhigeren Abschnitten vor und nach der Hauptphase entstehen
+  die Fehlalarme (z. B. 2,99 pro Tag im März 2024).
+- **Datenunsicherheit:** ACE-Echtzeitdaten und die genäherte Verschiebung auf Erde können
+  Zeitpunkte um einige Minuten verschieben; Kyoto-AL/Dst sind vorläufig. Die Werte sind
+  deshalb eine Gegenprobe, keine abschließende Validierung gegen OMNI. Bei späterer
+  Verfügbarkeit von OMNI 5-min kann der Lauf mit derselben Methodik wiederholt werden.
+
+**Reproduktion:**
+
+```bash
+npm run storms:build
+# oder: node --experimental-strip-types scripts/build-storm-replay.mts
+```
+
+Das Skript lädt GFZ-Kp, ACE-Tagesdateien und Kyoto-AL/Dst (Cache `/tmp/storm-replay`),
+rechnet WINDMI und das Wahrscheinlichkeitsmodell und schreibt `public/data/storms/index.json`
+sowie je Sturm `public/data/storms/<slug>.json` (5-Minuten-Zeitreihen und Kennzahlen). Die
+Seiten `/sturm` und `/sturm/<slug>` werden beim nächsten Build statisch erzeugt.
 
 ## Offline-Prüfung: Einfache Magnetometer-Unruhe-Kennzahl (FMI + USGS, 2010–2018)
 
@@ -1218,7 +1420,9 @@ Live-Prognose, an `src/lib/probabilistic.ts` oder an der Live-Anzeige geändert.
 - Der kleine Effekt ist nicht stabil: 2016 und 2017 etwas besser, 2018 schlechter; in der
   Validierung 2014–2015 nur +0,0009 AUC (AL).
 - **Befund:** Die einfache 30-Minuten-Spannweite ist als Ergänzung nicht sinnvoll. Das Live-Modell
-  bleibt beim Solarwind; die Magnetometer bleiben in der App reine Anzeige.
+  bleibt beim Solarwind; die Magnetometer der drei Netze bleiben in der App reine Anzeige. Die
+  spätere Boden-Substurmerkennung mit dem Breitengrad-Ring ist davon unabhängig und ebenfalls
+  nicht Teil des Wahrscheinlichkeitsmodells.
 
 ### Daten und Methode
 
