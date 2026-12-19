@@ -6,7 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "train": "node scripts/train-probabilistic.mjs"
+    "train": "node scripts/train-probabilistic.mjs",
+    "train:long": "node scripts/train-probabilistic-long.mjs",
+    "validate:live": "node scripts/validate-live.mjs",
+    "check:oval": "node --experimental-strip-types scripts/check-oval-satellite.mts",
+    "check:oval:all": "node --experimental-strip-types scripts/check-oval-satellite-all.mts",
+    "live:log": "node --experimental-strip-types scripts/live-forecast-log.mts",
+    "live:evaluate": "node --experimental-strip-types scripts/evaluate-live-log.mts"
   },
   "dependencies": {
     "next": "^16.5.3",

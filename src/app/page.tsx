@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import LineChart from "@/components/LineChart";
 import AuroralOvalChart from "@/components/AuroralOvalChart";
 import LiveMagnetometers from "@/components/LiveMagnetometers";
+import LocalVisibility from "@/components/LocalVisibility";
+import ValidationTab from "@/components/ValidationTab";
+import modelValidationRaw from "../../public/data/validation-model.json";
 import { getLiveForecast, type LiveForecast } from "@/lib/live";
 import { getGemReproduction, type GemResult } from "@/lib/gem";
 import { PROB_MODEL } from "@/lib/probabilistic";
@@ -73,6 +76,7 @@ const TABS = [
   { id: "live", label: "Live-Vorhersage" },
   { id: "magnetometer", label: "Live-Magnetometer" },
   { id: "gem", label: "GEM-Reproduktion 2000" },
+  { id: "pruefung", label: "Prüfung" },
   { id: "methode", label: "Methodik" },
   { id: "grenzen", label: "Grenzen" },
   { id: "quellen", label: "Quellen" },
@@ -80,8 +84,35 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
+interface ThresholdRow {
+  threshold: number;
+  hitRateEventsAl: number;
+  falseAlertEpisodesPerDayAl: number;
+}
+
+const THRESHOLD_ROWS: ThresholdRow[] = Object.values(
+  (modelValidationRaw as unknown as { candidate: { thresholdSweep: Record<string, ThresholdRow> } })
+    .candidate.thresholdSweep,
+).sort((a, b) => a.threshold - b.threshold);
+
+const panelId = (id: TabId) => (id === "magnetometer" ? "magnetometer" : id);
+
 export default function Home() {
   const [tab, setTab] = useState<TabId>("live");
+  const [threshold, setThreshold] = useState(0.5);
+  const thresholdRow = THRESHOLD_ROWS.find((r) => Math.abs(r.threshold - threshold) < 1e-9) ?? null;
+
+  const onTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let next = index;
+    if (e.key === "ArrowRight") next = (index + 1) % TABS.length;
+    else if (e.key === "ArrowLeft") next = (index - 1 + TABS.length) % TABS.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = TABS.length - 1;
+    else return;
+    e.preventDefault();
+    setTab(TABS[next].id);
+    document.getElementById(`tab-${TABS[next].id}`)?.focus();
+  };
   const [live, setLive] = useState<LiveForecast | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [liveLoading, setLiveLoading] = useState(true);
@@ -166,16 +197,18 @@ export default function Home() {
       </header>
 
       <nav className="tabs" role="tablist" aria-label="Themen">
-        {TABS.map((t) => (
+        {TABS.map((t, i) => (
           <button
             key={t.id}
             type="button"
             role="tab"
             id={`tab-${t.id}`}
             aria-selected={tab === t.id}
-            aria-controls={`panel-${t.id}`}
+            aria-controls={panelId(t.id)}
+            tabIndex={tab === t.id ? 0 : -1}
             className={`tab${tab === t.id ? " active" : ""}`}
             onClick={() => setTab(t.id)}
+            onKeyDown={(e) => onTabKeyDown(e, i)}
           >
             {t.label}
           </button>
@@ -239,6 +272,35 @@ export default function Home() {
                       <div>
                         Einstufung: <span className="pill">{cat?.label}</span>
                       </div>
+                      <div className="controls" style={{ marginTop: 8 }}>
+                        <label>
+                          Schwelle{" "}
+                          <select
+                            value={threshold}
+                            onChange={(e) => setThreshold(Number(e.target.value))}
+                            aria-label="Wahrscheinlichkeitsschwelle wählen"
+                          >
+                            {THRESHOLD_ROWS.map((r) => (
+                              <option key={r.threshold} value={r.threshold}>
+                                {fmtNum(r.threshold, 1)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <span className="pill">
+                          {live.probability.probability >= threshold
+                            ? "über der Schwelle"
+                            : "unter der Schwelle"}
+                        </span>
+                      </div>
+                      {thresholdRow ? (
+                        <p className="muted" style={{ marginTop: 6 }}>
+                          Bei Schwelle {fmtNum(thresholdRow.threshold, 1)}: {" "}
+                          {fmtNum(thresholdRow.hitRateEventsAl * 100, 1)} % der Onsets erkannt, {" "}
+                          {fmtNum(thresholdRow.falseAlertEpisodesPerDayAl, 2)} Fehlalarm-Episoden pro
+                          Tag (Test 2016–2018, AL).
+                        </p>
+                      ) : null}
                     </>
                   ) : (
                     <p className="muted">{live.probabilityError ?? "Nicht verfügbar."}</p>
@@ -268,9 +330,11 @@ export default function Home() {
                         nicht an einem einzelnen Ort.
                       </p>
                       <p className="muted">
-                        Basisrate im Testjahr 2002: {fmtNum(v.baseRate * 100, 1)} % pro 60 Minuten.
-                        Werte über 35 % sind deutlich erhöht. Etwa 40 % der Substürme werden intern
-                        ausgelöst und sind aus dem Sonnenwind allein nicht vorhersagbar.
+                        Basisrate im Testzeitraum 2016–2018: {fmtNum(v.baseRate * 100, 1)} % pro 60 Minuten.
+                        Werte über 35 % sind deutlich erhöht. Die Schwelle ändert nur die
+                        Alarm-Einstufung, nicht die Wahrscheinlichkeit. Etwa 40 % der Substürme
+                        werden intern ausgelöst und sind aus dem Sonnenwind allein nicht
+                        vorhersagbar.
                       </p>
                     </>
                   ) : (
@@ -399,6 +463,8 @@ export default function Home() {
               </div>
             ) : null}
 
+            {live.oval ? <LocalVisibility oval={live.oval} /> : null}
+
             {live.windmi && liveChart ? (
               <div className="card" style={{ marginTop: 14 }}>
                 <div className="section-head" style={{ marginBottom: 4 }}>
@@ -464,7 +530,7 @@ export default function Home() {
                 </div>
                 <p className="muted">
                   Positive Beiträge erhöhen die Wahrscheinlichkeit, negative senken sie. Die
-                  Standardisierung nutzt Mittelwert und Streuung der Trainingsdaten (2001).
+                  Standardisierung nutzt Mittelwert und Streuung der Trainingsdaten (2001–2013).
                 </p>
               </details>
             ) : null}
@@ -594,6 +660,11 @@ export default function Home() {
       </section>
       ) : null}
 
+      {/* ---------------- PRÜFUNG ---------------- */}
+      {tab === "pruefung" ? (
+        <ValidationTab threshold={threshold} onThresholdChange={setThreshold} />
+      ) : null}
+
       {/* ---------------- METHODE ---------------- */}
       {tab === "methode" ? (
       <section id="methode" role="tabpanel" aria-labelledby="tab-methode">
@@ -637,9 +708,11 @@ export default function Home() {
                 gerichtetes IMF (60/180 min), Geschwindigkeit, Dichte, Anstieg der
                 Reconnectionsrate, Querfeldstärke Bt.
               </li>
-              <li>Training: 2001 (OMNI 5-min, 105 071 Beispiele, Basisrate 13,1 %).</li>
+              <li>Training: 2001–2013 (OMNI 5-min, 1 366 787 Beispiele, Basisrate 13,2 %).</li>
               <li>
-                Zeitgetrennte Prüfung: 2002 (105 071 Beispiele, Basisrate {fmtNum(v.baseRate * 100, 1)} %).
+                Zeitgetrennte Prüfung: 2016–2018 (OMNI 5-min, 315 501 Beispiele, Basisrate{" "}
+                {fmtNum(v.baseRate * 100, 1)} %). Die Jahre 2014–2015 dienten nur zur Wahl der
+                Schwelle.
               </li>
               <li>
                 ROC-AUC {fmtNum(v.auc, 3)} · Brier-Score {fmtNum(v.brier, 3)} · TSS {fmtNum(v.tss, 3)}{" "}
@@ -647,9 +720,14 @@ export default function Home() {
                 {fmtNum(v.fpr * 100, 1)} %).
               </li>
               <li>
-                Rücktest 2002–2004 gegen AL- und SML-Onsets (Schwelle 0,5): 34 % der Onsets erkannt,
-                Fehlalarmquote 2,7 % (AL) bzw. 2,5 % (SML), Median-Vorlaufzeit 56 min. Details in
-                VALIDATION.md.
+                Aktuelles Modell im Test 2016–2018 (Schwelle 0,5): 31,7 % der AL-Onsets und
+                29,3 % der SML-Onsets erkannt, 0,21 bzw. 0,17 Fehlalarm-Episoden pro Tag,
+                Median-Vorlaufzeit 56 min. Einzeljahre und Schwellen 0,2–0,6 im Tab „Prüfung“.
+              </li>
+              <li>
+                Frühere Prüfung des Modells mit Training nur auf 2001 (Rücktest 2002–2004,
+                Schwelle 0,5): 34 % der Onsets erkannt, 0,31 Fehlalarm-Episoden pro Tag (AL),
+                Median-Vorlaufzeit 56 min. Details in VALIDATION.md.
               </li>
               <li>
                 Der TSS ist bei Schwelle 0,5 niedrig, weil die Basisrate klein ist. Die
@@ -688,18 +766,18 @@ export default function Home() {
               statistische Klimatologie für die aktuelle Aktivität, keine Vorhersage der Feinstruktur.
             </li>
             <li>
-              Abgleich: Eine Live-Stichprobe gegen NOAA OVATION (18.12.2026, ruhige Aktivität) zeigt
-              eine starke Abhängigkeit von der Wahrscheinlichkeitsschwelle. Bei 10 % liegt die
-              äquatorwärtige OVATION-Grenze im Mittel 4,5° weiter äquatorwärts, bei 20 % stimmen die
-              Nachtgrenzen auf etwa 1° überein. Gegen Satellitengrenzen (IMAGE FUV WIC, 7 Tage
-              2000–2002, 29 904 MLT-Sektoren) in gemeinsamen CGM-Koordinaten passt die polwärtige
-              Grenze gut (Abweichung +0,7°, MAE 3,1°); die äquatorwärtige WIC-Grenze liegt im Mittel
-              5,3° weiter äquatorwärts (aktiv 6,9°, ruhig 3,2°) und das WIC-Oval ist 6,0° breiter.
-              Die Richtung der Abweichung ist an allen 7 Tagen gleich. Die Umrechnung der WIC-Grenzen
-              von AACGM nach CGM ändert die Abweichungen um höchstens 0,2°. Gegen die Modellgrenze
-              des diffusen Polarlichts (m = 2) sinkt die äquatorwärtige Abweichung auf −1,7°
-              (MAE 3,0°); an ruhigen Tagen passt sie fast genau, an Sturmtagen bleibt ein Rest von
-              1,8° bis 4,4° (siehe VALIDATION.md).
+              Abgleich: Gegen IMAGE-FUV-WIC-Satellitengrenzen (Version 2) an allen 734 Tagen mit
+              gültigen Grenzen (Mai 2000 – Oktober 2002, 171 311 Zeitpunkte, 1 539 677 MLT-Sektoren)
+              in gemeinsamen CGM-Koordinaten passt die polwärtige Grenze gut (Abweichung +1,4°,
+              MAE 2,9°); die äquatorwärtige WIC-Grenze liegt im Mittel 5,1° weiter äquatorwärts
+              (MAE 5,3°, aktiv 6,0°, ruhig 4,4°) und das WIC-Oval ist 6,6° breiter. Gegen die
+              Modellgrenze des diffusen Polarlichts (m = 2) sinkt die äquatorwärtige Abweichung
+              auf −1,9° (MAE 2,9°). Die Umrechnung von AACGM nach CGM ändert den Bias um 0,2°; für
+              die vielen Punkte wird eine geprüfte Näherung genutzt (Fehler in der Breite höchstens
+              0,08°). Die frühere 7-Tage-Stichprobe zeigt dieselbe Richtung. Eine Live-Stichprobe
+              gegen NOAA OVATION (18.12.2026, ruhig) hängt stark von der Schwelle ab: Bei 10 % liegt
+              die äquatorwärtige OVATION-Grenze 4,5° weiter äquatorwärts, bei 20 % stimmen die
+              Nachtgrenzen auf etwa 1° überein (Details in VALIDATION.md und im Tab „Prüfung“).
             </li>
           </ul>
         </div>
@@ -714,18 +792,30 @@ export default function Home() {
             </li>
             <li>
               Live-Magnetometer: FMI Open Data WFS (finnische Stationen, 1-Minuten-X-Werte,
-              CC BY 4.0) und USGS Geomagnetism Web Service (Alaska, 1-Minuten-Variation, Public
-              Domain). Die Anzeige zeigt ΔX über 2 h; die Daten sind vorläufig und fließen nicht
-              in das Wahrscheinlichkeitsmodell ein. Quellenprüfung in VALIDATION.md.
+              CC BY 4.0), USGS Geomagnetism Web Service (Alaska: Barrow, Deadhorse, College,
+              Sitka, Shumagin; 1-Minuten-Variation, Public Domain) und INTERMAGNET über den
+              BGS-Dienst GIN/HAPI (Sodankylä, Kiruna, Abisko, Lycksele, Hornsund; 1-Minuten-Werte,
+              frei mit Quellenangabe). Die Anzeige zeigt ΔX über 2 h; die Daten sind vorläufig und
+              fließen nicht in das Wahrscheinlichkeitsmodell ein. Quellenprüfung in VALIDATION.md.
             </li>
             <li>
-              Historie: NASA CDAWeb HAPI, OMNI_HRO_1MIN (AL_INDEX, 2001–2002) und OMNI_HRO_5MIN
-              (By, Bz, Geschwindigkeit, Vx, Dichte, T, AL) für Training und GEM-Reproduktion.
-              OMNI-Daten sind zeitlich auf die Magnetopause verschoben.
+              Historie: NASA CDAWeb HAPI, OMNI_HRO_1MIN (AL_INDEX, 2001–2018) und OMNI_HRO_5MIN
+              (By, Bz, Geschwindigkeit, Vx, Dichte, T, AL) für Training (2001–2013), Test
+              (2016–2018), GEM-Reproduktion und Oval-Abgleich (2000–2002). OMNI-Daten sind
+              zeitlich auf die Magnetopause verschoben. SML-Onset-Listen von SuperMAG.
             </li>
             <li>
               Oval-Abgleich: NOAA OVATION (Live-Stichprobe) und IMAGE-FUV-WIC-Grenzen (Version 2,
-              7 Tage 2000–2002) des UK Polar Data Centre.
+              alle verfügbaren Tage 2000–2002) des UK Polar Data Centre.
+            </li>
+            <li>
+              Lokale Sichtbarkeit: Geomagnetische Breite als Dipol-Näherung (IGRF-14),
+              Sonnenhöhe aus der Standortzeit und aktuelle Bewölkung von Open-Meteo (CC BY 4.0).
+              Die Werte sind ein Anhaltspunkt, keine Vorhersage für den Ort.
+            </li>
+            <li>
+              Operative Prüfung: Ein GitHub-Actions-Workflow protokolliert die Live-Vorhersage
+              alle 15 Minuten und vergleicht sie täglich mit AL-Onsets aus OMNI.
             </li>
             <li>
               Alle Zeiten in UTC. Die Live-Kurve zeigt L1-Zeit; die Laufzeit zur Erde steht an
@@ -765,34 +855,51 @@ export default function Home() {
               von Newell &amp; Gjerloev (2011).
             </li>
             <li>
-              <strong>Statistik: Training nur 2001.</strong> Das Wahrscheinlichkeitsmodell ist auf
-              ein Jahr mit AL-Onsets trainiert und wurde auf 2002–2004 gegen AL- und SML-Onsets
-              geprüft (siehe VALIDATION.md). Bei Schwelle 0,5 erkennt es rund 34 % der Onsets;
-              niedrigere Schwellen liefern mehr Treffer, aber auch mehr Fehlalarme. Es kennt nicht
-              die ganze Bandbreite des Sonnenzyklus und ist nicht für Extremereignisse validiert.
+              <strong>Statistik: ein Testzeitraum, mittlere Aktivität.</strong> Das
+              Wahrscheinlichkeitsmodell ist auf 2001–2013 mit AL-Onsets trainiert; 2014–2015
+              dienten nur zur Wahl der Schwelle, getestet wurde auf 2016–2018. Bei Schwelle 0,5
+              erkennt es 31,7 % der AL-Onsets und 29,3 % der SML-Onsets; niedrigere Schwellen
+              liefern mehr Treffer, aber auch mehr Fehlalarme (Tab „Prüfung“). Die Einzeljahre
+              schwanken stark (20 % bis 36 % erkannt). Extreme Sonnenstürme sind nur schwach
+              vertreten; für solche Ereignisse ist das Modell nicht validiert. Die frühere
+              Prüfung 2002–2004 mit Training nur auf 2001 ergab 34 % erkannte Onsets bei 0,31
+              Fehlalarm-Episoden pro Tag (Validierung des früheren Modells, VALIDATION.md).
             </li>
             <li>
               <strong>Das Polarlicht-Oval ist statistisch.</strong> Breite (MLAT) und MLT werden mit
               dem Feldstein-Starkov-Modell (Starkov 1994a; Sigernes et al. 2011) aus dem Betrag des
               WINDMI-Modell-AL geschätzt. Es ist eine Klimatologie für die Nordhalbkugel
               (Südhalbkugel gespiegelt). Geprüft wurde es in einer Live-Stichprobe gegen NOAA
-              OVATION und an sieben Tagen (2000–2002) gegen Satellitengrenzen von IMAGE FUV
-              (VALIDATION.md); eine Langzeitvalidierung fehlt. Es zeigt nicht, ob das
+              OVATION und an allen 734 Tagen mit gültigen IMAGE-FUV-WIC-Grenzen (2000–2002,
+              VALIDATION.md). Die äquatorwärtige WIC-Grenze liegt im Mittel 5,1° weiter
+              äquatorwärts als das Hauptoval; die diffuse Modellgrenze (m = 2) erklärt den größten
+              Teil. Südhalbkugel und Zeit nach Oktober 2002 fehlen. Das Oval zeigt nicht, ob das
               Polarlicht an einem Ort sichtbar ist (Wolken, Tageslicht, Helligkeit). WINDMI
               unterschätzt starke AL-Spitzen; deshalb ist die Ausdehnung bei starken Stürmen unsicher.
             </li>
             <li>
-              <strong>Magnetometer nur zur Anzeige.</strong> FMI- und USGS-Daten sind vorläufig.
-              ΔX ist ein lokales Maß für magnetische Unruhe, kein Onset-Nachweis; die Abdeckung ist
-              auf Finnland und Alaska begrenzt. Die Magnetometer sind nicht Teil des
-              Wahrscheinlichkeitsmodells (siehe VALIDATION.md).
+              <strong>Magnetometer nur zur Anzeige.</strong> FMI-, USGS- und
+              INTERMAGNET-Daten sind vorläufig. ΔX ist ein lokales Maß für magnetische Unruhe,
+              kein Onset-Nachweis. Die Abdeckung umfasst Finnland, Alaska sowie Nordeuropa und
+              Svalbard; andere Längensektoren und die Südhalbkugel fehlen. Die
+              INTERMAGNET-Kurven können einige Minuten bis etwa eine Stunde zurückliegen. Die
+              Magnetometer sind nicht Teil des Wahrscheinlichkeitsmodells (siehe VALIDATION.md).
+            </li>
+            <li>
+              <strong>Lokale Sichtbarkeit ist eine Näherung.</strong> Die geomagnetische Breite
+              wird über einen Dipolpol berechnet, nicht als korrigierte Breite des Ovals. Die
+              Bewölkung ist ein Momentwert von Open-Meteo für den eingegebenen Punkt. Dunkelheit,
+              Wolken und die Lage im Oval sagen nichts über die tatsächliche Stärke eines
+              Substurms oder über lokale Polarlichthelligkeit aus.
             </li>
             <li>
               <strong>Datenlücken.</strong> SWPC-Daten können fehlen, veraltete Werte enthalten
               oder einen anderen Satelliten (ACE/DSCOVR) verwenden. Die App füllt kurze Lücken auf
-              und weist auf Probleme hin. Auch FMI- und USGS-Magnetometer können fehlen, NaN-Werte
-              liefern oder eine Station nur unvollständig melden; die App zeigt dann nur die
-              verfügbaren Werte.
+              und weist auf Probleme hin. Auch FMI-, USGS- und INTERMAGNET-Magnetometer können
+              fehlen, NaN-Werte liefern oder eine Station nur unvollständig melden; die App zeigt
+              dann nur die verfügbaren Werte. Die operative Prüfung im Tab „Prüfung“ ist ein
+              Protokoll der Live-Vorhersagen; GitHub-Zeitpläne können sich verzögern, und die
+              Erdezeit ist aus der geschätzten Laufzeit abgeleitet.
             </li>
             <li>
               <strong>GEM-Reproduktion.</strong> Nominelle Parameter liefern ARV ≈{" "}
@@ -892,6 +999,29 @@ export default function Home() {
               <a href="https://doi.org/10.5285/fa592594-93e0-4ee1-8268-b031ce21c3ca" target="_blank" rel="noreferrer">doi</a>
             </li>
             <li>
+              Shepherd, S. G. (2014). Altitude-adjusted corrected geomagnetic coordinates:
+              Definition and functional approximations. <em>JGR Space Physics</em> 119,
+              7501–7521.{" "}
+              <a href="https://doi.org/10.1002/2014JA020264" target="_blank" rel="noreferrer">doi</a>
+              ; Hapgood, M. A. (1992). Space physics coordinate transformations: A user guide.{" "}
+              <em>Planetary and Space Science</em> 40, 711–717.{" "}
+              <a href="https://doi.org/10.1016/0032-0633(92)90012-D" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              Gjerloev, J. W. (2012). The SuperMAG data processing technique. <em>JGR</em> 117,
+              A09213.{" "}
+              <a href="https://doi.org/10.1029/2012JA017683" target="_blank" rel="noreferrer">doi</a>
+            </li>
+            <li>
+              INTERMAGNET: International Real-time Magnetic Observatory Network.{" "}
+              <a href="https://intermagnet.org" target="_blank" rel="noreferrer">intermagnet.org</a>
+              ; Daten über den BGS-Dienst GIN/HAPI:{" "}
+              <a href="https://imag-data.bgs.ac.uk/GIN_V1/hapi" target="_blank" rel="noreferrer">imag-data.bgs.ac.uk</a>
+              . Open-Meteo:{" "}
+              <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">open-meteo.com</a>
+              (CC BY 4.0).
+            </li>
+            <li>
               Newell, P. T., Sotirelis, T., &amp; Wing, S. (2009). Diffuse, monoenergetic, and
               broadband aurora: The global precipitation budget. <em>JGR</em> 114, A09207.{" "}
               <a href="https://doi.org/10.1029/2009JA014326" target="_blank" rel="noreferrer">doi</a>
@@ -935,7 +1065,15 @@ export default function Home() {
               <a href="https://geomag.usgs.gov/ws/docs" target="_blank" rel="noreferrer">
                 Web Service
               </a>{" "}
-              (Public Domain).
+              (Public Domain). INTERMAGNET über BGS GIN/HAPI:{" "}
+              <a href="https://imag-data.bgs.ac.uk/GIN_V1/hapi" target="_blank" rel="noreferrer">
+                GIN/HAPI
+              </a>{" "}
+              (Daten der Observatorien, Quellenangabe erforderlich). Open-Meteo:{" "}
+              <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+                open-meteo.com
+              </a>{" "}
+              (CC BY 4.0).
             </li>
           </ol>
         </div>
@@ -945,7 +1083,8 @@ export default function Home() {
       <footer>
         <p>
           Substurm-Vorhersage-Demo · WINDMI-Physikmodell und logistische Regression · Zeiten in
-          UTC · Datenquellen NASA OMNI, NOAA SWPC, FMI, USGS und UK Polar Data Centre (IMAGE). Kein operationeller Warndienst.{" "}
+          UTC · Datenquellen NASA OMNI, NOAA SWPC, FMI, USGS, INTERMAGNET, Open-Meteo und UK Polar
+          Data Centre (IMAGE). Kein operationeller Warndienst.{" "}
           {live ? `Letzte Aktualisierung: ${fmtTime(live.fetchedAt)}.` : ""}
         </p>
       </footer>

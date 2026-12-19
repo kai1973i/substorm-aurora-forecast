@@ -7,13 +7,17 @@
  *     for Finnish stations. License: CC BY 4.0.
  *   USGS Geomagnetism Web Service: https://geomag.usgs.gov/ws/data/
  *     variation data, 1-minute X values for Alaska stations. Public domain.
+ *   INTERMAGNET via the BGS GIN HAPI service:
+ *     https://imag-data.bgs.ac.uk/GIN_V1/hapi (dataset <code>/best-avail/PT1M/native)
+ *     1-minute X values for Sodankylä, Kiruna, Abisko, Lycksele and Hornsund.
+ *     Free data under the INTERMAGNET terms of use (citation required).
  *
  * The data are provisional and are NOT used by the substorm forecast model.
  * Delta-X is the X component minus the median of the first 10 minutes in the
  * displayed 2-hour window. It is a local activity indicator, not an onset detection.
  */
 
-export type MagnetometerNetworkName = "FMI" | "USGS";
+export type MagnetometerNetworkName = "FMI" | "USGS" | "INTERMAGNET";
 
 export interface MagnetometerStation {
   network: MagnetometerNetworkName;
@@ -48,6 +52,7 @@ export interface MagnetometerData {
   windowEnd: string;
   fmi: MagnetometerNetwork;
   usgs: MagnetometerNetwork;
+  intermagnet: MagnetometerNetwork;
 }
 
 const WINDOW_MINUTES = 120;
@@ -71,6 +76,18 @@ const USGS_STATIONS = [
   { code: "BRW", name: "Barrow (Utqiaġvik), Alaska", lat: 71.322, lon: -156.622 },
   { code: "DED", name: "Deadhorse, Alaska", lat: 70.355, lon: -148.793 },
   { code: "CMO", name: "College bei Fairbanks, Alaska", lat: 64.874, lon: -147.86 },
+  { code: "SIT", name: "Sitka, Alaska", lat: 57.058, lon: -135.325 },
+  { code: "SHU", name: "Shumagin, Alaska", lat: 55.348, lon: -160.462 },
+];
+
+// INTERMAGNET observatories in Northern Europe and Svalbard, 1-minute data
+// through the BGS GIN HAPI service (best-available data, no key, CORS enabled).
+const INTERMAGNET_STATIONS = [
+  { code: "SOD", name: "Sodankylä, Finnland", lat: 67.37, lon: 26.63 },
+  { code: "KIR", name: "Kiruna, Schweden", lat: 67.843, lon: 20.42 },
+  { code: "ABK", name: "Abisko, Schweden", lat: 68.358, lon: 18.823 },
+  { code: "LYC", name: "Lycksele, Schweden", lat: 64.612, lon: 18.748 },
+  { code: "HRN", name: "Hornsund, Svalbard", lat: 77.0, lon: 15.55 },
 ];
 
 function isoMinute(ms: number): string {
@@ -172,7 +189,7 @@ async function fetchFmi(startMs: number, endMs: number): Promise<MagnetometerNet
     url.searchParams.set("starttime", isoMinute(startMs));
     url.searchParams.set("endtime", isoMinute(endMs));
     url.searchParams.set("timestep", "1");
-    url.searchParams.set("bbox", "20,60,30,70");
+    url.searchParams.set("bbox", "10,55,40,72");
     url.searchParams.set("parameters", "MAGNX_PT1M_AVG");
     const res = await fetch(url.toString(), {
       cache: "no-store",
@@ -303,12 +320,92 @@ async function fetchUsgs(startMs: number, endMs: number): Promise<MagnetometerNe
   return networkFromStations(stations, failed.length ? `Nicht geladen: ${failed.join("; ")}` : null);
 }
 
+const INTERMAGNET_HAPI = "https://imag-data.bgs.ac.uk/GIN_V1/hapi";
+
+function hapiDataset(code: string): string {
+  return `${code.toLowerCase()}/best-avail/PT1M/native`;
+}
+
+async function fetchIntermagnetStation(
+  meta: (typeof INTERMAGNET_STATIONS)[number],
+  nowMs: number,
+): Promise<MagnetometerStation> {
+  const id = hapiDataset(meta.code);
+  const infoRes = await fetch(`${INTERMAGNET_HAPI}/info?id=${id}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!infoRes.ok) throw new Error(`HTTP ${infoRes.status} (Info)`);
+  const info = (await infoRes.json()) as { stopDate?: string };
+  const stopMs = info.stopDate ? Date.parse(info.stopDate) : NaN;
+  if (!Number.isFinite(stopMs)) throw new Error("Kein Datenende gemeldet");
+  // HAPI rejects time.max after the last available sample; clamp to the stop time.
+  const endMs = Math.min(nowMs, Math.floor(stopMs / 60_000) * 60_000);
+  const startMs = endMs - WINDOW_MINUTES * 60_000;
+  const url =
+    `${INTERMAGNET_HAPI}/data?id=${id}` +
+    `&time.min=${isoMinute(startMs)}&time.max=${isoMinute(endMs)}`;
+  const res = await fetch(url, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const text = await res.text();
+  const times: number[] = [];
+  const xs: number[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!/^\d{4}-/.test(line)) continue;
+    const p = line.split(",");
+    const t = Date.parse(p[0]);
+    const x = Number(p[1]);
+    if (Number.isFinite(t) && Number.isFinite(x) && Math.abs(x) < 99_999) {
+      times.push(t);
+      xs.push(x);
+    }
+  }
+  const built = buildStation(
+    "INTERMAGNET",
+    { code: meta.code, name: meta.name, latitude: meta.lat, longitude: meta.lon },
+    times,
+    xs,
+  );
+  if (!built) throw new Error("Zu wenige gültige Werte");
+  return built;
+}
+
+async function fetchIntermagnet(nowMs: number): Promise<MagnetometerNetwork> {
+  const results = await Promise.allSettled(
+    INTERMAGNET_STATIONS.map((s) => fetchIntermagnetStation(s, nowMs)),
+  );
+  const stations: MagnetometerStation[] = [];
+  const failed: string[] = [];
+  results.forEach((r, i) => {
+    if (r.status === "fulfilled") {
+      stations.push(r.value);
+    } else {
+      failed.push(
+        `${INTERMAGNET_STATIONS[i].code}: ${r.reason instanceof Error ? r.reason.message : "Fehler"}`,
+      );
+    }
+  });
+  stations.sort(
+    (a, b) =>
+      INTERMAGNET_STATIONS.findIndex((s) => s.code === a.code) -
+      INTERMAGNET_STATIONS.findIndex((s) => s.code === b.code),
+  );
+  if (stations.length === 0) {
+    return networkFromStations([], `INTERMAGNET nicht erreichbar: ${failed.join("; ")}`);
+  }
+  return networkFromStations(stations, failed.length ? `Nicht geladen: ${failed.join("; ")}` : null);
+}
+
 export async function fetchMagnetometers(): Promise<MagnetometerData> {
   const endMs = Math.floor(Date.now() / 60_000) * 60_000;
   const startMs = endMs - WINDOW_MINUTES * 60_000;
-  const [fmi, usgs] = await Promise.all([
+  const [fmi, usgs, intermagnet] = await Promise.all([
     fetchFmi(startMs, endMs),
     fetchUsgs(startMs, endMs),
+    fetchIntermagnet(endMs),
   ]);
   return {
     fetchedAt: new Date().toISOString(),
@@ -316,5 +413,6 @@ export async function fetchMagnetometers(): Promise<MagnetometerData> {
     windowEnd: new Date(endMs).toISOString(),
     fmi,
     usgs,
+    intermagnet,
   };
 }

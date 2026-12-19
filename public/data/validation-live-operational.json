@@ -1,0 +1,16 @@
+{
+  "generatedAt": null,
+  "status": "pending",
+  "description": "Operative Prüfung: Protokollierte Live-Vorhersagen (L1) gegen AL-Onsets (OMNI 1-min, Newell & Gjerloev 2011). Wird vom Workflow .github/workflows/live-check.yml aus dem Branch live-log erzeugt.",
+  "model": {
+    "version": "2.0.0"
+  },
+  "log": {
+    "file": "live_predictions.jsonl",
+    "lines": 0,
+    "used": 0
+  },
+  "summary": null,
+  "thresholdSweep": [],
+  "byMonth": []
+}

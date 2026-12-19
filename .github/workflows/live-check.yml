@@ -1,0 +1,179 @@
+name: Live forecast check
+
+# Records the live probabilistic forecast every 15 minutes on the orphan
+# branch `live-log` (file live_predictions.jsonl) and evaluates the log once a
+# day against OMNI AL onsets. No external account or paid service is needed.
+#
+# Notes:
+# - The log branch is separate from main, so frequent commits do not trigger
+#   the Pages deploy. The evaluation job commits
+#   public/data/validation-live-operational.json to main. Pushes made with
+#   GITHUB_TOKEN do not trigger other workflows, so the job requests the
+#   deploy workflow explicitly (needs actions: write; step is non-fatal).
+# - GitHub cron runs can be delayed by several minutes under load.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *" # log the live forecast
+    - cron: "41 5 * * *" # daily evaluation (UTC)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Was ausführen?"
+        type: choice
+        default: both
+        options:
+          - both
+          - log
+          - evaluate
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: live-log-${{ github.event.schedule == '41 5 * * *' && 'evaluate' || 'log' }}
+  cancel-in-progress: false
+
+jobs:
+  log:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.mode == 'log' || inputs.mode == 'both') ||
+      github.event_name == 'schedule' &&
+      github.event.schedule == '*/15 * * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Fetch live log from branch live-log
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Credential helper: token stays out of git URLs and logs.
+          git config --global credential.helper '!f() { echo "username=x-access-token"; echo "password=$GH_TOKEN"; }; f'
+          mkdir -p /tmp/live-log
+          if git fetch --depth=1 origin live-log 2>/dev/null; then
+            git show FETCH_HEAD:live_predictions.jsonl > /tmp/live-log/live_predictions.jsonl || true
+          fi
+          touch /tmp/live-log/live_predictions.jsonl
+
+      - name: Append current forecast
+        run: |
+          node --experimental-strip-types scripts/live-forecast-log.mts --file /tmp/live-log/live_predictions.jsonl
+
+      - name: Push updated log to branch live-log
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ ! -s /tmp/live-log/live_predictions.jsonl ]; then
+            echo "Leeres Log, nichts zu pushen."
+            exit 0
+          fi
+          rm -rf /tmp/live-log-repo
+          mkdir -p /tmp/live-log-repo
+          cp /tmp/live-log/live_predictions.jsonl /tmp/live-log-repo/live_predictions.jsonl
+          cd /tmp/live-log-repo
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add live_predictions.jsonl
+          git commit -q -m "Update live forecast log" || { echo "Keine Änderung."; exit 0; }
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:refs/heads/live-log; then
+              echo "live-log aktualisiert."
+              exit 0
+            fi
+            echo "Push fehlgeschlagen (Versuch $attempt), hole Stand neu ..."
+            sleep 5
+            git fetch --depth=1 origin live-log || true
+            if git show FETCH_HEAD:live_predictions.jsonl > /tmp/remote-log.jsonl 2>/dev/null; then
+              git reset -q FETCH_HEAD 2>/dev/null || true
+              git checkout -q -B live-log FETCH_HEAD 2>/dev/null || true
+              cp /tmp/live-log/live_predictions.jsonl live_predictions.jsonl
+              git add live_predictions.jsonl
+              git commit -q -m "Update live forecast log" || { echo "Keine Änderung nach Abgleich."; exit 0; }
+            fi
+          done
+          echo "live-log konnte nicht aktualisiert werden." >&2
+          exit 1
+
+  evaluate:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.mode == 'evaluate' || inputs.mode == 'both') ||
+      github.event_name == 'schedule' &&
+      github.event.schedule == '41 5 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Fetch live log from branch live-log
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config --global credential.helper '!f() { echo "username=x-access-token"; echo "password=$GH_TOKEN"; }; f'
+          mkdir -p /tmp/live-log
+          if git fetch --depth=1 origin live-log 2>/dev/null; then
+            git show FETCH_HEAD:live_predictions.jsonl > /tmp/live-log/live_predictions.jsonl
+          else
+            echo "Branch live-log existiert noch nicht; schreibe leeren Status."
+            : > /tmp/live-log/live_predictions.jsonl
+          fi
+
+      - name: Evaluate log against OMNI AL onsets
+        run: |
+          node --experimental-strip-types scripts/evaluate-live-log.mts \
+            --log /tmp/live-log/live_predictions.jsonl \
+            --cache /tmp/omni-live-log \
+            --out public/data/validation-live-operational.json
+
+      - name: Commit evaluation result to main if changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ ! -f public/data/validation-live-operational.json ]; then
+            echo "Keine Ergebnisdatei, fertig."
+            exit 0
+          fi
+          git add public/data/validation-live-operational.json
+          if git diff --cached --quiet; then
+            echo "Keine Änderung."
+            exit 0
+          fi
+          git commit -q -m "Update operational live forecast validation"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              echo "Ergebnis auf main gepusht."
+              # Pushes with GITHUB_TOKEN do not start other workflows; ask for deploy explicitly.
+              gh workflow run deploy.yml --ref main || echo "Deploy-Anfrage nicht möglich; nächster Push deployt die Seite."
+              exit 0
+            fi
+            sleep 5
+            git pull --rebase -q origin main || true
+          done
+          echo "Ergebnis konnte nicht gepusht werden." >&2
+          exit 1

@@ -148,6 +148,7 @@ export default function LiveMagnetometers() {
   const [error, setError] = useState<string | null>(null);
   const [fmiCode, setFmiCode] = useState("KEV");
   const [usgsCode, setUsgsCode] = useState("BRW");
+  const [intlCode, setIntlCode] = useState("SOD");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -169,17 +170,22 @@ export default function LiveMagnetometers() {
     return () => window.clearInterval(timer);
   }, [load]);
 
-  const bothEmpty = data !== null && data.fmi.stations.length === 0 && data.usgs.stations.length === 0;
+  const bothEmpty =
+    data !== null &&
+    data.fmi.stations.length === 0 &&
+    data.usgs.stations.length === 0 &&
+    data.intermagnet.stations.length === 0;
 
   return (
     <section id="magnetometer" role="tabpanel" aria-labelledby="tab-magnetometer">
       <div className="section-head">
         <div>
-          <h2>Live-Magnetometer: Finnland und Alaska</h2>
+          <h2>Live-Magnetometer: Finnland, Alaska und Nordeuropa</h2>
           <p className="muted">
-            Bodenmessungen der X-Komponente (Nordrichtung) von FMI und USGS. Sie zeigen die
-            aktuelle magnetische Unruhe in zwei Längensektoren des Polarlichtgürtels. Die Anzeige
-            ist vorläufig und fließt nicht in die Substurm-Wahrscheinlichkeit ein.
+            Bodenmessungen der X-Komponente (Nordrichtung) von FMI, USGS und INTERMAGNET. Sie
+            zeigen die aktuelle magnetische Unruhe in mehreren Längensektoren des
+            Polarlichtgürtels: Finnland, Alaska sowie Nordeuropa und Svalbard. Die Anzeige ist
+            vorläufig und fließt nicht in die Substurm-Wahrscheinlichkeit ein.
           </p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading}>
@@ -196,17 +202,17 @@ export default function LiveMagnetometers() {
       {loading && !data ? <div className="alert">Magnetometerdaten werden geladen …</div> : null}
 
       {data && bothEmpty ? (
-        <div className="alert error">
-          Beide Magnetometerquellen sind derzeit nicht erreichbar. Bitte später erneut versuchen.
-        </div>
+                  <div className="alert error">
+            Alle Magnetometerquellen sind derzeit nicht erreichbar. Bitte später erneut versuchen.
+          </div>
       ) : null}
 
       {data && !bothEmpty ? (
         <>
-          <div className="two-col">
+          <div className="grid grid-3">
             <NetworkPanel
               title="FMI · Finnland"
-              subtitle="1-Minuten-Werte, Stationen im Bereich 60–70°N"
+              subtitle="1-Minuten-Werte, Stationen im Bereich 55–70°N"
               network={data.fmi}
               selectedCode={fmiCode}
               onSelect={setFmiCode}
@@ -215,11 +221,20 @@ export default function LiveMagnetometers() {
             />
             <NetworkPanel
               title="USGS · Alaska"
-              subtitle="1-Minuten-Werte, Barrow, Deadhorse und College"
+              subtitle="1-Minuten-Werte, Barrow, Deadhorse, College, Sitka und Shumagin"
               network={data.usgs}
               selectedCode={usgsCode}
               onSelect={setUsgsCode}
               color="var(--warn)"
+              loading={loading}
+            />
+            <NetworkPanel
+              title="INTERMAGNET · Nordeuropa und Svalbard"
+              subtitle="1-Minuten-Werte, Sodankylä, Kiruna, Abisko, Lycksele und Hornsund"
+              network={data.intermagnet}
+              selectedCode={intlCode}
+              onSelect={setIntlCode}
+              color="var(--violet)"
               loading={loading}
             />
           </div>
@@ -232,8 +247,11 @@ export default function LiveMagnetometers() {
             Aktualisierung alle 2 Minuten.
           </p>
           <p className="muted">
-            Quellen: Finnish Meteorological Institute, Open Data (CC BY 4.0) und USGS Geomagnetism
-            Program (Public Domain). Vorläufige Daten; keine amtliche Warnung.
+            Quellen: Finnish Meteorological Institute, Open Data (CC BY 4.0), USGS Geomagnetism
+            Program (Public Domain) und INTERMAGNET über den BGS-Dienst GIN/HAPI (frei verfügbar,
+            Quellenangabe der Observatorien erforderlich). Die INTERMAGNET-Kurven enden am
+            letzten gemeldeten Wert der Station und können wenige Minuten bis etwa eine Stunde
+            zurückliegen. Vorläufige Daten; keine amtliche Warnung.
           </p>
         </>
       ) : null}

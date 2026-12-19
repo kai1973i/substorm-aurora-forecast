@@ -1,10 +1,263 @@
 # Prüfung der Live-Vorhersage gegen SML-/AL-Daten, NOAA OVATION und Satellitengrenzen
 
+Diese Datei dokumentiert die Prüfung des Wahrscheinlichkeitsmodells, des Polarlicht-Ovals und
+der Live-Datenquellen. **Aktueller Stand:** Das Wahrscheinlichkeitsmodell hat Version 2.0.0
+(Training 2001–2013, Validierung 2014–2015 nur zur Schwellenwahl, Test 2016–2018; Abschnitt
+„Aktuelles Modell“). Das Oval wurde an allen 734 Tagen mit gültigen IMAGE-FUV-WIC-Grenzen
+geprüft (Abschnitt „Oval gegen IMAGE FUV WIC: alle verfügbaren Tage“). Die Live-Vorhersage wird
+im Betrieb protokolliert und täglich ausgewertet (Abschnitt „Operative Prüfung“). Die späteren
+Abschnitte zum Rücktest 2002–2004 und zur 7-Tage-Oval-Stichprobe beschreiben das frühere Modell
+(Version 1.0.0, Training 2001) und bleiben als frühere Prüfung erhalten.
+
+**Überblick aktuelle Zahlen (Schwelle 0,5):**
+
+- Modell Version 2.0.0, Test 2016–2018 (315 501 Schritte, Basisrate 14,8 %): ROC-AUC 0,840 (AL)
+  bzw. 0,822 (SML); Brier 0,0997 (AL); 31,7 % der AL-Onsets und 29,3 % der SML-Onsets erkannt;
+  0,21 (AL) bzw. 0,17 (SML) Fehlalarm-Episoden pro Tag; Median-Vorlaufzeit 56 min.
+- Schwellen 0,2–0,6: 74,4 % bis 21,5 % erkannte AL-Onsets, 0,67 bis 0,13 Fehlalarme pro Tag.
+- Oval gegen IMAGE FUV WIC an 734 Tagen (1 539 677 Sektoren): äquatorwärts −5,1° (MAE 5,3°),
+  polwärts +1,4° (MAE 2,9°), Breite +6,6°; gegen die diffuse Modellgrenze (m = 2) äquatorwärts
+  −1,9° (MAE 2,9°).
+- Früheres Modell (Training 2001), Rücktest 2002–2004: 34,0 % (AL) bzw. 34,1 % (SML) der Onsets
+  erkannt, 0,31 bzw. 0,27 Fehlalarm-Episoden pro Tag, AUC 0,818 (AL) und 0,803 (SML).
+- Operative Prüfung: Workflow und Auswertung sind eingebaut und lokal getestet; auf GitHub
+  müssen sie noch laufen. Bis genügend Vorhersagen vorliegen, zeigt die App keine Kennzahlen.
+
+## Aktuelles Modell (Version 2.0.0): Training 2001–2013, Test 2016–2018
+
+Das Wahrscheinlichkeitsmodell wurde mit denselben 10 Solarwind-Merkmalen und derselben
+logistischen Regression wie bisher, aber auf 13 Jahren trainiert. Die zeitliche Trennung ist
+streng:
+
+- **Training:** 2001–2013 (1 366 787 5-Minuten-Beispiele, Basisrate 13,18 %; OMNI 5-min,
+  Onsets aus 1-min-AL nach Newell & Gjerloev 2011).
+- **Validierung:** 2014–2015 (210 142 Beispiele, Basisrate 13,24 %) nur zur Wahl der Schwelle
+  für gleiches Alarmvolumen; keine Anpassung der Gewichte.
+- **Test:** 2016–2018 (315 501 Beispiele, Basisrate 14,80 %) außerhalb des Trainings; auch die
+  SML-Onset-Liste von SuperMAG wird als zweite Zielgröße ausgewertet.
+- **Kontrolle:** Das frühere Modell reproduziert auf 2001 exakt seine gespeicherten Werte
+  (Brier 0,0920, TPR 18,69 %, FPR 1,75 %). Die Merkmalsberechnung ist unverändert.
+- **Entscheidung:** Das neue Modell ersetzt das frühere, weil es auf dem Test nicht deutlich
+  schlechter ist (Regel im Skript: ROC-AUC höchstens 0,005 niedriger, Trefferquote auf
+  Onset-Ebene höchstens 2 Prozentpunkte niedriger, jeweils AL bei Schwelle 0,5). Gemessen:
+  AUC-Differenz −0,0004, Trefferquoten-Differenz +9,2 Prozentpunkte.
+
+**Gewichte (standardisierte Merkmale) und Bias:**
+
+| Merkmal | Gewicht |
+| --- | ---: |
+| newell_30 | +0,2174 |
+| newell_60 | −0,0779 |
+| newell_120 | −0,1175 |
+| newell_240 | +0,1419 |
+| bz_south_60 | +0,7977 |
+| bz_south_180 | −0,0504 |
+| v_60 | +0,9823 |
+| logn_60 | +0,3430 |
+| newell_trend | +0,0858 |
+| bt_60 | −0,0198 |
+| Bias | −2,3598 |
+
+Die Vorzeichen sind physikalisch plausibel: Südwärts gerichtetes IMF, höhere Geschwindigkeit
+und Dichte erhöhen die Wahrscheinlichkeit; die Vorzeichen sind wie beim früheren Modell.
+
+**Test 2016–2018 gesamt, Schwelle 0,5 (neues gegen früheres Modell):**
+
+| Modell | Liste | AUC | Brier | TPR | FPR | Präzision | TSS | erkannte Onsets | Fehlalarm-Episoden/Tag | Vorlaufzeit Median |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Neu (2001–2013) | AL | 0,840 | 0,0997 | 18,1 % | 1,96 % | 61,5 % | 0,161 | 31,7 % (1356/4282) | 0,213 | 56 min |
+| Neu (2001–2013) | SML | 0,822 | 0,1219 | 15,4 % | 1,89 % | 64,3 % | 0,135 | 29,3 % (1689/5758) | 0,172 | 56 min |
+| Früher (2001) | AL | 0,841 | 0,1020 | 10,9 % | 0,97 % | 66,0 % | 0,099 | 22,5 % (962/4282) | 0,155 | 48 min |
+| Früher (2001) | SML | 0,823 | 0,1250 | 9,1 % | 0,96 % | 67,8 % | 0,081 | 20,5 % (1178/5758) | 0,128 | 48 min |
+
+Die Rangordnungsgüte (AUC) ist praktisch gleich; der Brier-Score des neuen Modells ist etwas
+besser. Bei fester Schwelle 0,5 warnt das neue Modell häufiger (1 141,5 h gegenüber 640,5 h) und
+erkennt dadurch mehr Onsets, erzeugt aber auch mehr Fehlalarm-Episoden.
+
+**Gleiches Alarmvolumen:** Die Schwelle des neuen Modells wurde auf den Validierungsjahren
+2014–2015 so gewählt, dass es dieselbe Zahl Alarm-Schritte erzeugt wie das frühere Modell bei
+Schwelle 0,5. Sie liegt bei 0,602385 und wurde unverändert auf den Test angewandt:
+
+| Vergleich bei gleichem Alarmvolumen (Test 2016–2018) | Früher (Schwelle 0,5) | Neu (Schwelle 0,6024) |
+| --- | ---: | ---: |
+| Erkannte AL-Onsets | 22,5 % (962/4282) | 21,3 % (913/4282) |
+| Erkannte SML-Onsets | 20,5 % (1178/5758) | 19,6 % (1126/5758) |
+| Fehlalarm-Episoden/Tag AL | 0,155 | 0,133 |
+| Fehlalarm-Episoden/Tag SML | 0,128 | 0,115 |
+| Brier AL | 0,1020 | 0,0997 |
+| Vorlaufzeit Median | 48 min | 51 min |
+
+Bei gleichem Alarmvolumen hat das neue Modell etwas weniger Fehlalarme, das frühere eine leicht
+höhere Trefferquote. Der Unterschied ist klein; die AUC ist identisch.
+
+**Ergebnis je Testjahr (neues Modell, Schwelle 0,5, AL / SML):**
+
+| Jahr | AUC AL | AUC SML | Basisrate AL | erkannte AL-Onsets | erkannte SML-Onsets | Fehlalarm-Episoden/Tag AL |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2016 | 0,829 | 0,813 | 16,6 % | 34,4 % | 32,5 % | 0,238 |
+| 2017 | 0,841 | 0,821 | 17,1 % | 36,1 % | 33,9 % | 0,274 |
+| 2018 | 0,842 | 0,823 | 10,8 % | 20,2 % | 17,4 % | 0,126 |
+
+Die Einzeljahre schwanken deutlich; 2018 war ruhiger (niedrigere Basisrate) und schwerer.
+
+**Schwellenabhängigkeit (Test 2016–2018 gesamt):**
+
+| Schwelle | TPR AL | FPR AL | Präzision AL | erkannte AL-Onsets | Fehlalarme/Tag AL | TPR SML | FPR SML | erkannte SML-Onsets | Fehlalarme/Tag SML | Vorlaufzeit Median |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0,2 | 60,2 % | 13,5 % | 43,6 % | 74,4 % | 0,666 | 54,5 % | 12,9 % | 70,6 % | 0,558 | 57 min |
+| 0,3 | 40,9 % | 6,61 % | 51,8 % | 57,9 % | 0,473 | 35,8 % | 6,34 % | 54,1 % | 0,407 | 57 min |
+| 0,4 | 27,2 % | 3,46 % | 57,7 % | 43,7 % | 0,297 | 23,6 % | 3,30 % | 40,2 % | 0,257 | 56 min |
+| 0,5 | 18,1 % | 1,96 % | 61,5 % | 31,7 % | 0,213 | 15,4 % | 1,89 % | 29,3 % | 0,172 | 56 min |
+| 0,6 | 11,1 % | 1,03 % | 65,2 % | 21,5 % | 0,133 | 9,3 % | 1,02 % | 19,7 % | 0,118 | 51 min |
+
+**Validierung 2014–2015 (nur Schwellenwahl, Schwelle 0,5):** AL AUC 0,825, Brier 0,0942,
+29,8 % der Onsets erkannt, 0,20 Fehlalarm-Episoden pro Tag; SML AUC 0,817, 29,9 % erkannt,
+0,16 Fehlalarm-Episoden pro Tag. Das neue Modell ist dort ebenfalls besser als das frühere
+(Trefferquote 29,8 % gegenüber 23,6 % bei AL; AUC 0,825 gegenüber 0,825).
+
+**Reproduktion:** `WRITE_MODEL=1 node scripts/train-probabilistic-long.mjs /tmp/omni` schreibt
+`src/lib/probabilistic-model.json` und `public/data/validation-model.json` (Laufzeit etwa
+3 Minuten). Der Testlauf braucht `omni_YYYY.csv`, `al1m_YYYY.csv` und `sml_newell_YYYY.txt`
+für 2001–2018 in `/tmp/omni`.
+
+## Oval gegen IMAGE FUV WIC: alle verfügbaren Tage (2000–2002)
+
+Der Vergleich aus dem 7-Tage-Abschnitt (unten) wurde auf alle Tage mit gültigen WIC-Grenzen
+ausgedehnt. Methode, Modell und Metriken sind gleich: WINDMI mit nominellen Parametern und 7 h
+Vorgeschichte aus 5-Minuten-OMNI (gleitendes Fenster), Feldstein-Starkov-Oval aus dem
+Modell-AL (auf 18–650 nT begrenzt), Vergleich in CGM. Abweichung = Satellit minus Modell in
+Grad MLAT; positiv heißt: Satellit liegt weiter polwärts oder ist breiter.
+
+**Umfang:** 774 Tage mit WIC-Dateien, davon **734 Tage ausgewertet** (2000-05-03 bis
+2002-10-31), 171 311 ausgewertete Zeitpunkte, 1 539 677 gültige MLT-Sektoren. 207 909 Zeilen
+ohne gültige beidseitige Grenze wurden ausgeschlossen; 3 Zeilen hatten keine 7-h-Vorgeschichte.
+An 1 462 Zeitpunkten wurde das Modell-AL auf 650 nT begrenzt.
+
+**Ergebnis gesamt (CGM):**
+
+| Größe | Satellit | Modell | Abweichung (Bias) | MAE | RMSE |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Äquatorwärtige Grenze (Hauptoval, m = 1) | 63,2° | 68,3° | −5,1° | 5,3° | 6,0° |
+| Polwärtige Grenze | 74,6° | 73,1° | +1,4° | 2,9° | 3,6° |
+| Breite (Hauptoval) | 11,4° | 4,8° | +6,6° | 6,7° | 7,7° |
+| Äquatorwärtige Grenze gegen diffuses Polarlicht (m = 2) | 63,2° | 65,1° | −1,9° | 2,9° | 3,7° |
+| Breite bis zur diffusen Grenze (m = 2) | 11,4° | 8,1° | +3,3° | 4,1° | 5,3° |
+
+Gegen die Modellgrenze des diffusen Polarlichts sinkt der äquatorwärtige Bias von −5,1° auf
+−1,9° (MAE 5,3° auf 2,9°).
+
+**Nach Aktivität (beobachtetes OMNI-AL):**
+
+| Klasse | Zeiten | Sektoren | AL beobachtet / Modell | Δ äquatorwärts (MAE) | Δ polwärts (MAE) | Δ diffus (MAE) |
+| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| Aktiv (AL ≤ −100 nT) | 72 273 | 730 692 | −268,4 / −152,7 nT | −6,0° (6,0°) | +0,7° (2,7°) | −2,6° (3,2°) |
+| Ruhig (AL > −100 nT) | 99 038 | 808 985 | −34,9 / −53,4 nT | −4,4° (4,6°) | +2,1° (3,0°) | −1,3° (2,6°) |
+
+**Nach MLT-Bereich:**
+
+| MLT-Bereich | Sektoren | Δ äquatorwärts (MAE) | Δ polwärts (MAE) | Δ diffus (MAE) |
+| --- | ---: | ---: | ---: | ---: |
+| 00–06 (Nacht) | 602 720 | −5,1° (5,2°) | +0,5° (2,7°) | −2,1° (2,6°) |
+| 06–12 (Morgen) | 205 830 | −5,8° (6,0°) | +3,0° (3,7°) | −0,2° (2,5°) |
+| 12–18 (Tag) | 203 350 | −4,8° (4,9°) | +2,1° (2,7°) | −0,8° (2,8°) |
+| 18–24 (Abend) | 527 777 | −5,1° (5,3°) | +1,7° (2,8°) | −2,8° (3,4°) |
+
+**Nach Jahr und Monat:** 2000: 492 560 Sektoren, äquatorwärts −5,3° (MAE 5,4°);
+2001: 673 116 Sektoren, −5,1° (5,2°); 2002: 374 001 Sektoren, −5,1° (5,3°). Der Monatsbias
+(äquatorwärts) liegt zwischen −7,2° (Oktober 2002) und −2,2° (Juni 2002). Die Richtung ist über
+alle Jahre stabil.
+
+**WINDMI-AL im Vergleich:** Beobachtet −133,4 nT, Modell −95,3 nT; Modell minus beobachtet:
+Bias +38,1 nT, MAE 77,3 nT, RMSE 136,8 nT. Bei aktiven Zeiten ist das Modell im Mittel
+115,7 nT schwächer (positiver), bei ruhigen 18,5 nT zu negativ. Das Oval folgt dem Modell-AL.
+
+**Koordinaten und Näherung:** Die WIC-Grenzen liegen in AACGM vor und werden nach CGM
+umgerechnet. Die exakte Umrechnung pro Punkt kostet 5–40 ms; bei Millionen Punkten wäre das
+mehrere Stunden Rechenzeit. Der volle Lauf nutzt deshalb Tabellen (CGM-Breite: Jahrestafeln
+2000–2002, 0,5°-Raster × 24 MLT-Bins; CGM-MLT: Stundenraster × 7 Breiten × 24 Bins) mit
+linearer Interpolation. Gegen die exakte 7-Tage-Tabelle (59 808 Grenzpunkte) beträgt der
+Fehler: Breite im Mittel 0,017°, maximal 0,079°; MLT im Mittel 0,008 h, maximal 0,039 h. Die
+Gegenprobe mit der Näherung auf den 7 Tagen reproduziert die Fallzahlen exakt (3 167 Zeilen,
+29 904 Sektoren) und weicht bei den Kennzahlen um höchstens 0,1° ab (äquatorwärts −5,4° statt
+−5,3°). Die AACGM-Baseline über alle Tage: äquatorwärts −4,9° (MAE 5,1°), polwärts +1,6°
+(2,9°), Breite +6,5°, diffus −1,7° (2,7°). Die Korrektur CGM minus AACGM ändert den
+äquatorwärtigen Bias um −0,2° und die MAE um +0,2°; die Aussagen bleiben gleich.
+
+**Grenzen:** Die WIC-Auswertung liefert nicht zu jedem Zeitpunkt und nicht in jedem MLT-Bin
+eine Grenze. Es fehlen die Südhalbkugel, Jahre nach Oktober 2002 und eine operationelle
+Live-Grenze. WIC ist eine Luminiszenzgrenze und schließt diffuses Polarlicht ein; der Rest
+von etwa 2° bei aktiven Zeiten misst Modell plus Definitionsunterschied.
+
+**Reproduktion:** `node --experimental-strip-types scripts/check-oval-satellite-all.mts`
+schreibt `public/data/validation-oval-satellite-all.json` (Laufzeit etwa 1 Minute mit warmem
+Cache unter `/tmp/oval-all`; WIC- und OMNI-Dateien sowie die AACGM/IGRF-Werkzeuge werden bei
+Bedarf automatisch geladen bzw. gebaut).
+
+## Operative Prüfung der Live-Vorhersage
+
+Die App speichert ihre Live-Vorhersage im Betrieb, damit sie später mit beobachteten
+AL-Onsets verglichen werden kann. Das läuft ohne externen Dienst über GitHub Actions:
+
+- `.github/workflows/live-check.yml` läuft alle 15 Minuten (Protokoll) und täglich um 05:41 UTC
+  (Auswertung), manuell per `workflow_dispatch` mit `mode` = `log`, `evaluate` oder `both`.
+- `scripts/live-forecast-log.mts` nutzt `getLiveForecast` aus `src/lib/live.ts`, also dieselbe
+  Rechnung wie die App. Pro neuem 5-Minuten-L1-Bin wird eine Zeile an
+  `live_predictions.jsonl` angehängt (Deduplizierung über den Bin-Zeitpunkt; defekte Zeilen
+  werden verworfen; atomares Schreiben). Felder: `bin`, `loggedAt`, `p`, `percent`, `bz`, `v`,
+  `n`, `delayMinutes`, `modelVersion`.
+- Das Protokoll liegt auf dem separaten Branch `live-log`, damit häufige Commits nicht den
+  Pages-Build auslösen. Der Workflow braucht Schreibrechte für `GITHUB_TOKEN`.
+  **Hinweis:** Nach dem Push muss `.github/workflows/live-check.yml` einmal manuell
+  gestartet werden (GitHub → Actions → „Live forecast check“ → „Run workflow“). Dafür
+  braucht `GITHUB_TOKEN` Schreibrechte (`contents: write`, `actions: write`); diese sind im Workflow gesetzt,
+  und in den Repository-Einstellungen muss Actions Schreibzugriff erlaubt sein
+  (Settings → Actions → General → Workflow permissions).
+- `scripts/evaluate-live-log.mts` lädt OMNI 5-min und 1-min-AL (CDAWeb HAPI), bestimmt AL-Onsets
+  nach Newell & Gjerloev (2011) wie in `validate-live.mjs` und bewertet nur Vorhersagen, deren
+  60-Minuten-Fenster vollständig von OMNI abgedeckt ist (5-min-Reihe bis Fensterende, 1-min-AL
+  bis 30 min nach Fensterende). Erdezeit = L1-Bin + gespeicherte Laufzeit (auf volle Minuten
+  gerundet). Standardmäßig zählen nur Einträge der aktuellen Modellversion (`--all-models` hebt
+  das auf).
+- Kennzahlen: ROC-AUC, Brier, TPR, FPR, Präzision, TSS, Alarmstunden, Onset-Trefferquote,
+  Median-Vorlaufzeit, Fehlalarm-Episoden pro Tag, Schwellen 0,2–0,6, Monatswerte und
+  Abdeckungsanteil. Ausgabe: `public/data/validation-live-operational.json`; bei weniger als
+  12 bewertbaren Vorhersagen Status `too_few_predictions` und keine Kennzahlen.
+- Die Auswertungsdatei wird nur bei Änderung auf `main` committet. Pushes mit `GITHUB_TOKEN`
+  lösen keine anderen Workflows aus; der Workflow fordert deshalb den Pages-Deploy per
+  `gh workflow run deploy.yml` an (nicht fatal, falls das fehlschlägt).
+
+**Lokale Tests (18.12.2026):**
+
+- Protokollskript gegen Live-SWPC: Eintrag für den Bin 2026-12-18T22:41:00Z mit p = 1,2 %,
+  Laufzeit 80 min, Modellversion 2.0.0; zweiter Lauf erkennt den Bin als Duplikat; ein Lauf
+  zwei Minuten später ergänzt einen neuen Bin.
+- Auswertung auf einem synthetischen Protokoll aus `/tmp/omni/omni_2016.csv` (1.–12. Juni 2016,
+  3 389 Vorhersagen): Status `ok`, AUC 0,861, Brier 0,079, Schwelle 0,5: TPR 23,4 %, FPR 2,65 %,
+  Präzision 51,8 %, 33 bewertbare Onsets, 12 erkannt (36,4 %), Median-Vorlaufzeit 56,5 min,
+  0,168 Fehlalarm-Episoden pro Tag, Abdeckung 99,4 %. Das ist ein Test der Auswertung auf
+  historischen OMNI-Daten, keine Live-Validierung.
+- Zu wenige Einträge (leeres oder 1-Zeilen-Protokoll) ergeben korrekt `too_few_predictions`.
+  Der Downloadpfad für 2026 von CDAWeb lief durch; die aktuelle Vorhersage hatte noch kein
+  vollständig abgedecktes Zielfenster und wurde korrekt verworfen.
+- Der Workflow selbst lief noch nicht auf GitHub; das YAML wurde nicht mit einem Parser geprüft.
+  Die Datei `public/data/validation-live-operational.json` enthält bis zum ersten Lauf den
+  Status `pending`.
+
+**Grenzen:** GitHub-Zeitpläne können sich unter Last um Minuten verzögern; verpasste Bins
+erscheinen als Lücken in der Abdeckung. Die Erdezeit über die geschätzte Laufzeit ist eine
+Näherung; OMNI ist tatsächlich auf die Magnetopause verschoben. Das Protokoll wächst dauerhaft
+um etwa 18 MB pro Jahr. Die Aussagekraft wächst erst mit vielen Wochen und verschiedenen
+Aktivitätsniveaus.
+
+## Frühere Prüfung: Modell v1.0.0 (Training 2001), Rücktest 2002–2004
+
 Rücktest der Wahrscheinlichkeitsvorhersage aus der Live-Ansicht über drei Jahre außerhalb des
 Trainingszeitraums (2002–2004). Gemessen werden Trefferquote, Fehlalarme und Vorlaufzeit gegen
 zwei unabhängige Onset-Listen: AL (WDC Kyoto über OMNI) und SML (SuperMAG). Dazu kommen zwei
 Abgleiche des Polarlicht-Ovals: live gegen NOAA OVATION und an sieben Tagen (2000–2002) gegen
-Satellitengrenzen von IMAGE FUV (eigene Abschnitte unten).
+Satellitengrenzen von IMAGE FUV (eigene Abschnitte unten). Die folgenden Zahlen gelten für das
+frühere Modell mit Training nur auf 2001; das aktuelle Modell (Version 2.0.0) wurde auf
+2016–2018 geprüft (Abschnitt oben).
 
 **Kurzfassung (Schwelle 0,5, 2002–2004):**
 
@@ -22,7 +275,7 @@ Satellitengrenzen von IMAGE FUV (eigene Abschnitte unten).
   häufiger und erkennt 40,3 % der Onsets (AL- und SML-Liste), mit mehr Fehlalarmen (0,35 bzw.
   0,31 Episoden/Tag). Bei gleichem Alarmvolumen sind beide Modelle praktisch gleich (siehe unten).
 
-## Daten und Methode
+## Daten und Methode (Modell v1.0.0, Training 2001)
 
 - **Eingabe:** OMNI 5-Minuten-Daten (`OMNI_HRO_5MIN`: By GSM, Bz GSM, Geschwindigkeit, Dichte),
   2001–2004. Die Merkmale sind dieselben 10 Größen wie in `src/lib/probabilistic.ts`
@@ -307,7 +560,11 @@ dieselben Stunden gemittelt. MAE = mittlere absolute Abweichung.
 - **Koordinaten näherungsweise.** OVATION wurde in zentrierte Dipolkoordinaten umgerechnet; das
   Modelloval nutzt korrigierte geomagnetische Breite. Dieser Fehler ist in den Zahlen enthalten.
 
-## Prüfung des Polarlicht-Ovals gegen Satellitengrenzen (IMAGE FUV, 7 Stichprobentage 2000–2002)
+## Prüfung des Polarlicht-Ovals gegen Satellitengrenzen (IMAGE FUV, 7 Stichprobentage 2000–2002 – frühere Stichprobe)
+
+> Der vollständige Datensatz (734 Tage) steht im Abschnitt „Oval gegen IMAGE FUV WIC: alle
+> verfügbaren Tage“ oben. Die 7-Tage-Stichprobe bleibt als Vergleich und zur Prüfung der
+> Koordinaten-Näherung erhalten.
 
 Abgleich des Modellovals wie in der App gegen Auroralgrenzen aus den WIC-Bildern des IMAGE-Satelliten
 (Version 2, Chisham 2022) an 7 Tagen aus den Jahren 2000–2002. Die WIC-Grenzen liegen in AACGM
@@ -571,9 +828,9 @@ beobachtetes AL). Der aktive Fall hat nur 9 gültige Sektoren, der ruhige Fall 1
 - **Wahrscheinlichkeitsmodell, nicht WINDMI.** Geprüft wurde die probabilistische Vorhersage
   (die Karte „Substurm-Onset in den nächsten 60 min“). Der WINDMI-Modell-AL ist ein Nowcast und
   nicht Teil dieser Trefferquoten; seine GEM-Reproduktion ist separat dokumentiert (README).
-- **Training nur 2001.** 2002–2004 sind außerhalb des Trainings, aber das Modell kennt nur die
-  Wetterlagen eines Sonnenzyklus-Jahres. 2003 war stark aktiv; die niedrigere AUC zeigt, dass die
-  Güte mit der Aktivität schwankt.
+- **Training nur 2001 (Modell v1.0.0).** Diese Einschränkung gilt für das frühere Modell. Das
+  aktuelle Modell (v2.0.0) ist auf 2001–2013 trainiert und auf 2016–2018 geprüft; auch dort
+  schwankt die Güte mit der Aktivität und den Einzeljahren (siehe oben).
 - **Schwellen nicht optimiert.** 0,5 war bereits die dokumentierte Schwelle. Die Tabellen zeigen
   den Kompromiss: tiefere Schwellen erkennen mehr Onsets, erzeugen aber deutlich mehr Fehlalarme.
 - **Onsets sind Definitionssache.** Die AL-Onsets stammen aus 1-Minuten-AL (WDC Kyoto über OMNI);
@@ -890,9 +1147,11 @@ Ausgabe: `public/data/validation-supermag-phase2.json`. Der Lauf dauert wegen de
 ## Quellenprüfung: Near-Real-Time-Magnetometer (18.12.2026)
 
 Für die Live-Anzeige wurden öffentliche Magnetometerquellen auf Latenz, CORS und Lizenz geprüft.
-Die Messungen fanden am 18.12.2026 gegen 17:10–17:14 UTC statt. Die Latenz ist die Differenz
-zwischen dem letzten gültigen Messwert und der Abfragezeit. CORS wurde mit einem
-`Origin: https://example.com`-Header geprüft. Header und Bedingungen können sich ändern.
+Die Messungen fanden am 18.12.2026 gegen 17:10–17:14 UTC statt. Eine zweite Prüfung am selben
+Tag gegen 22:45 UTC erweiterte die Abdeckung (FMI-Bbox, USGS-Stationen SIT und SHU,
+INTERMAGNET über BGS GIN/HAPI). Die Latenz ist die Differenz zwischen dem letzten gültigen
+Messwert und der Abfragezeit. CORS wurde mit einem `Origin: https://example.com`-Header
+geprüft. Header und Bedingungen können sich ändern.
 
 | Quelle | Latenz und Auflösung (gemessen) | CORS | Lizenz | Bewertung |
 | --- | --- | --- | --- | --- |
@@ -910,20 +1169,36 @@ NOAA SWPC bietet im JSON-Dienst kein Bodenmagnetometer; die GOES-Magnetometer si
 weltraumgestützt, und Dst ist ein abgeleiteter Index. Beide ersetzen keine
 Bodenmagnetometer.
 
-**Entscheidung für die App:**
+**Entscheidung für die App (Stand 18.12.2026, erweitert):**
 
-- Die Live-Anzeige nutzt **FMI** (Finnland) und **USGS** (Alaska). Beide sind ohne Schlüssel
-  und ohne Proxy aus dem Browser abrufbar, haben eine offene Lizenz (CC BY 4.0 bzw. Public
-  Domain) und lagen am Prüftag bei etwa 3–4 Minuten Latenz.
+- Die Live-Anzeige nutzt drei Netze, alle ohne Schlüssel und ohne Proxy aus dem Browser abrufbar:
+  - **FMI** (Finnland, WFS, CC BY 4.0): 12 Stationen im Gebiet 10–40°E, 55–72°N (u. a. KEV, MAS,
+    KIL, IVA, MUO, PEL, RAN, OUJ, MEK, HAN, NUR, TAR). Am Prüftag etwa 3 Minuten Latenz.
+  - **USGS** (Alaska, Geomagnetism Web Service, Public Domain): BRW, DED, CMO (etwa 3–4 Minuten
+    Latenz) sowie SIT (Sitka, 57,06° N) und SHU (Shumagin, 55,35° N), die in der zweiten Prüfung
+    je 121 Werte im 2-h-Fenster lieferten. Die 25 kanadischen Stationen lehnt der Dienst mit
+    „Bad station id“ ab.
+  - **INTERMAGNET über BGS GIN/HAPI** (Nordeuropa und Svalbard): SOD (Sodankylä), KIR (Kiruna),
+    ABK (Abisko), LYC (Lycksele) und HRN (Hornsund), 1-Minuten-Werte, `best-avail`. In der
+    zweiten Prüfung lieferten alle fünf Stationen 120 Werte im 2-h-Fenster; die Daten hinken je
+    nach Station wenige Minuten bis etwa eine Stunde nach (das `stopDate` aus der
+    HAPI-Info-Antwort begrenzt `time.max`, weil HAPI Zeitpunkte nach dem letzten Wert mit
+    HTTP 400 ablehnt). Die Nutzung ist frei mit Quellenangabe für wissenschaftliche und
+    nicht-kommerzielle Zwecke; die frühere Prüfung hatte INTERMAGNET wegen der
+    CC-BY-NC-Bedingungen noch nicht eingebaut. Die Nutzungsbedingungen der Observatorien sind
+    zu beachten.
 - `src/lib/magnetometer.ts` lädt die letzten 2 Stunden, bildet ΔX als X-Komponente minus dem
   Median der ersten 10 Minuten und berechnet die Änderung der letzten 10 Minuten. Die FMI-Antwort
-  wird mit `DOMParser` gelesen; `NaN`-Werte und fehlende Stationen werden verworfen.
-- `src/components/LiveMagnetometers.tsx` zeigt beide Netze mit Stationsauswahl, 2-Stunden-Kurve,
-  Fehlermeldungen je Quelle und automatischer Aktualisierung alle 2 Minuten.
+  wird mit `DOMParser` gelesen; `NaN`-Werte und fehlende Stationen werden verworfen. Die drei
+  Netze werden parallel geladen und getrennt ausgewertet.
+- `src/components/LiveMagnetometers.tsx` zeigt die drei Netze in einem Raster mit
+  Stationsauswahl, 2-Stunden-Kurve, Fehlermeldungen je Quelle und automatischer Aktualisierung
+  alle 2 Minuten.
 - Die Magnetometer sind **nur Anzeige**. Sie fließen nicht in die Substurm-Wahrscheinlichkeit
   oder in WINDMI ein. ΔX ist ein lokaler Unruhe-Indikator, kein Onset-Nachweis.
-- Pflicht zur Namensnennung: Finnish Meteorological Institute (CC BY 4.0) und USGS Geomagnetism
-  Program (Public Domain). Die Daten sind vorläufig; die App bleibt kein amtlicher Warndienst.
+- Pflicht zur Namensnennung: Finnish Meteorological Institute (CC BY 4.0), USGS Geomagnetism
+  Program (Public Domain) und INTERMAGNET mit den Observatorien SOD, KIR, ABK, LYC und HRN. Die
+  Daten sind vorläufig; die App bleibt kein amtlicher Warndienst.
 
 ## Offline-Prüfung: Einfache Magnetometer-Unruhe-Kennzahl (FMI + USGS, 2010–2018)
 
