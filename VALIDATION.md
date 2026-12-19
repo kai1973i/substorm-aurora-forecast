@@ -1332,6 +1332,11 @@ Kopf der App und im Tab „Prüfung“).
   unter `skipped`.
 - Beginnen zwei Stürme am selben UTC-Tag, tragen beide die Startstunde im Link (z. B.
   `2023-01-15-00` und `2023-01-15-21`); das betrifft 6 Tage.
+- Drei Adressen der früheren G4/G5-Auswahl haben sich geändert: `/sturm/2023-03-24`,
+  `/sturm/2024-08-12` und `/sturm/2025-04-16` heißen jetzt `/sturm/2023-03-23`,
+  `/sturm/2024-08-11` und `/sturm/2025-04-15`. Die alten Adressen werden als statische
+  Weiterleitungsseiten erzeugt (Meta-Refresh, JavaScript und Link) und stehen im Index unter
+  `aliases` sowie auf `/sturm` unter „Frühere Adressen“.
 - Zeitfenster je Sturm: 24 h vor dem ersten hohen Kp-Slot bis 21 h nach dem letzten hohen
   Kp-Slot (auch für Einschwingzeit von WINDMI und 4 h Merkmalsgeschichte). Weil die Regel
   für alle Stufen gleich ist, können bei G4/G5 tiefer gestufte Slots im Abstand von höchstens

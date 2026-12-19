@@ -112,6 +112,7 @@ export default function StormsPage() {
   const storms: StormSummary[] = index.storms;
   const stats = LEVELS.map((l) => levelStats(l, storms)).filter((s) => s.n > 0);
   const skipped = index.skipped ?? [];
+  const aliases = index.aliases ?? [];
   const g5Count = storms.filter((s) => s.level === "G5").length;
   const arvMedian = median(storms.map((s) => s.arv));
   const corMedian = median(storms.map((s) => s.cor));
@@ -317,6 +318,27 @@ export default function StormsPage() {
           früherer Sturm begonnen hat, trägt die Startstunde im Link (z. B. -21).
         </p>
       </div>
+
+      {aliases.length > 0 ? (
+        <div className="card" style={{ marginTop: 14 }}>
+          <h3>Frühere Adressen</h3>
+          <p className="muted">
+            Durch die einheitliche Auswahlregel haben sich einige Adressen geändert. Alte Links
+            leiten automatisch auf die neuen Seiten weiter; die alten Adressen bleiben gültig.
+          </p>
+          <ul className="tight">
+            {aliases.map((a) => {
+              const target = storms.find((s) => s.slug === a.to);
+              return (
+                <li key={a.from}>
+                  <code>/sturm/{a.from}</code> →{" "}
+                  <Link href={`/sturm/${a.to}`}>{target ? target.dateLabel : a.to}</Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="card" style={{ marginTop: 14 }}>
         <h3>Daten und Reproduktion</h3>

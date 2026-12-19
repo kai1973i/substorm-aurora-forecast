@@ -303,6 +303,34 @@ function findStorms(kpSeries: { t: number; kp: number }[]): StormDef[] {
   });
 }
 
+// Old slugs from the earlier G4/G5 selection (Kp >= 8-, slug = first slot date)
+// stay reachable; the pages redirect them to the current storm page.
+function findLegacyAliases(
+  kpSeries: { t: number; kp: number }[],
+  storms: StormDef[],
+): { from: string; to: string }[] {
+  const high = kpSeries.filter((x) => x.kp >= 7.66).sort((a, b) => a.t - b.t);
+  const groups: { t: number; kp: number }[][] = [];
+  for (const h of high) {
+    const g = groups[groups.length - 1];
+    if (g && h.t - g[g.length - 1].t <= MERGE_GAP_MS) g.push(h);
+    else groups.push([h]);
+  }
+  const canonical = new Set(storms.map((s) => s.slug));
+  const aliases: { from: string; to: string }[] = [];
+  const seen = new Set<string>();
+  for (const g of groups) {
+    const first = g[0].t;
+    const last = g[g.length - 1].t;
+    const oldSlug = new Date(first).toISOString().slice(0, 10);
+    const target = storms.find((s) => first >= s.startMs && last <= s.endMs);
+    if (!target || target.slug === oldSlug || canonical.has(oldSlug) || seen.has(oldSlug)) continue;
+    seen.add(oldSlug);
+    aliases.push({ from: oldSlug, to: target.slug });
+  }
+  return aliases;
+}
+
 // ---------- Helpers for series ----------
 
 function mean(arr: (number | null)[]): number | null {
@@ -519,6 +547,7 @@ async function main() {
   console.log("Lade GFZ Kp ...");
   const kpSeries = await fetchKp();
   const storms = findStorms(kpSeries);
+  const aliases = findLegacyAliases(kpSeries, storms);
   const levelCounts = new Map<string, number>();
   for (const s of storms) levelCounts.set(s.level, (levelCounts.get(s.level) ?? 0) + 1);
   console.log(
@@ -815,9 +844,11 @@ async function main() {
         "Echtzeitdaten (vorläufig); ACE statt OMNI, Zeitverschiebung genähert. Die Stürme liegen außerhalb des Trainingszeitraums 2001–2013. Bei schwachen Stürmen (G1, G2) ist die AL-Schwankung im Fenster klein; ARV und Korrelation sind deshalb weniger stabil als bei starken Stürmen.",
     },
     skipped,
+    aliases,
     storms: overview,
   };
   writeFileSync(join(OUT_DIR, "index.json"), JSON.stringify(index, null, 2) + "\n");
+  if (aliases.length) console.log(`Weiterleitungen: ${aliases.map((a) => `${a.from}→${a.to}`).join(", ")}`);
   console.log(`\nIndex geschrieben: ${OUT_DIR}/index.json (${overview.length} Stürme, ${skipped.length} übersprungen)`);
   if (skipped.length) console.log(`Übersprungen: ${skipped.map((s) => `${s.slug} (${s.reason})`).join("; ")}`);
 }

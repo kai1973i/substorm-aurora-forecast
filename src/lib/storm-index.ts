@@ -43,6 +43,7 @@ export interface StormsIndex {
     caveat: string;
   };
   skipped?: { slug: string; reason: string }[];
+  aliases?: { from: string; to: string }[];
   storms: StormSummary[];
 }
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T02:30:16.990Z",
+  "generatedAt": "2026-12-19T02:47:20.848Z",
   "title": "Gegenprobe: geomagnetische Stürme G1 bis G5 (Kp ≥ 5−)",
   "selection": "Alle Stürme seit 2023 mit Kp ≥ 5− (GFZ Kp 4,67; NOAA-Stufen G1 bis G5). Die Stufe ist die höchste Kp-Stufe im Sturm (G1 ≥ 5−, G2 ≥ 6−, G3 ≥ 7−, G4 ≥ 8−, G5 ≥ 9). Kp-Slots mit höchstens 12 h Abstand bilden einen Sturm. Zeitfenster: 24 h vor dem ersten bis 21 h nach dem letzten hohen Kp-Slot. Stürme mit zu wenigen ACE- oder AL-Daten werden übersprungen.",
   "method": {
@@ -24,6 +24,20 @@
     {
       "slug": "2023-12-18",
       "reason": "zu wenig ACE-Daten (277/541 Bins)"
+    }
+  ],
+  "aliases": [
+    {
+      "from": "2023-03-24",
+      "to": "2023-03-23"
+    },
+    {
+      "from": "2024-08-12",
+      "to": "2024-08-11"
+    },
+    {
+      "from": "2025-04-16",
+      "to": "2025-04-15"
     }
   ],
   "storms": [

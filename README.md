@@ -115,7 +115,11 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
    (Median-ARV 0,83 mit Ausreißern bis 2,67 bei G4, G5 5,28; Mai 2024 −6089 statt −3338 nT).
    Wahrscheinlichkeitsmodell: Median-AUC 0,72–0,77 bei G1 bis G4, je Sturm 0,44–0,96;
    Trefferquote Median 29 % (G1) bis 55 % (G4), Basisrate 31–38 %, Alarmzeit Median 3–15 h
-   (G1–G4) und 52 h (G5). Details in [VALIDATION.md](VALIDATION.md).
+   (G1–G4) und 52 h (G5). Drei frühere Adressen der alten G4/G5-Seiten (`/sturm/2023-03-24`,
+   `/sturm/2024-08-12`, `/sturm/2025-04-16`) bleiben gültig und leiten mit Meta-Refresh,
+   JavaScript und Link auf die neuen Seiten weiter (statische Seiten ohne Server); die
+   Zuordnung steht in `public/data/storms/index.json` unter `aliases` und auf `/sturm` unter
+   „Frühere Adressen“. Details in [VALIDATION.md](VALIDATION.md).
 
 ## Rechenkern
 
@@ -163,7 +167,9 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
   seit 2023, lädt ACE-1-min (MAG, SWEPAM; L1 → Erde mit `(1,5·10⁹ m − 10 R_E)/v`, 5-min-Mittel)
   und Kyoto-AL/Dst, rechnet WINDMI und das Wahrscheinlichkeitsmodell und schreibt
   `public/data/storms/index.json` und die Sturmdateien. Stürme mit zu wenig ACE- oder AL-Daten
-  werden übersprungen und im Index unter `skipped` geführt.
+  werden übersprungen und im Index unter `skipped` geführt; alte G4/G5-Adressen, die sich
+  durch die gemeinsame Auswahlregel geändert haben, stehen unter `aliases`. Die Seite
+  `src/components/StormRedirect.tsx` leitet sie auf die neuen Seiten weiter.
 - `scripts/train-probabilistic.mjs`: bisheriges Trainingsskript (Training 2001, Test 2002).
   Das Skript bleibt zur Reproduktion der früheren Zahlen erhalten.
 - `scripts/train-probabilistic-long.mjs`: mehrjähriges Training (2001–2013), Validierung
