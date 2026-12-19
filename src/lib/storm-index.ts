@@ -10,9 +10,11 @@ export interface StormSummary {
   slug: string;
   title: string;
   dateLabel: string;
-  level: "G4" | "G5";
+  level: "G1" | "G2" | "G3" | "G4" | "G5";
   kpMax: number;
   kpMaxNotation: string;
+  highSlots: number;
+  stormHours: number;
   dstMin: number | null;
   alMinObs: number | null;
   alMinModel: number | null;
@@ -40,6 +42,7 @@ export interface StormsIndex {
     solarWind: string;
     caveat: string;
   };
+  skipped?: { slug: string; reason: string }[];
   storms: StormSummary[];
 }
 

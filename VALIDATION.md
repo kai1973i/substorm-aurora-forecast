@@ -28,11 +28,12 @@ Abschnitte zum Rücktest 2002–2004 und zur 7-Tage-Oval-Stichprobe beschreiben 
   2016 gegen AL-Onsets: 47,4 % der AL-Onsets innerhalb von ±15 min erkannt (758/1 600),
   65,8 % der Boden-Onsets passen zu einem AL-Onset (757/1 151), Median-Zeitversatz 0 min,
   Korrelation IL–AL 0,74. Unabhängig vom Wahrscheinlichkeitsmodell.
-- Gegenprobe große Stürme 2023–2026 (12 Stürme ab G4, Kp ≥ 8−): WINDMI-Median-ARV 1,05,
-  Median-Korrelation 0,54; bei 3 Stürmen überschätzt das Modell die AL-Spitze (Mai 2024:
-  −6089 statt −3338 nT), bei 9 unterschätzt es sie. Wahrscheinlichkeitsmodell: AUC 0,49–0,88,
-  Trefferquote 23–94 % bei hoher Basisrate (14–65 %) und bis zu 46 h Alarmzeit. Abschnitt
-  „Gegenprobe: G4/G5-Stürme 2023–2026“.
+- Gegenprobe Stürme G1–G5 2023–2026 (179 Stürme ab Kp 5−, nach Stufe): WINDMI am
+  zuverlässigsten bei G2/G3 (Median-ARV 0,83/0,82, Median-r 0,68/0,66, ARV ≤ 1 bei 67 %/72 %),
+  bei G1 schwächer (Median-ARV 0,98, 52 %), bei G4/G5 unzuverlässig (G4 Median 0,83 mit
+  Ausreißern bis 2,67; G5 5,28, Mai 2024 −6089 statt −3338 nT). Wahrscheinlichkeitsmodell:
+  Median-AUC 0,72–0,77 bei G1–G4 (je Sturm 0,44–0,96), Trefferquote Median 29–55 %, Alarmzeit
+  Median 3–15 h (G1–G4) und 52 h (G5). Abschnitt „Gegenprobe: Stürme G1–G5 (2023–2026)“.
 
 ## Aktuelles Modell (Version 2.0.0): Training 2001–2013, Test 2016–2018
 
@@ -1305,24 +1306,37 @@ Korrelation je Monat 0,68–0,79.
   --ring-dir /tmp/ring2016 --omni-dir /tmp/omni --year 2016`; Ausgabe
   `public/data/validation-ground-substorm.json` (wird im Tab „Prüfung“ angezeigt).
 
-## Gegenprobe: G4/G5-Stürme 2023–2026
+## Gegenprobe: Stürme G1–G5 (2023–2026)
 
 Das Wahrscheinlichkeitsmodell (2.0.0) wurde auf 2001–2013 trainiert und auf 2016–2018
 getestet. Die Jahre mit den stärksten Stürmen dieses Zeitraums sind nur schwach vertreten.
-Deshalb prüft eine Gegenprobe die letzten schweren Stürme aus dem aktuellen Sonnenzyklus
-(2023 bis Dezember 2026), ohne WINDMI oder das Wahrscheinlichkeitsmodell zu verändern.
-Sie ist als eigene Seiten in der App abgebildet: `/sturm` mit einer Übersicht und
-`/sturm/<slug>` je Sturm (Link im Kopf der App und im Tab „Prüfung“).
+Deshalb prüft eine Gegenprobe die Stürme aus dem aktuellen Sonnenzyklus (2023 bis
+Dezember 2026), ohne WINDMI oder das Wahrscheinlichkeitsmodell zu verändern. Sie umfasst
+alle Stürme ab Stufe G1 und ist nach Stufe getrennt, um zu sehen, wo die Modelle
+zuverlässig arbeiten. Sie ist als eigene Seiten in der App abgebildet: `/sturm` mit einer
+Übersicht (Summentabelle je Stufe, Tabelle je Stufe) und `/sturm/<slug>` je Sturm (Link im
+Kopf der App und im Tab „Prüfung“).
 
 **Auswahl:**
 
 - Grundlage ist der Kp-Index von GFZ Potsdam (`https://kp.gfz.de/app/json/`, CC BY 4.0) ab
-  1.1.2023. Ein Slot zählt ab Kp ≥ 8− (GFZ 7,67), also NOAA-Stufe G4 oder G5.
-- Slots mit höchstens 12 h Abstand werden zu einem Sturm zusammengefasst.
-- Ergebnis: 12 Stürme. Streng „größer als G4“ ist nur der Sturm vom Mai 2024 (G5); er ist
-  enthalten. 11 Stürme haben G4 (Kp max 8− bis 9−), der Mai-2024-Sturm G5 (Kp 9).
+  1.1.2023. Ein Slot zählt ab Kp ≥ 5− (GFZ 4,67). Dieselbe Regel gilt für alle Stufen.
+- Slots mit höchstens 12 h Abstand werden zu einem Sturm zusammengefasst. Die Stufe ist die
+  höchste Kp-Stufe im Sturm: G1 ab 5− (4,67), G2 ab 6− (5,67), G3 ab 7− (6,67), G4 ab 8−
+  (7,67), G5 ab 9,0.
+- Gefunden: 183 Stürme (110 G1, 43 G2, 18 G3, 11 G4, 1 G5). Der Mai-2024-Sturm (G5, Kp 9)
+  ist der einzige Sturm, der streng größer als G4 ist.
+- 4 G1-Stürme werden übersprungen, weil ACE-Daten fehlen (15.01.2023 21:00 UTC, 12.09.2023,
+  17.12.2023, 18.12.2023; jeweils weniger als 60 % der 5-Minuten-Bins belegt). Ausgewertet:
+  179 Stürme (106 G1, 43 G2, 18 G3, 11 G4, 1 G5). Die übersprungenen Stürme stehen im Index
+  unter `skipped`.
+- Beginnen zwei Stürme am selben UTC-Tag, tragen beide die Startstunde im Link (z. B.
+  `2023-01-15-00` und `2023-01-15-21`); das betrifft 6 Tage.
 - Zeitfenster je Sturm: 24 h vor dem ersten hohen Kp-Slot bis 21 h nach dem letzten hohen
-  Kp-Slot (auch für Einschwingzeit von WINDMI und 4 h Merkmalsgeschichte).
+  Kp-Slot (auch für Einschwingzeit von WINDMI und 4 h Merkmalsgeschichte). Weil die Regel
+  für alle Stufen gleich ist, können bei G4/G5 tiefer gestufte Slots im Abstand von höchstens
+  12 h zum Sturm gehören. Die Fenster und Zahlen der G4/G5-Stürme wurden daher gegenüber der
+  früheren Auswahl nur ab G4 neu berechnet.
 
 **Daten (alle öffentlich, keine Anmeldung):**
 
@@ -1350,45 +1364,77 @@ Sie ist als eigene Seiten in der App abgebildet: `/sturm` mit einer Übersicht u
   Wahrscheinlichkeit ≥ 0,5; Trefferquote auf Onset-Ebene (Alarm in den 60 min davor),
   Fehlalarm-Episoden pro Tag, Alarmstunden, ROC-AUC, Brier-Score.
 
-**Ergebnis (12 Stürme):**
+**Ergebnis nach Stufe (179 Stürme):**
+
+| Stufe | Stürme | Kp max | Median ARV | ARV ≤ 1 | Median r | Median AUC | Median Brier | Median Onsets erkannt | Median Basisrate | Median Alarm-h | Median Fehlalarm/Tag |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| G5 | 1 | 9 | 5,28 | 0/1 (0 %) | 0,46 | 0,862 | 0,175 | 94 % | 52 % | 52,3 | 0,00 |
+| G4 | 11 | 8− bis 9− | 0,83 | 6/11 (55 %) | 0,64 | 0,755 | 0,220 | 55 % | 37 % | 14,7 | 0,00 |
+| G3 | 18 | 7− bis 7+ | 0,82 | 13/18 (72 %) | 0,66 | 0,769 | 0,212 | 50 % | 38 % | 10,7 | 0,00 |
+| G2 | 43 | 6− bis 6+ | 0,83 | 29/43 (67 %) | 0,68 | 0,748 | 0,202 | 46 % | 31 % | 6,8 | 0,44 |
+| G1 | 106 | 5− bis 5+ | 0,98 | 55/106 (52 %) | 0,67 | 0,720 | 0,197 | 29 % | 31 % | 3,1 | 0,00 |
+| alle | 179 | 5− bis 9 | 0,91 | 103/179 (58 %) | 0,67 | 0,738 | 0,202 | 39 % | 33 % | 4,5 | 0,00 |
+
+Median je Stufe. Spannen über alle Stürme: ARV 0,20 bis 5,28; r 0,12 bis 0,91; AUC je Sturm
+0,44 bis 0,96; Brier 0,058 bis 0,413; Basisrate 6,7 % bis 70,1 %; Onsets erkannt 0 % bis
+100 %; Alarmzeit 0 bis 53 h; Fehlalarme 0 bis 2,61 pro Tag. 19 Stürme (überwiegend G1)
+erreichen 0 % erkannte Onsets. Bei 7 Stürmen liegt die AUC unter 0,5 (6 G1, 1 G4).
+
+**G4/G5 im Einzelnen (12 Stürme):**
 
 | Sturm (UTC) | Stufe | Kp max | Dst min | AL min beob. | AL min Modell | ARV | r | AUC | Brier | Onsets erkannt | Alarm-h | Fehlalarm/Tag |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 24.03.2023 | G4 | 8 | −163 | −1641 | −1129 | 1,01 | 0,54 | 0,653 | 0,343 | 58,6 % (17/29) | 11,9 | 0,00 |
-| 23.–24.04.2023 | G4 | 8+ | −213 | −1675 | −2568 | 2,77 | 0,30 | 0,827 | 0,200 | 41,9 % (13/31) | 7,9 | 0,00 |
-| 24.03.2024 | G4 | 8+ | −128 | −2549 | −1817 | 1,07 | 0,55 | 0,489 | 0,280 | 55,6 % (10/18) | 17,5 | 2,99 |
-| 10.–12.05.2024 | G5 | 9 | −406 | −3338 | −6089 | 5,42 | 0,47 | 0,868 | 0,164 | 93,5 % (43/46) | 46,3 | 0,34 |
-| 28.06.2024 | G4 | 8− | −107 | −1191 | −1014 | 0,78 | 0,80 | 0,807 | 0,224 | 36,8 % (7/19) | 4,7 | 0,00 |
-| 12.08.2024 | G4 | 8 | −188 | −1377 | −1377 | 0,87 | 0,60 | 0,832 | 0,190 | 66,7 % (16/24) | 14,3 | 0,00 |
-| 10.–11.10.2024 | G4 | 9− | −333 | −3226 | −3972 | 2,77 | 0,44 | 0,840 | 0,155 | 68,8 % (22/32) | 17,9 | 0,00 |
-| 01.01.2025 | G4 | 8 | −212 | −2013 | −1496 | 1,47 | 0,19 | 0,760 | 0,248 | 22,7 % (5/22) | 5,7 | 0,00 |
-| 16.04.2025 | G4 | 8− | −138 | −1186 | −1014 | 0,63 | 0,68 | 0,674 | 0,102 | 25,0 % (3/12) | 3,4 | 0,60 |
-| 01.06.2025 | G4 | 8− | −119 | −1930 | −1169 | 1,03 | 0,73 | 0,612 | 0,282 | 80,0 % (16/20) | 22,3 | 1,20 |
-| 12.11.2025 | G4 | 9− | −217 | −3328 | −2662 | 0,86 | 0,66 | 0,883 | 0,170 | 48,4 % (15/31) | 7,3 | 0,00 |
-| 19.–21.01.2026 | G4 | 9− | −236 | −3498 | −2432 | 1,22 | 0,49 | 0,749 | 0,241 | 60,3 % (35/58) | 29,8 | 0,00 |
+| 23.–24.03.2023 | G4 | 8 | −163 | −1641 | −1129 | 0,67 | 0,67 | 0,725 | 0,284 | 48,6 % (17/35) | 11,9 | 0,00 |
+| 23.–24.04.2023 | G4 | 8+ | −213 | −1675 | −2568 | 2,26 | 0,36 | 0,824 | 0,179 | 40,6 % (13/32) | 7,9 | 0,00 |
+| 24.–25.03.2024 | G4 | 8+ | −128 | −2549 | −1817 | 1,04 | 0,56 | 0,478 | 0,274 | 54,5 % (12/22) | 23,1 | 2,61 |
+| 10.–12.05.2024 | G5 | 9 | −406 | −3338 | −6089 | 5,28 | 0,46 | 0,862 | 0,176 | 94,0 % (47/50) | 52,3 | 0,00 |
+| 28.06.2024 | G4 | 8− | −107 | −1191 | −1014 | 0,67 | 0,82 | 0,815 | 0,220 | 36,8 % (7/19) | 4,7 | 0,00 |
+| 11.–13.08.2024 | G4 | 8 | −188 | −1377 | −1377 | 0,56 | 0,73 | 0,875 | 0,127 | 65,4 % (17/26) | 14,7 | 0,00 |
+| 10.–11.10.2024 | G4 | 9− | −333 | −3226 | −3972 | 2,67 | 0,46 | 0,850 | 0,147 | 68,8 % (22/32) | 17,9 | 0,00 |
+| 01.01.2025 | G4 | 8 | −212 | −2013 | −1496 | 1,53 | 0,20 | 0,748 | 0,245 | 16,7 % (5/30) | 5,7 | 0,00 |
+| 15.–17.04.2025 | G4 | 8− | −138 | −1186 | −1014 | 0,68 | 0,66 | 0,564 | 0,147 | 23,8 % (5/21) | 4,3 | 0,69 |
+| 01.–03.06.2025 | G4 | 8− | −119 | −1930 | −1169 | 0,83 | 0,64 | 0,706 | 0,238 | 76,1 % (51/67) | 51,0 | 0,70 |
+| 12.–13.11.2025 | G4 | 9− | −217 | −3328 | −2662 | 0,83 | 0,66 | 0,848 | 0,161 | 56,1 % (23/41) | 18,3 | 0,00 |
+| 19.–21.01.2026 | G4 | 9− | −236 | −3498 | −2432 | 1,06 | 0,53 | 0,755 | 0,241 | 57,4 % (35/61) | 29,8 | 0,00 |
 
-AL, Dst in nT. Dst aus Kyoto-Stundenwerten (vorläufig). Basisrate (Onset in 60 min) je Sturm
-13,6 % bis 64,8 %.
+AL, Dst in nT. Dst aus Kyoto-Stundenwerten (vorläufig). Alle 179 Stürme stehen mit Zeitreihen
+unter `/sturm`.
 
-**Befunde:**
+**Befunde – wo die Modelle zuverlässig arbeiten:**
 
-- **WINDMI-Amplitude bei G4/G5 unzuverlässig.** Der Median-ARV ist 1,05 (bei 8 von 12 Stürmen
-  über 1), die Median-Korrelation 0,54 (0,19 bis 0,80). Bei 3 Stürmen sagt das Modell eine
-  tiefere AL-Spitze voraus als beobachtet, besonders im Mai 2024 (−6089 gegen −3338 nT); bei
-  9 Stürmen bleibt die Modellspitze flacher als die Beobachtung (z. B. Januar 2026: −2432
-  gegen −3498 nT). Das Modell ist für diese Stärke nicht validiert; die feste Umrechnung
-  λ_AL = 3275 A/nT stammt vom Sturm im Oktober 2000.
-- **Wahrscheinlichkeitsmodell:** Die Rangordnungsgüte bleibt in den meisten Stürmen erhalten
-  (AUC 0,61–0,88 bei 11 von 12; 0,489 im März 2024). Die Trefferquote auf Onset-Ebene ist
-  wegen der hohen Basisrate während eines Sturms nur eingeschränkt aussagekräftig: Im Mai 2024
-  wurden 43 von 46 Onsets erkannt, aber bei 46 h Alarmzeit in einem gut 3-tägigen Fenster.
-  Die Fehlalarm-Episoden pro Tag bleiben meist niedrig, weil fast jeder Zeitpunkt ein Onset
-  in den nächsten 60 min hat. In ruhigeren Abschnitten vor und nach der Hauptphase entstehen
-  die Fehlalarme (z. B. 2,99 pro Tag im März 2024).
+- **WINDMI am zuverlässigsten bei G2 und G3.** Median-ARV 0,83 (G2) und 0,82 (G3), Median-r
+  0,68 und 0,66; ARV ≤ 1 bei 67 % (29/43) bzw. 72 % (13/18) der Stürme. In dieser Stärke ist
+  die AL-Schwankung klar über dem Rauschen, und die Amplitude passt meist. Bei G3 sagt das
+  Modell allerdings in 4 von 18 Stürmen eine tiefere Spitze voraus als beobachtet, in 14
+  eine flachere.
+- **G1 ist schwächer, obwohl die Korrelation gut ist.** Median-ARV 0,98, nur 52 % (55/106)
+  mit ARV ≤ 1, obwohl Median-r 0,67 ist. Grund: In schwachen Stürmen ist die beobachtete
+  AL-Varianz im Fenster klein (24 h vor und 21 h nach dem Sturm eingeschlossen). Kleine
+  absolute Fehler ergeben dann einen hohen ARV; einzelne Stürme streuen von 0,25 bis 2,63.
+  Die Rangordnung stimmt also meist, die Amplitude ist bei G1 aber nicht verlässlich.
+- **G4 schwankt stark, G5 fällt aus.** Bei G4 ist der Median-ARV 0,83, aber 5 von 11 Stürmen
+  liegen über 1 (April 2023: 2,26; Oktober 2024: 2,67). Bei G5 sagt WINDMI −6089 nT voraus,
+  beobachtet sind −3338 nT (ARV 5,28, r 0,46). Die feste Umrechnung λ_AL = 3275 A/nT stammt
+  vom Sturm im Oktober 2000; für extreme Stürme ist WINDMI nicht validiert. Über alle Stufen
+  bleibt die Modellspitze bei 170 von 179 Stürmen flacher als beobachtet; nur bei 9 Stürmen
+  (1 G1, 1 G2, 4 G3, 2 G4, 1 G5) ist sie tiefer.
+- **Wahrscheinlichkeitsmodell: Rangordnung stabil, Schwelle wirkt je Stufe verschieden.**
+  Der Median-AUC liegt bei G1 bis G4 nahe beieinander (0,72 bis 0,77), bei G5 bei 0,86. Je
+  Sturm schwankt die AUC aber von 0,44 bis 0,96 (unter 0,5 bei 7 von 179 Stürmen). Der
+  Median-Brier-Score liegt bei G1 bis G4 zwischen 0,197 und 0,220. Die Trefferquote steigt
+  von 29 % (G1) auf 55 % (G4) und 94 % (G5), weil auch die Basisrate von 31 % auf 37 % und
+  52 % zunimmt. Gleichzeitig wächst die Median-Alarmzeit von 3,1 h (G1) über 6,8 h (G2),
+  10,7 h (G3) und 14,7 h (G4) auf 52,3 h (G5). Bei G1 und G2 ist die feste Schwelle 0,5 also
+  eher sparsam (wenige Alarme, niedrige Trefferquote), bei G3 bis G5 warnt das Modell einen
+  großen Teil des Fensters. Die Median-Fehlalarme pro Tag sind bei G1, G3, G4 und G5 0, bei
+  G2 0,44; der größte Wert ist 2,61 pro Tag (24.03.2024). In ruhigen Abschnitten vor und nach
+  der Hauptphase entstehen die meisten Fehlalarme. Onsets erkannt sind deshalb für sich
+  allein kein Maß für Zuverlässigkeit.
 - **Datenunsicherheit:** ACE-Echtzeitdaten und die genäherte Verschiebung auf Erde können
-  Zeitpunkte um einige Minuten verschieben; Kyoto-AL/Dst sind vorläufig. Die Werte sind
-  deshalb eine Gegenprobe, keine abschließende Validierung gegen OMNI. Bei späterer
-  Verfügbarkeit von OMNI 5-min kann der Lauf mit derselben Methodik wiederholt werden.
+  Zeitpunkte um einige Minuten verschieben; Kyoto-AL/Dst sind vorläufig. 4 G1-Stürme fehlen
+  wegen großer ACE-Lücken. Die Werte sind deshalb eine Gegenprobe, keine abschließende
+  Validierung gegen OMNI. Bei späterer Verfügbarkeit von OMNI 5-min kann der Lauf mit
+  derselben Methodik wiederholt werden.
 
 **Reproduktion:**
 
@@ -1397,10 +1443,12 @@ npm run storms:build
 # oder: node --experimental-strip-types scripts/build-storm-replay.mts
 ```
 
-Das Skript lädt GFZ-Kp, ACE-Tagesdateien und Kyoto-AL/Dst (Cache `/tmp/storm-replay`),
-rechnet WINDMI und das Wahrscheinlichkeitsmodell und schreibt `public/data/storms/index.json`
-sowie je Sturm `public/data/storms/<slug>.json` (5-Minuten-Zeitreihen und Kennzahlen). Die
-Seiten `/sturm` und `/sturm/<slug>` werden beim nächsten Build statisch erzeugt.
+Das Skript lädt GFZ-Kp, ACE-Tagesdateien und Kyoto-AL/Dst (Cache `/tmp/storm-replay`;
+Kyoto-Dateien sind mit ihrem Zeitbereich im Namen abgelegt), rechnet WINDMI und das
+Wahrscheinlichkeitsmodell und schreibt `public/data/storms/index.json` sowie je Sturm
+`public/data/storms/<slug>.json` (5-Minuten-Zeitreihen und Kennzahlen). Zu Beginn löscht es
+alte Sturmdateien; übersprungene Stürme stehen im Index unter `skipped`. Die Seiten `/sturm`
+und `/sturm/<slug>` werden beim nächsten Build statisch erzeugt.
 
 ## Offline-Prüfung: Einfache Magnetometer-Unruhe-Kennzahl (FMI + USGS, 2010–2018)
 

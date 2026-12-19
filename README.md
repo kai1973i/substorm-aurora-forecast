@@ -102,16 +102,20 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
    frühere Stichprobe von 7 Tagen (3 167 Zeitpunkte, 29 904 Sektoren) zeigt dieselbe Richtung:
    äquatorwärts −5,3°, polwärts +0,7°, Breite +6,0°, diffus −1,7°.
 8. **Methodik, Grenzen, Quellen** mit Links zu den Studien und Datensätzen.
-9. **Gegenprobe: große geomagnetische Stürme ab G4** (eigene Seiten `/sturm` und
-   `/sturm/<slug>`, verlinkt im Kopf der App und im Tab „Prüfung“): 12 schwere Stürme seit 2023
-   mit Kp ≥ 8− (Stufe G4 oder G5; streng größer als G4 ist nur der Mai-2024-Sturm). Für jeden
-   Sturm: beobachtetes AL (WDC Kyoto) gegen WINDMI-Modell-AL, Wahrscheinlichkeit des Modells
-   2.0.0 mit Schwelle 0,5, Onsets, ARV, Korrelation, AUC, Brier, Alarmstunden und
-   Fehlalarme/Tag. Daten: ACE-1-min-Echtzeitdaten (NOAA-SWPC-Archiv über NASA Solarsoft), auf
-   Erde verschoben und zu 5-min-Mitteln gemittelt; GFZ Kp; Kyoto Dst. Die Modelle wurden nicht
-   verändert. Ergebnis: WINDMI-Amplitude bei G4/G5 unzuverlässig (Median-ARV 1,05, Median-r
-   0,54; Mai 2024 −6089 statt −3338 nT), Wahrscheinlichkeitsmodell AUC 0,49–0,88 bei hoher
-   Basisrate (14–65 %) und bis zu 46 h Alarmzeit. Details in [VALIDATION.md](VALIDATION.md).
+9. **Gegenprobe: geomagnetische Stürme G1 bis G5** (eigene Seiten `/sturm` und
+   `/sturm/<slug>`, verlinkt im Kopf der App und im Tab „Prüfung“): 179 Stürme seit 2023 mit
+   Kp ≥ 5− (Stufen G1 bis G5; 106 G1, 43 G2, 18 G3, 11 G4, 1 G5), Auswertung nach Stufe. 4
+   weitere G1-Stürme hatten zu wenige ACE-Daten und sind nicht enthalten. Für jeden Sturm:
+   beobachtetes AL (WDC Kyoto) gegen WINDMI-Modell-AL, Wahrscheinlichkeit des Modells 2.0.0 mit
+   Schwelle 0,5, Onsets, ARV, Korrelation, AUC, Brier, Alarmstunden und Fehlalarme/Tag. Daten:
+   ACE-1-min-Echtzeitdaten (NOAA-SWPC-Archiv über NASA Solarsoft), auf Erde verschoben und zu
+   5-min-Mitteln gemittelt; GFZ Kp; Kyoto Dst. Die Modelle wurden nicht verändert. Ergebnis:
+   WINDMI arbeitet bei G2 und G3 am besten (Median-ARV 0,83 und 0,82; Median-r 0,68 und 0,66),
+   bei G1 schwächer (Median-ARV 0,98, nur 52 % mit ARV ≤ 1) und bei G4/G5 unzuverlässig
+   (Median-ARV 0,83 mit Ausreißern bis 2,67 bei G4, G5 5,28; Mai 2024 −6089 statt −3338 nT).
+   Wahrscheinlichkeitsmodell: Median-AUC 0,72–0,77 bei G1 bis G4, je Sturm 0,44–0,96;
+   Trefferquote Median 29 % (G1) bis 55 % (G4), Basisrate 31–38 %, Alarmzeit Median 3–15 h
+   (G1–G4) und 52 h (G5). Details in [VALIDATION.md](VALIDATION.md).
 
 ## Rechenkern
 
@@ -152,12 +156,14 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
 - `src/lib/storm-index.ts`, `src/app/sturm/page.tsx`, `src/app/sturm/[slug]/page.tsx`,
   `src/components/StormDetail.tsx`: statische Seiten der Gegenprobe (`/sturm` mit Übersicht,
   `/sturm/<slug>` je Sturm). Die Seiten lesen `public/data/storms/index.json` und
-  `public/data/storms/<slug>.json` beim Build; `generateStaticParams` erzeugt alle 12 Seiten.
-  Diagramme mit `LineChart` (AL beobachtet/Modell, Bz, v, Wahrscheinlichkeit).
-- `scripts/build-storm-replay.mts`: wählt die Stürme ab Kp 8− aus GFZ-Kp seit 2023, lädt
-  ACE-1-min (MAG, SWEPAM; L1 → Erde mit `(1,5·10⁹ m − 10 R_E)/v`, 5-min-Mittel) und Kyoto-AL/Dst,
-  rechnet WINDMI und das Wahrscheinlichkeitsmodell und schreibt `public/data/storms/index.json`
-  und die Sturmdateien.
+  `public/data/storms/<slug>.json` beim Build; `generateStaticParams` erzeugt alle 179 Seiten.
+  Die Übersicht zeigt eine Summentabelle je Stufe und je Stufe eine Tabelle (G1 und G2
+  eingeklappt). Diagramme mit `LineChart` (AL beobachtet/Modell, Bz, v, Wahrscheinlichkeit).
+- `scripts/build-storm-replay.mts`: wählt die Stürme ab Kp 5− (Stufe G1 bis G5) aus GFZ-Kp
+  seit 2023, lädt ACE-1-min (MAG, SWEPAM; L1 → Erde mit `(1,5·10⁹ m − 10 R_E)/v`, 5-min-Mittel)
+  und Kyoto-AL/Dst, rechnet WINDMI und das Wahrscheinlichkeitsmodell und schreibt
+  `public/data/storms/index.json` und die Sturmdateien. Stürme mit zu wenig ACE- oder AL-Daten
+  werden übersprungen und im Index unter `skipped` geführt.
 - `scripts/train-probabilistic.mjs`: bisheriges Trainingsskript (Training 2001, Test 2002).
   Das Skript bleibt zur Reproduktion der früheren Zahlen erhalten.
 - `scripts/train-probabilistic-long.mjs`: mehrjähriges Training (2001–2013), Validierung
@@ -310,7 +316,7 @@ node --experimental-strip-types scripts/validate-ground-substorm.mts \
   --ring-dir /tmp/ring2016 --omni-dir /tmp/omni --year 2016
 ```
 
-Die Gegenprobe der großen Stürme ab G4 (2023–2026) wird so erzeugt (lädt GFZ-Kp,
+Die Gegenprobe der Stürme G1 bis G5 (2023–2026) wird so erzeugt (lädt GFZ-Kp,
 ACE-Tagesdateien und Kyoto-AL/Dst, Cache `/tmp/storm-replay`):
 
 ```bash
@@ -352,12 +358,13 @@ nichts. Das Protokoll wächst dauerhaft um etwa 18 MB pro Jahr.
   können sich verzögern, und die Erdezeit wird aus der geschätzten L1-Laufzeit berechnet; OMNI
   ist auf die Magnetopause verschoben. Die Aussagekraft wächst erst mit vielen Wochen und
   verschiedenen Aktivitätsniveaus.
-- Die Gegenprobe der G4/G5-Stürme 2023–2026 nutzt ACE-Echtzeitdaten am L1-Punkt statt der
-  OMNI-Historie (CDAWeb war bei der Erstellung nicht erreichbar); die Verschiebung auf Erde ist
-  eine Näherung mit (1,5·10⁹ m − 10 R_E)/v. AL und Dst sind vorläufige Kyoto-Werte. Die 12
-  Stürme liegen außerhalb des Trainingszeitraums; ARV, Korrelation und die Wahrscheinlichkeits-
-  kennzahlen sind deshalb eine Gegenprobe, keine neue Validierung. Streng größer als G4 ist
-  nur der Mai-2024-Sturm (G5); die übrigen erreichen G4 (Kp 8− bis 9−).
+- Die Gegenprobe der Stürme G1 bis G5 2023–2026 (179 Stürme ab Kp 5−, nach Stufe) nutzt
+  ACE-Echtzeitdaten am L1-Punkt statt der OMNI-Historie (CDAWeb war bei der Erstellung nicht
+  erreichbar); die Verschiebung auf Erde ist eine Näherung mit (1,5·10⁹ m − 10 R_E)/v. AL und
+  Dst sind vorläufige Kyoto-Werte. 4 G1-Stürme mit großen ACE-Lücken sind nicht enthalten.
+  Die Stürme liegen außerhalb des Trainingszeitraums; ARV, Korrelation und die
+  Wahrscheinlichkeitskennzahlen sind deshalb eine Gegenprobe, keine neue Validierung. Bei G1
+  und G2 ist die AL-Schwankung im Fenster klein; ARV und Korrelation streuen dadurch stärker.
 - Die Live-Magnetometer (FMI, USGS, INTERMAGNET) sind vorläufig und zeigen die lokale
   magnetische Unruhe (ΔX); sie sind nicht im Wahrscheinlichkeitsmodell. Die Boden-Erkennung
   nutzt einen Ring aus sieben INTERMAGNET-Stationen bei 63–69° geomagnetischer Breite (Alaska

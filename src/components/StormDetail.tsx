@@ -42,7 +42,7 @@ export interface StormDetailData {
   slug: string;
   title: string;
   dateLabel: string;
-  level: "G4" | "G5";
+  level: "G1" | "G2" | "G3" | "G4" | "G5";
   kpMax: number;
   kpMaxNotation: string;
   dstMin: number | null;
@@ -340,8 +340,13 @@ export default function StormDetail({ data }: { data: StormDetailData }) {
           </li>
           <li>
             <strong>Keine Trainingsanpassung:</strong> Weder WINDMI noch das Wahrscheinlichkeitsmodell
-            wurden für diese Stürme verändert. Die Stürme sind deutlich stärker als der
-            Trainingszeitraum 2001–2013 und liegen außerhalb der getesteten Jahre 2016–2018.
+            wurden für diese Stürme verändert. Die Stürme liegen außerhalb der getesteten Jahre
+            2016–2018; G4 und G5 sind deutlich stärker als die meisten Trainingsfälle.
+          </li>
+          <li>
+            <strong>Einordnung der Stufe:</strong> Die Stufe folgt dem höchsten Kp im Sturm (GFZ).
+            Bei G1 und G2 ist die AL-Schwankung im Fenster klein; ARV und Korrelation reagieren
+            dadurch empfindlicher auf einzelne Stunden als bei G3 bis G5.
           </li>
         </ul>
       </div>

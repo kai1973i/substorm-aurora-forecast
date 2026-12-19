@@ -548,15 +548,17 @@ export default function ValidationTab({
       </div>
 
       <div className="card" style={{ marginTop: 14 }}>
-        <h3>Gegenprobe: große Stürme ab G4 (2023–2026)</h3>
+        <h3>Gegenprobe: Stürme G1 bis G5 (2023–2026)</h3>
         <p className="muted">
-          Zwölf schwere Stürme (Kp ≥ 8−, Stufe G4 oder G5) seit 2023, außerhalb des
-          Trainingszeitraums: WINDMI-Modell-AL und Wahrscheinlichkeitsmodell im Vergleich zu
-          beobachtetem AL (ACE-Echtzeitdaten, WDC Kyoto, GFZ Kp). Jeder Sturm hat eine eigene
-          Seite mit Zeitreihen und Kennzahlen.
+          179 Stürme der Stufen G1 bis G5 (Kp ≥ 5−) seit 2023, außerhalb des Trainingszeitraums,
+          nach Stufe getrennt: WINDMI-Modell-AL und Wahrscheinlichkeitsmodell im Vergleich zu
+          beobachtetem AL (ACE-Echtzeitdaten, WDC Kyoto, GFZ Kp). WINDMI arbeitet bei G2 und G3
+          am besten (Median-ARV 0,83 und 0,82), bei G1 schwächer (0,98) und bei G5 nicht (5,28);
+          das Wahrscheinlichkeitsmodell hat bei G1 bis G4 einen Median-AUC von 0,72 bis 0,77.
+          Jeder Sturm hat eine eigene Seite mit Zeitreihen und Kennzahlen.
         </p>
         <p style={{ marginBottom: 0 }}>
-          <Link href="/sturm">Zur Gegenprobe der Stürme ab G4 →</Link>
+          <Link href="/sturm">Zur Gegenprobe der Stürme G1 bis G5 →</Link>
         </p>
       </div>
 

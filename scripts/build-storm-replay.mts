@@ -1,12 +1,15 @@
 /**
- * Gegenprobe: replay recent severe geomagnetic storms (G4/G5, Kp >= 8-) with
- * the app's models and compare them with observations.
+ * Gegenprobe: replay geomagnetic storms (G1 to G5, Kp >= 5- = 4.67) since 2023
+ * with the app's models and compare them with observations.
  *
- * Storm selection (reproducible):
+ * Storm selection (reproducible, same rule for all levels):
  *   GFZ Kp index 2023-01-01 until now (https://kp.gfz.de/app/json/, CC BY 4.0).
- *   A storm slot has Kp >= 7.67 (Kp 8- or higher, NOAA G4 or G5). Slots with a
- *   gap of at most 12 h are merged into one storm. Window: first slot - 24 h
- *   to last slot + 21 h (12 h WINDMI spin-up and 4 h feature history included).
+ *   A storm slot has Kp >= 4.67 (Kp 5- or higher). Slots with a gap of at most
+ *   12 h are merged into one storm. The level is the NOAA G-scale of the highest
+ *   Kp in the storm: G1 >= 4.67, G2 >= 5.67, G3 >= 6.67, G4 >= 7.67, G5 >= 9.0.
+ *   Window: first slot - 24 h to last slot + 21 h (12 h WINDMI spin-up and 4 h
+ *   feature history included). Storms with too few valid ACE or AL data are
+ *   skipped and listed in the log.
  *
  * Data:
  *   - Solar wind: ACE 1-minute real-time ME and SWEPAM daily files from the
@@ -36,7 +39,7 @@
  *   node --experimental-strip-types scripts/build-storm-replay.mts
  * Cache (re-download if missing): /tmp/storm-replay
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   simulateWindmi,
@@ -54,7 +57,7 @@ const STEP_MS = 5 * MIN;
 const H = 60 * MIN;
 const DAY = 24 * H;
 const RE = 6.371e6;
-const K_THRESHOLD = 7.66; // Kp 8- = 7.667
+const K_THRESHOLD = 4.66; // Kp 5- = 4.667 (G1 or higher)
 const MERGE_GAP_MS = 12 * H;
 const PRE_MS = 24 * H;
 const POST_MS = 21 * H;
@@ -64,6 +67,10 @@ const HORIZON_MS = 60 * MIN;
 
 mkdirSync(CACHE, { recursive: true });
 mkdirSync(OUT_DIR, { recursive: true });
+// Remove old storm files so skipped storms do not leave stale pages behind.
+for (const f of readdirSync(OUT_DIR)) {
+  if (f.endsWith(".json")) unlinkSync(join(OUT_DIR, f));
+}
 
 async function fetchText(url: string, timeoutMs = 60_000, tries = 3): Promise<string> {
   let lastErr: unknown = null;
@@ -189,7 +196,8 @@ async function fetchKyotoAl(slug: string, startMs: number, endMs: number): Promi
   const qs =
     `id=min_ae&time.min=${encodeURIComponent(isoMinute(startMs))}` +
     `&time.max=${encodeURIComponent(isoMinute(endMs))}`;
-  const text = await cached(`kyoto_${slug}_al.csv`, `https://wdc.kugi.kyoto-u.ac.jp/hapi/data?${qs}`, 90_000);
+  const rangeTag = `${isoDay(startMs)}_${isoDay(endMs)}`;
+  const text = await cached(`kyoto_${slug}_${rangeTag}_al.csv`, `https://wdc.kugi.kyoto-u.ac.jp/hapi/data?${qs}`, 90_000);
   const map = new Map<number, number>();
   for (const line of text.split(/\r?\n/)) {
     if (!/^\d{4}-/.test(line)) continue;
@@ -205,7 +213,8 @@ async function fetchKyotoDst(slug: string, startMs: number, endMs: number): Prom
   const qs =
     `id=hour_dst&time.min=${encodeURIComponent(isoMinute(startMs))}` +
     `&time.max=${encodeURIComponent(isoMinute(endMs))}`;
-  const text = await cached(`kyoto_${slug}_dst.csv`, `https://wdc.kugi.kyoto-u.ac.jp/hapi/data?${qs}`, 60_000);
+  const rangeTag = `${isoDay(startMs)}_${isoDay(endMs)}`;
+  const text = await cached(`kyoto_${slug}_${rangeTag}_dst.csv`, `https://wdc.kugi.kyoto-u.ac.jp/hapi/data?${qs}`, 60_000);
   const map = new Map<number, number>();
   for (const line of text.split(/\r?\n/)) {
     if (!/^\d{4}-/.test(line)) continue;
@@ -234,6 +243,16 @@ async function fetchKp(): Promise<{ t: number; kp: number }[]> {
 
 // ---------- Storm detection ----------
 
+type StormLevel = "G1" | "G2" | "G3" | "G4" | "G5";
+
+function stormLevel(kp: number): StormLevel {
+  if (kp >= 9.0) return "G5";
+  if (kp >= 7.66) return "G4";
+  if (kp >= 6.66) return "G3";
+  if (kp >= 5.66) return "G2";
+  return "G1";
+}
+
 interface StormDef {
   slug: string;
   startMs: number;
@@ -241,8 +260,10 @@ interface StormDef {
   firstSlotMs: number;
   lastSlotMs: number;
   kpMax: number;
-  level: "G4" | "G5";
+  level: StormLevel;
   dateLabel: string;
+  highSlots: number;
+  stormHours: number;
 }
 
 function findStorms(kpSeries: { t: number; kp: number }[]): StormDef[] {
@@ -253,21 +274,31 @@ function findStorms(kpSeries: { t: number; kp: number }[]): StormDef[] {
     if (g && h.t - g[g.length - 1].t <= MERGE_GAP_MS) g.push(h);
     else groups.push([h]);
   }
-  return groups.map((g) => {
+  const base = groups.map((g) => new Date(g[0].t).toISOString().slice(0, 10));
+  const counts = new Map<string, number>();
+  for (const b of base) counts.set(b, (counts.get(b) ?? 0) + 1);
+  return groups.map((g, idx) => {
     const firstSlotMs = g[0].t;
     const lastSlotMs = g[g.length - 1].t;
     const kpMax = Math.max(...g.map((x) => x.kp));
     const startMs = firstSlotMs - PRE_MS;
     const endMs = lastSlotMs + POST_MS;
+    const b = base[idx];
+    // More than one storm can start on the same UTC day; add the start hour then.
+    const slug = (counts.get(b) ?? 1) > 1
+      ? `${b}-${pad(new Date(firstSlotMs).getUTCHours())}`
+      : b;
     return {
-      slug: new Date(firstSlotMs).toISOString().slice(0, 10),
+      slug,
       startMs,
       endMs,
       firstSlotMs,
       lastSlotMs,
       kpMax,
-      level: kpMax >= 9 ? "G5" : "G4",
+      level: stormLevel(kpMax),
       dateLabel: dateLabel(firstSlotMs, lastSlotMs + 3 * H),
+      highSlots: g.length,
+      stormHours: round((lastSlotMs - firstSlotMs) / H, 1) ?? 0,
     };
   });
 }
@@ -488,13 +519,23 @@ async function main() {
   console.log("Lade GFZ Kp ...");
   const kpSeries = await fetchKp();
   const storms = findStorms(kpSeries);
-  console.log(`${storms.length} Stürme ab Kp 8- gefunden: ${storms.map((s) => s.slug).join(", ")}`);
+  const levelCounts = new Map<string, number>();
+  for (const s of storms) levelCounts.set(s.level, (levelCounts.get(s.level) ?? 0) + 1);
+  console.log(
+    `${storms.length} Stürme ab Kp 5- gefunden (${[...levelCounts.entries()]
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([l, n]) => `${l}: ${n}`)
+      .join(", ")})`,
+  );
 
   const overview: unknown[] = [];
+  const skipped: { slug: string; reason: string }[] = [];
+  let stormNo = 0;
 
   for (const storm of storms) {
     const { slug, startMs, endMs } = storm;
-    console.log(`\n=== ${slug} (${storm.level}, Kp max ${kpNotation(storm.kpMax)}) ${storm.dateLabel} ===`);
+    stormNo++;
+    console.log(`\n=== [${stormNo}/${storms.length}] ${slug} (${storm.level}, Kp max ${kpNotation(storm.kpMax)}) ${storm.dateLabel} ===`);
 
     // ---- ACE daily files (one day before start through one day after end) ----
     const days: number[] = [];
@@ -551,6 +592,12 @@ async function main() {
     const n = fillForwardLimited(rawN, 6);
     const validBins = rawBy.filter((x) => Number.isFinite(x)).length;
     console.log(`ACE: ${paired} 1-min-Paare, ${validBins}/${nGrid} 5-min-Bins belegt`);
+    if (validBins < 0.6 * nGrid) {
+      const reason = `zu wenig ACE-Daten (${validBins}/${nGrid} Bins)`;
+      console.warn(`UEBERSPRUNGEN ${slug}: ${reason}`);
+      skipped.push({ slug, reason });
+      continue;
+    }
 
     // ---- Kyoto AL, Dst ----
     const alMap = await fetchKyotoAl(slug, startMs - H, endMs + 2 * H);
@@ -571,6 +618,14 @@ async function main() {
     const onsetsAll = findOnsets(al1Times, al1);
     const onsets = onsetsAll.filter((t) => t >= startMs && t <= endMs);
     console.log(`Kyoto AL: ${alMap.size} 1-min-Werte, ${onsets.length} Onsets im Fenster`);
+    const validAl = alObs5.slice(SPINUP_STEPS).filter((x) => Number.isFinite(x)).length;
+    const evalAl = Math.max(1, nGrid - SPINUP_STEPS);
+    if (validAl < 0.6 * evalAl) {
+      const reason = `zu wenig Kyoto-AL (${validAl}/${evalAl} Werte nach 12 h)`;
+      console.warn(`UEBERSPRUNGEN ${slug}: ${reason}`);
+      skipped.push({ slug, reason });
+      continue;
+    }
 
     const dstMap = await fetchKyotoDst(slug, startMs - DAY, endMs + DAY);
     let dstMin: number | null = null;
@@ -607,6 +662,12 @@ async function main() {
     }
     const metricsAl = calcAlMetrics(alModel, alObs5, Math.min(SPINUP_STEPS, nGrid - 1));
     console.log("AL-Metriken (nach 12 h):", JSON.stringify(metricsAl));
+    if (metricsAl.n < 50 || metricsAl.arv === null || metricsAl.cor === null) {
+      const reason = "zu wenige bewertbare AL/Modell-Punkte";
+      console.warn(`UEBERSPRUNGEN ${slug}: ${reason}`);
+      skipped.push({ slug, reason });
+      continue;
+    }
 
     // ---- Probabilistic model ----
     const prob: (number | null)[] = new Array(nGrid).fill(null);
@@ -720,6 +781,8 @@ async function main() {
       level: storm.level,
       kpMax: detail.kpMax,
       kpMaxNotation: kpNot,
+      highSlots: storm.highSlots,
+      stormHours: storm.stormHours,
       dstMin,
       alMinObs: metricsAl.minObs,
       alMinModel: metricsAl.minModel,
@@ -741,20 +804,22 @@ async function main() {
 
   const index = {
     generatedAt: new Date().toISOString(),
-    title: "Gegenprobe: große geomagnetische Stürme ab G4 (Kp ≥ 8−)",
+    title: "Gegenprobe: geomagnetische Stürme G1 bis G5 (Kp ≥ 5−)",
     selection:
-      "Alle Stürme seit 2023 mit Kp ≥ 8− (GFZ Kp; NOAA-Stufe G4 oder G5). Kp-Slots mit höchstens 12 h Abstand bilden einen Sturm. Zeitfenster: 24 h vor dem ersten bis 21 h nach dem letzten hohen Kp-Slot.",
+      "Alle Stürme seit 2023 mit Kp ≥ 5− (GFZ Kp 4,67; NOAA-Stufen G1 bis G5). Die Stufe ist die höchste Kp-Stufe im Sturm (G1 ≥ 5−, G2 ≥ 6−, G3 ≥ 7−, G4 ≥ 8−, G5 ≥ 9). Kp-Slots mit höchstens 12 h Abstand bilden einen Sturm. Zeitfenster: 24 h vor dem ersten bis 21 h nach dem letzten hohen Kp-Slot. Stürme mit zu wenigen ACE- oder AL-Daten werden übersprungen.",
     method: {
       windmi: "Nominelle WINDMI-Parameter (Mays et al. 2009), gleichgerichtete v·Bs-Kopplung, λ_AL = 3275 A/nT; Metriken nach 12 h Einschwingzeit gegen beobachtetes AL (5-min-Mittel).",
       probabilistic: `Wahrscheinlichkeitsmodell ${PROB_MODEL.version} (unverändert), Schwelle 0,5, Onsets nach Newell & Gjerloev (2011) aus 1-min-AL; label = Onset in den nächsten 60 min.`,
       solarWind: "ACE 1-min (L1) + (1,5e9 m − 10 R_E)/v, 5-min-Mittel; keine OMNI-Korrektur.",
       caveat:
-        "Echtzeitdaten (vorläufig); ACE statt OMNI, Zeitverschiebung genähert. Die Stürme liegen außerhalb des Trainingszeitraums 2001–2013 und sind deutlich stärker als die meisten Trainingsfälle.",
+        "Echtzeitdaten (vorläufig); ACE statt OMNI, Zeitverschiebung genähert. Die Stürme liegen außerhalb des Trainingszeitraums 2001–2013. Bei schwachen Stürmen (G1, G2) ist die AL-Schwankung im Fenster klein; ARV und Korrelation sind deshalb weniger stabil als bei starken Stürmen.",
     },
+    skipped,
     storms: overview,
   };
   writeFileSync(join(OUT_DIR, "index.json"), JSON.stringify(index, null, 2) + "\n");
-  console.log(`\nIndex geschrieben: ${OUT_DIR}/index.json (${overview.length} Stürme)`);
+  console.log(`\nIndex geschrieben: ${OUT_DIR}/index.json (${overview.length} Stürme, ${skipped.length} übersprungen)`);
+  if (skipped.length) console.log(`Übersprungen: ${skipped.map((s) => `${s.slug} (${s.reason})`).join("; ")}`);
 }
 
 main().catch((e) => {

@@ -196,7 +196,7 @@ export default function Home() {
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <Link href="/sturm" className="pill" style={{ textDecoration: "none" }}>
-            Gegenprobe: Stürme ab G4
+            Gegenprobe: Stürme G1–G5
           </Link>
           <span className="badge">Kein operationeller Warndienst</span>
         </div>
@@ -821,10 +821,12 @@ export default function Home() {
         </div>
 
         <div className="card" style={{ marginTop: 14 }}>
-          <h3>Gegenprobe: große Stürme ab G4 (2023–2026)</h3>
+          <h3>Gegenprobe: Stürme G1 bis G5 (2023–2026)</h3>
           <p className="muted">
-            Eigene Seiten mit 12 schweren Stürmen ab Stufe G4 (Kp ≥ 8−) seit 2023, außerhalb des
-            Trainingszeitraums. Je Sturm: beobachtetes AL (WDC Kyoto) gegen WINDMI-Modell-AL und
+            Eigene Seiten mit 179 Stürmen der Stufen G1 bis G5 (Kp ≥ 5−) seit 2023, außerhalb des
+            Trainingszeitraums; 4 weitere G1-Stürme hatten zu wenige ACE-Daten und sind nicht
+            enthalten. Die Auswertung ist nach Stufe getrennt und zeigt, wo die Modelle
+            zuverlässig arbeiten. Je Sturm: beobachtetes AL (WDC Kyoto) gegen WINDMI-Modell-AL und
             die Wahrscheinlichkeit des Modells 2.0.0, mit Kennzahlen (ARV, Korrelation, AUC,
             Brier, Trefferquote, Fehlalarme pro Tag) und Zeitreihen.
           </p>
@@ -836,15 +838,22 @@ export default function Home() {
               keine OMNI-Korrektur.
             </li>
             <li>
-              Ergebnis: WINDMI-Amplitude bei G4/G5 unzuverlässig (Median-ARV 1,05, Median-r 0,54;
-              im Mai 2024 −6089 statt −3338 nT, bei 9 von 12 Stürmen bleibt die Modellspitze
-              flacher als beobachtet). Wahrscheinlichkeitsmodell: AUC 0,49–0,88, Trefferquote
-              23–94 % bei Basisrate 14–65 % und bis zu 46 h Alarmzeit je Sturm; hohe
-              Trefferquoten bei Daueralarm sind kein Prognosegewinn. Details in VALIDATION.md.
+              Ergebnis WINDMI: Am zuverlässigsten bei G2 und G3 (Median-ARV 0,83 und 0,82;
+              Median-r 0,68 und 0,66; ARV ≤ 1 bei 67 % bzw. 72 % der Stürme). Bei G1 schwächer
+              (Median-ARV 0,98, nur 52 % mit ARV ≤ 1), weil die AL-Schwankung im Fenster klein
+              ist. Bei G4 stark schwankend (Median-ARV 0,83, aber 5 von 11 über 1), bei G5
+              unzuverlässig (ARV 5,28; Mai 2024: −6089 statt −3338 nT).
+            </li>
+            <li>
+              Ergebnis Wahrscheinlichkeitsmodell: Die Rangordnung bleibt bei G1 bis G4 ähnlich
+              (Median-AUC 0,72–0,77; je Sturm 0,44–0,96), bei G5 0,86. Die Trefferquote steigt
+              mit der Basisrate (Median 29 % bei G1 bis 55 % bei G4, 94 % bei G5), die
+              Median-Alarmzeit von 3,1 h (G1) auf 14,7 h (G4) und 52,3 h (G5). Für sich allein
+              ist die Trefferquote deshalb kein Maß für Zuverlässigkeit. Details in VALIDATION.md.
             </li>
           </ul>
           <p style={{ marginBottom: 0 }}>
-            <Link href="/sturm">Zur Gegenprobe der Stürme ab G4 →</Link>
+            <Link href="/sturm">Zur Gegenprobe der Stürme G1 bis G5 →</Link>
           </p>
         </div>
 
@@ -892,7 +901,7 @@ export default function Home() {
               alle 15 Minuten und vergleicht sie täglich mit AL-Onsets aus OMNI.
             </li>
             <li>
-              Gegenprobe G4/G5-Stürme (Seiten /sturm und /sturm/&lt;Datum&gt;): ACE-1-min-
+              Gegenprobe G1–G5-Stürme (Seiten /sturm und /sturm/&lt;Datum&gt;): ACE-1-min-
               Echtzeitdaten (MAG, SWEPAM) aus dem NOAA-SWPC-Archiv über NASA Solarsoft, mit
               (1,5·10⁹ m − 10 R_E)/v auf Erde verschoben und zu 5-min-Mitteln gemittelt;
               1-min-AL und Stunden-Dst vom WDC for Geomagnetism, Kyoto (vorläufig); Kp von GFZ
@@ -973,13 +982,15 @@ export default function Home() {
               länger.
             </li>
             <li>
-              <strong>Gegenprobe G4/G5 nur mit Echtzeitdaten und außerhalb des Trainings.</strong>{" "}
-              Die 12 Stürme 2023–2026 nutzen ACE-Echtzeitdaten am L1-Punkt statt OMNI; die
-              Verschiebung auf Erde mit (1,5·10⁹ m − 10 R_E)/v ist genähert, AL und Dst von WDC
-              Kyoto sind vorläufig. Streng größer als G4 ist nur der Mai-2024-Sturm (G5). WINDMI
-              überschätzt oder unterschätzt die AL-Spitze je Sturm deutlich (ARV 0,63–5,42), und
-              das Wahrscheinlichkeitsmodell warnt in Stürmen lange am Stück (bis 46 h je Sturm);
-              die Kennzahlen sind eine Gegenprobe, keine neue Validierung.
+              <strong>Gegenprobe G1–G5 nur mit Echtzeitdaten und außerhalb des Trainings.</strong>{" "}
+              Die 179 Stürme 2023–2026 (G1 bis G5, Kp ≥ 5−) nutzen ACE-Echtzeitdaten am L1-Punkt
+              statt OMNI; die Verschiebung auf Erde mit (1,5·10⁹ m − 10 R_E)/v ist genähert, AL
+              und Dst von WDC Kyoto sind vorläufig. 4 G1-Stürme mit großen ACE-Lücken sind nicht
+              enthalten. WINDMI arbeitet bei G2 und G3 am besten (Median-ARV 0,83 und 0,82), bei
+              G1 schwächer (0,98, nur 52 % mit ARV ≤ 1) und bei G4/G5 unzuverlässig (ARV je Sturm
+              0,56 bis 5,28; Mai 2024 −6089 statt −3338 nT). Das Wahrscheinlichkeitsmodell hat bei
+              G1 bis G4 einen Median-AUC von 0,72 bis 0,77, warnt aber je nach Stufe 3 bis 53 h
+              lang; die Kennzahlen sind eine Gegenprobe, keine neue Validierung.
             </li>
             <li>
               <strong>Lokale Sichtbarkeit ist eine Näherung.</strong> Die geomagnetische Breite
