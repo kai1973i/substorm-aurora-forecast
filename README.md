@@ -36,7 +36,7 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
 1. **Live-Vorhersage** (clientseitig, NOAA SWPC): NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE (L1).
    - Klarer **Substurm-Ausblick** mit Wahrscheinlichkeit für das 60-Minuten-Fenster nach Ankunft
      des aktuellen Sonnenwinds an der Erde, Ankunftszeit und Prognosefenster in UTC.
-   - Wählbare **Schwelle** (0,2–0,6) mit den gemessenen Folgen im Test 2016–2018: erkannte Onsets
+   - Wählbare **Schwelle** (0,2–0,6) mit den gemessenen Folgen im Test 2022–2024: erkannte Onsets
      und Fehlalarm-Episoden pro Tag (Daten aus `public/data/validation-model.json`).
    - **Lokale Sichtbarkeit** (Näherung): geomagnetische Breite und magnetische Ortszeit des
      Standorts im Vergleich zum Oval, Sonnenhöhe (Dunkelheit) und aktuelle Bewölkung von
@@ -65,12 +65,13 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
    veröffentlichte Referenz für diesen Sturm: ARV 0,78 (Nominellwerte) bzw. 0,58 (optimiert),
    Horton et al. (2005). λ_AL = 3275 A/nT (Spencer et al. 2009).
 4. **Prüfung** (neuer Tab): zeigt die wichtigsten Validierungsergebnisse direkt in der App.
-   - Wahrscheinlichkeitsmodell Version 2.0.0: Training 2001–2013, Validierung 2014–2015 nur zur
-     Schwellenwahl, Test 2016–2018 außerhalb des Trainings. Bei Schwelle 0,5: ROC-AUC 0,840 (AL)
-     bzw. 0,822 (SML), Brier-Score 0,0997 (AL), 31,7 % der AL-Onsets und 29,3 % der SML-Onsets
-     erkannt, 0,21 (AL) bzw. 0,17 (SML) Fehlalarm-Episoden pro Tag, Median-Vorlaufzeit 56 min.
-     Schwellentabelle 0,2–0,6, Vergleich mit dem früheren Modell (Training 2001) und
-     Ergebnis je Testjahr. Details in [VALIDATION.md](VALIDATION.md).
+   - Wahrscheinlichkeitsmodell Version 3.0.0: Training 2001–2019 (Sonnenzyklen 23 und 24),
+     Validierung 2020–2021 nur zur Schwellenwahl, Test 2022–2024 außerhalb des Trainings. Bei
+     Schwelle 0,5: ROC-AUC 0,802 (AL) bzw. 0,803 (SML), Brier-Score 0,0998 (AL), 27,1 % der
+     AL-Onsets und 28,2 % der SML-Onsets erkannt, 0,15 (AL) bzw. 0,15 (SML) Fehlalarm-Episoden
+     pro Tag, Median-Vorlaufzeit 56 min. Schwellentabelle 0,2–0,6, Vergleich mit Version 2.0.0
+     (Training 2001–2013) und Ergebnis je Testjahr. 2019–2024 stammen aus ACE-Echtzeitdaten und
+     Kyoto-AL, weil CDAWeb nicht erreichbar war. Details in [VALIDATION.md](VALIDATION.md).
    - Polarlicht-Oval gegen IMAGE-FUV-WIC an allen 734 auswertbaren Tagen (2000–2002), siehe
      Punkt 7.
    - Operative Prüfung im Live-Betrieb: Der Workflow protokolliert die Vorhersage und wertet sie
@@ -83,7 +84,7 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
    Bei Schwelle 0,3: 61,8 % (AL) bzw. 60,5 % (SML) erkannt, aber mehr Fehlalarme.
    Eine auf SML-Onsets trainierte Modellvariante hat dieselbe Rangordnungsgüte (AUC 0,818 gegen AL,
    0,803 gegen SML); bei gleichem Alarmvolumen sind beide Modelle praktisch gleich.
-   Diese Zahlen gelten für das frühere Modell; das aktuelle Modell wurde auf 2016–2018 geprüft
+   Diese Zahlen gelten für das frühere Modell; das aktuelle Modell wurde auf 2022–2024 geprüft
    (Punkt 4).
 6. **Abgleich des Polarlicht-Ovals mit NOAA OVATION** (siehe [VALIDATION.md](VALIDATION.md)):
    Live-Stichprobe am 18.12.2026 bei ruhiger Aktivität (|AL| 57 nT). Bei Schwelle 10 % liegt die
@@ -106,16 +107,18 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
    `/sturm/<slug>`, verlinkt im Kopf der App und im Tab „Prüfung“): 179 Stürme seit 2023 mit
    Kp ≥ 5− (Stufen G1 bis G5; 106 G1, 43 G2, 18 G3, 11 G4, 1 G5), Auswertung nach Stufe. 4
    weitere G1-Stürme hatten zu wenige ACE-Daten und sind nicht enthalten. Für jeden Sturm:
-   beobachtetes AL (WDC Kyoto) gegen WINDMI-Modell-AL, Wahrscheinlichkeit des Modells 2.0.0 mit
+   beobachtetes AL (WDC Kyoto) gegen WINDMI-Modell-AL, Wahrscheinlichkeit des Modells 3.0.0 mit
    Schwelle 0,5, Onsets, ARV, Korrelation, AUC, Brier, Alarmstunden und Fehlalarme/Tag. Daten:
    ACE-1-min-Echtzeitdaten (NOAA-SWPC-Archiv über NASA Solarsoft), auf Erde verschoben und zu
    5-min-Mitteln gemittelt; GFZ Kp; Kyoto Dst. Die Modelle wurden nicht verändert. Ergebnis:
    WINDMI arbeitet bei G2 und G3 am besten (Median-ARV 0,83 und 0,82; Median-r 0,68 und 0,66),
    bei G1 schwächer (Median-ARV 0,98, nur 52 % mit ARV ≤ 1) und bei G4/G5 unzuverlässig
    (Median-ARV 0,83 mit Ausreißern bis 2,67 bei G4, G5 5,28; Mai 2024 −6089 statt −3338 nT).
-   Wahrscheinlichkeitsmodell: Median-AUC 0,72–0,77 bei G1 bis G4, je Sturm 0,44–0,96;
-   Trefferquote Median 29 % (G1) bis 55 % (G4), Basisrate 31–38 %, Alarmzeit Median 3–15 h
-   (G1–G4) und 52 h (G5). Drei frühere Adressen der alten G4/G5-Seiten (`/sturm/2023-03-24`,
+   Wahrscheinlichkeitsmodell (3.0.0): Median-AUC 0,72–0,77 bei G1 bis G4, je Sturm 0,45–0,96;
+   Trefferquote Median 30 % (G1) bis 59 % (G4), Basisrate 31–38 %, Alarmzeit Median 3–15 h
+   (G1–G4) und 53 h (G5). Die Stürme 2023–2024 fallen in den Testzeitraum 2022–2024, die von
+   2025–2026 liegen danach; alle liegen außerhalb des Trainingszeitraums 2001–2019. Drei
+   frühere Adressen der alten G4/G5-Seiten (`/sturm/2023-03-24`,
    `/sturm/2024-08-12`, `/sturm/2025-04-16`) bleiben gültig und leiten mit Meta-Refresh,
    JavaScript und Link auf die neuen Seiten weiter (statische Seiten ohne Server); die
    Zuordnung steht in `public/data/storms/index.json` unter `aliases` und auf `/sturm` unter
@@ -129,10 +132,11 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
   Kopplungen: gleichgerichtetes v·Bs (WINDMI-Eingang) und Newell-Reconnectionsrate
   dΦ_MP/dt = v^(4/3)·B_T^(2/3)·sin^(8/3)(θ/2) (Newell et al. 2007/2008).
 - `src/lib/probabilistic.ts`: Merkmale und Vorhersage mit `src/lib/probabilistic-model.json`
-  (Version 2.0.0). Training: 2001–2013 (OMNI 5-min, 1 366 787 Beispiele, Onsets aus 1-min-AL
-  nach Newell & Gjerloev 2011); Validierung 2014–2015 nur zur Schwellenwahl; Test: 2016–2018
-  (315 501 Beispiele, Basisrate 14,8 %). Testwerte bei Schwelle 0,5: ROC-AUC 0,840, Brier 0,100,
-  TSS 0,161. Erstellt von `scripts/train-probabilistic-long.mjs`.
+  (Version 3.0.0). Training: 2001–2019 (5-min-Daten, 1 997 503 Beispiele, Onsets aus 1-min-AL
+  nach Newell & Gjerloev 2011); Validierung 2020–2021 nur zur Schwellenwahl; Test: 2022–2024
+  (315 420 Beispiele, Basisrate 13,7 %). Testwerte bei Schwelle 0,5: ROC-AUC 0,802, Brier 0,100,
+  TSS 0,154. 2001–2018 aus OMNI, 2019–2024 aus ACE und Kyoto (siehe unten). Erstellt von
+  `scripts/train-probabilistic-long.mjs`.
 - `src/lib/auroral-oval.ts`: Feldstein-Starkov-Oval (Starkov 1994a; Koeffizienten aus Sigernes
   et al. 2011, Anhang A). Eingabe ist |AL| (auf 18–650 nT begrenzt), Ausgabe sind polwärtige und
   äquatorwärtige Grenze sowie die Grenze des diffusen Polarlichts über MLT. Anzeige in
@@ -172,10 +176,14 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
   `src/components/StormRedirect.tsx` leitet sie auf die neuen Seiten weiter.
 - `scripts/train-probabilistic.mjs`: bisheriges Trainingsskript (Training 2001, Test 2002).
   Das Skript bleibt zur Reproduktion der früheren Zahlen erhalten.
-- `scripts/train-probabilistic-long.mjs`: mehrjähriges Training (2001–2013), Validierung
-  2014–2015, Test 2016–2018, Vergleich mit dem bisherigen Modell; schreibt
+- `scripts/train-probabilistic-long.mjs`: mehrjähriges Training (2001–2019), Validierung
+  2020–2021, Test 2022–2024, Vergleich mit Version 2.0.0; schreibt
   `public/data/validation-model.json` und mit `WRITE_MODEL=1` das Modell
-  `src/lib/probabilistic-model.json`.
+  `src/lib/probabilistic-model.json` (Version 3.0.0).
+- `scripts/fetch-omni-ace.mts`: baut `omni_YYYY.csv` (ACE-1-min-Echtzeitdaten, auf Erde
+  verschoben, 5-min-Mittel) und `al1m_YYYY.csv` (WDC Kyoto `min_ae`) für 2019–2024, weil
+  CDAWeb nicht erreichbar war. Aufruf: `node --experimental-strip-types
+  scripts/fetch-omni-ace.mts /tmp/omni 2019-2024`.
 - `scripts/validate-live.mjs`: Rücktest der Live-Vorhersage auf OMNI-5-min (2002–2004) gegen AL- und
   SML-Onsets; Ausgabe `public/data/validation-live.json`, Bericht `VALIDATION.md`. Gilt für das
   frühere Modell (Training 2001).
@@ -245,12 +253,19 @@ node scripts/train-probabilistic.mjs /tmp/omni
 node --experimental-strip-types scripts/gem-metrics.mts
 ```
 
-Aktuelles Modell (Training 2001–2013, Validierung 2014–2015, Test 2016–2018). Benötigt
-`omni_YYYY.csv` und `al1m_YYYY.csv` für 2001–2018 sowie die SuperMAG-Onset-Listen
-`sml_newell_YYYY.txt` für 2001–2018 in `/tmp/omni`:
+Aktuelles Modell (Version 3.0.0; Training 2001–2019, Validierung 2020–2021, Test 2022–2024).
+Benötigt `omni_YYYY.csv` und `al1m_YYYY.csv` für 2001–2024 sowie die SuperMAG-Onset-Listen
+`sml_newell_YYYY.txt` für 2001–2024 in `/tmp/omni`. Für 2001–2018 kommen die Dateien von NASA
+CDAWeb HAPI (OMNI_HRO_5MIN/1MIN). CDAWeb war am 19.12.2026 nicht erreichbar; deshalb wurden
+2019–2024 so gebaut (ACE-Archiv und Kyoto HAPI, Cache unter `/tmp/omni/ace_daily`):
 
 ```bash
-node scripts/train-probabilistic-long.mjs /tmp/omni
+node --experimental-strip-types scripts/fetch-omni-ace.mts /tmp/omni 2019-2024
+# SuperMAG-Onset-Listen 2019-2024 (Beispiel 2024; für 2019-2023 analog)
+for y in 2019 2020 2021 2022 2023 2024; do
+  y2=$((y+1))
+  curl -sS "https://supermag.jhuapl.edu/lib/services/data.php?service=substorms&downloadtype=substorm_list&user=guest&fmt=ascii&start=${y}-01-01T00:00:00Z&end=${y2}-01-01T00:00:00Z&list=newell" -o /tmp/omni/sml_newell_${y}.txt
+done
 WRITE_MODEL=1 node scripts/train-probabilistic-long.mjs /tmp/omni   # schreibt auch das Modell
 ```
 
@@ -349,14 +364,17 @@ nichts. Das Protokoll wächst dauerhaft um etwa 18 MB pro Jahr.
 - WINDMI trifft beobachtete Onsets nur zu etwa 32 % (Adhya et al. 2025) und unterschätzt
   starke AL-Spitzen.
 - Onset-Listen verschiedener Verfahren stimmen oft zu weniger als 50 % überein (Lao et al. 2024).
-- Das Statistikmodell (Version 2.0.0) ist auf 2001–2013 mit AL-Onsets trainiert. Die Jahre
-  2014–2015 dienten nur zur Wahl der Schwelle; getestet wurde auf 2016–2018 gegen AL- und
-  SML-Onsets. Bei Schwelle 0,5 werden 31,7 % der AL-Onsets und 29,3 % der SML-Onsets erkannt
-  (0,21 bzw. 0,17 Fehlalarm-Episoden pro Tag, Median-Vorlaufzeit 56 min). Tiefere Schwellen
-  erhöhen die Trefferquote und die Fehlalarme; die Einzeljahre schwanken zwischen 20 % und 36 %
-  erkannten AL-Onsets. Extreme Sonnenstürme sind nur schwach vertreten; für solche Ereignisse
-  ist das Modell nicht validiert. Die frühere Prüfung 2002–2004 (Training nur 2001) ergab bei
-  Schwelle 0,5 34 % erkannte Onsets; sie beschreibt das frühere Modell. Der Offline-Test mit
+- Das Statistikmodell (Version 3.0.0) ist auf 2001–2019 mit AL-Onsets trainiert. Die Jahre
+  2020–2021 dienten nur zur Wahl der Schwelle; getestet wurde auf 2022–2024 gegen AL- und
+  SML-Onsets. Bei Schwelle 0,5 werden 27,1 % der AL-Onsets und 28,2 % der SML-Onsets erkannt
+  (0,15 bzw. 0,15 Fehlalarm-Episoden pro Tag, Median-Vorlaufzeit 56 min). Tiefere Schwellen
+  erhöhen die Trefferquote und die Fehlalarme; die Einzeljahre schwanken zwischen 24,6 % und
+  30,0 % erkannten AL-Onsets. Extreme Sonnenstürme sind nur schwach vertreten (der Mai-2024-
+  Sturm ist Testjahr); für solche Ereignisse ist das Modell nicht validiert. Für 2019–2024
+  stammen Solarwind und AL aus ACE-Echtzeitdaten und WDC Kyoto statt aus OMNI (CDAWeb war
+  nicht erreichbar); das ist eine Näherung. Die frühere Prüfung 2002–2004 (Training nur 2001)
+  ergab bei Schwelle 0,5 34 % erkannte Onsets; sie beschreibt das frühere Modell. Der
+  Offline-Test mit
   SuperMAG-Magnetometerdaten (Phase 1 und 2) verbessert die AUC nur um 0,001–0,004 und senkt bei
   gleichem Alarmvolumen die Fehlalarm-Episoden pro Tag leicht. Er ist nicht in der Live-App
   aktiv; SuperMAG liefert keine Echtzeitdaten.

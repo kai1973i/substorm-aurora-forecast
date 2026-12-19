@@ -1,9 +1,9 @@
 /**
  * Probabilistic substorm-onset model (logistic regression).
  *
- * Coefficients are produced by scripts/train-probabilistic-long.mjs (version 2.0.0):
- *   - training period 2001-2013, validation 2014-2015 (threshold selection only),
- *     chronological test period 2016-2018 (OMNI 5-min data)
+ * Coefficients are produced by scripts/train-probabilistic-long.mjs (version 3.0.0):
+ *   - training period 2001-2019, validation 2020-2021 (threshold selection only),
+ *     chronological test period 2022-2024 (5-min data; 2001-2018 OMNI, 2019-2024 ACE/Kyoto)
  *   - onsets from Newell & Gjerloev (2011) criteria on 1-min AL
  *   - target: onset within the next 60 minutes
  * The earlier model (version 1.0.0, training 2001, test 2002) is reproduced by

@@ -27,7 +27,7 @@
  *   - AL is averaged into the same 5-minute bins (mean of 5 one-minute values).
  *   - WINDMI: nominal parameters (Mays et al. 2009), rectified v*Bs coupling,
  *     lambda_AL = 3275 A/nT; metrics after 12 h spin-up vs observed AL.
- *   - Probabilistic model v2.0.0: same 10 features and coefficients as the
+ *   - Probabilistic model v3.0.0: same 10 features and coefficients as the
  *     live app; onset target from the Newell & Gjerloev (2011) criteria on
  *     1-min AL (onset in the next 60 min). Alert threshold 0.5.
  *
@@ -841,7 +841,7 @@ async function main() {
       probabilistic: `Wahrscheinlichkeitsmodell ${PROB_MODEL.version} (unverändert), Schwelle 0,5, Onsets nach Newell & Gjerloev (2011) aus 1-min-AL; label = Onset in den nächsten 60 min.`,
       solarWind: "ACE 1-min (L1) + (1,5e9 m − 10 R_E)/v, 5-min-Mittel; keine OMNI-Korrektur.",
       caveat:
-        "Echtzeitdaten (vorläufig); ACE statt OMNI, Zeitverschiebung genähert. Die Stürme liegen außerhalb des Trainingszeitraums 2001–2013. Bei schwachen Stürmen (G1, G2) ist die AL-Schwankung im Fenster klein; ARV und Korrelation sind deshalb weniger stabil als bei starken Stürmen.",
+        "Echtzeitdaten (vorläufig); ACE statt OMNI, Zeitverschiebung genähert. Die Stürme liegen außerhalb des Trainingszeitraums 2001–2019; die Stürme 2023–2024 fallen in den Testzeitraum 2022–2024, die von 2025–2026 liegen danach. Bei schwachen Stürmen (G1, G2) ist die AL-Schwankung im Fenster klein; ARV und Korrelation sind deshalb weniger stabil als bei starken Stürmen.",
     },
     skipped,
     aliases,

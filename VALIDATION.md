@@ -1,22 +1,31 @@
 # Prüfung der Live-Vorhersage gegen SML-/AL-Daten, NOAA OVATION und Satellitengrenzen
 
 Diese Datei dokumentiert die Prüfung des Wahrscheinlichkeitsmodells, des Polarlicht-Ovals und
-der Live-Datenquellen. **Aktueller Stand:** Das Wahrscheinlichkeitsmodell hat Version 2.0.0
-(Training 2001–2013, Validierung 2014–2015 nur zur Schwellenwahl, Test 2016–2018; Abschnitt
+der Live-Datenquellen. **Aktueller Stand:** Das Wahrscheinlichkeitsmodell hat Version 3.0.0
+(Training 2001–2019, Validierung 2020–2021 nur zur Schwellenwahl, Test 2022–2024; Abschnitt
 „Aktuelles Modell“). Das Oval wurde an allen 734 Tagen mit gültigen IMAGE-FUV-WIC-Grenzen
 geprüft (Abschnitt „Oval gegen IMAGE FUV WIC: alle verfügbaren Tage“). Die Live-Vorhersage wird
-im Betrieb protokolliert und täglich ausgewertet (Abschnitt „Operative Prüfung“). Neu ist außerdem
-eine Ground-Substurmerkennung mit einem Ring aus Magnetometern auf einem Breitengrad
-(Abschnitt „Bodenbasierte Substurmerkennung mit einem Breitengrad-Ring“). Die späteren
-Abschnitte zum Rücktest 2002–2004 und zur 7-Tage-Oval-Stichprobe beschreiben das frühere Modell
-(Version 1.0.0, Training 2001) und bleiben als frühere Prüfung erhalten.
+im Betrieb protokolliert und täglich ausgewertet (Abschnitt „Operative Prüfung“). Außerdem gibt
+es eine Ground-Substurmerkennung mit einem Ring aus Magnetometern auf einem Breitengrad
+(Abschnitt „Bodenbasierte Substurmerkennung mit einem Breitengrad-Ring“). Die Abschnitte zu
+Version 2.0.0 (Training 2001–2013, Test 2016–2018), zum Rücktest 2002–2004 und zur
+7-Tage-Oval-Stichprobe beschreiben frühere Modelle (Version 1.0.0 und 2.0.0) und bleiben als
+frühere Prüfung erhalten.
 
 **Überblick aktuelle Zahlen (Schwelle 0,5):**
 
-- Modell Version 2.0.0, Test 2016–2018 (315 501 Schritte, Basisrate 14,8 %): ROC-AUC 0,840 (AL)
-  bzw. 0,822 (SML); Brier 0,0997 (AL); 31,7 % der AL-Onsets und 29,3 % der SML-Onsets erkannt;
-  0,21 (AL) bzw. 0,17 (SML) Fehlalarm-Episoden pro Tag; Median-Vorlaufzeit 56 min.
-- Schwellen 0,2–0,6: 74,4 % bis 21,5 % erkannte AL-Onsets, 0,67 bis 0,13 Fehlalarme pro Tag.
+- Modell Version 3.0.0, Test 2022–2024 (315 420 Schritte, Basisrate 13,7 % AL / 14,2 % SML):
+  ROC-AUC 0,802 (AL) bzw. 0,803 (SML); Brier 0,0998 (AL); 27,1 % der AL-Onsets und 28,2 % der
+  SML-Onsets erkannt; 0,148 (AL) bzw. 0,151 (SML) Fehlalarm-Episoden pro Tag; Median-Vorlaufzeit
+  56 min. Auf denselben Testjahren erreicht Version 2.0.0 AUC 0,799 (AL), 25,5 % erkannte
+  AL-Onsets und 0,129 Fehlalarme pro Tag.
+- Schwellen 0,2–0,6 (Version 3.0.0): 61,1 % bis 21,0 % erkannte AL-Onsets, 0,62 bis 0,095
+  Fehlalarme pro Tag.
+- Daten 2019–2024: CDAWeb war nicht erreichbar; Solarwind aus ACE-Echtzeitdaten, AL aus WDC
+  Kyoto (Näherung, siehe „Aktuelles Modell“).
+- Frühere Version 2.0.0, Test 2016–2018 (315 501 Schritte, Basisrate 14,8 %): ROC-AUC 0,840
+  (AL) bzw. 0,822 (SML); Brier 0,0997 (AL); 31,7 % der AL-Onsets und 29,3 % der SML-Onsets
+  erkannt; 0,21 (AL) bzw. 0,17 (SML) Fehlalarm-Episoden pro Tag; Median-Vorlaufzeit 56 min.
 - Oval gegen IMAGE FUV WIC an 734 Tagen (1 539 677 Sektoren): äquatorwärts −5,1° (MAE 5,3°),
   polwärts +1,4° (MAE 2,9°), Breite +6,6°; gegen die diffuse Modellgrenze (m = 2) äquatorwärts
   −1,9° (MAE 2,9°).
@@ -31,15 +40,127 @@ Abschnitte zum Rücktest 2002–2004 und zur 7-Tage-Oval-Stichprobe beschreiben 
 - Gegenprobe Stürme G1–G5 2023–2026 (179 Stürme ab Kp 5−, nach Stufe): WINDMI am
   zuverlässigsten bei G2/G3 (Median-ARV 0,83/0,82, Median-r 0,68/0,66, ARV ≤ 1 bei 67 %/72 %),
   bei G1 schwächer (Median-ARV 0,98, 52 %), bei G4/G5 unzuverlässig (G4 Median 0,83 mit
-  Ausreißern bis 2,67; G5 5,28, Mai 2024 −6089 statt −3338 nT). Wahrscheinlichkeitsmodell:
-  Median-AUC 0,72–0,77 bei G1–G4 (je Sturm 0,44–0,96), Trefferquote Median 29–55 %, Alarmzeit
-  Median 3–15 h (G1–G4) und 52 h (G5). Abschnitt „Gegenprobe: Stürme G1–G5 (2023–2026)“.
+  Ausreißern bis 2,67; G5 5,28, Mai 2024 −6089 statt −3338 nT). Wahrscheinlichkeitsmodell
+  (Version 3.0.0): Median-AUC 0,72–0,77 bei G1–G4 (je Sturm 0,45–0,96), Trefferquote Median
+  30–59 %, Alarmzeit Median 3–15 h (G1–G4) und 53 h (G5). Abschnitt „Gegenprobe: Stürme G1–G5
+  (2023–2026)“.
 
-## Aktuelles Modell (Version 2.0.0): Training 2001–2013, Test 2016–2018
+## Aktuelles Modell (Version 3.0.0): Training 2001–2019, Test 2022–2024
 
-Das Wahrscheinlichkeitsmodell wurde mit denselben 10 Solarwind-Merkmalen und derselben
-logistischen Regression wie bisher, aber auf 13 Jahren trainiert. Die zeitliche Trennung ist
-streng:
+Version 3.0.0 nutzt dieselben 10 Solarwind-Merkmale und dieselbe logistische Regression wie
+Version 2.0.0, ist aber auf 19 Jahre (Sonnenzyklen 23 und 24) trainiert. Die zeitliche Trennung
+bleibt streng:
+
+- **Training:** 2001–2019 (1 997 503 5-Minuten-Beispiele, Basisrate 13,24 %).
+- **Validierung:** 2020–2021 (210 434 Beispiele, Basisrate 9,36 %) nur zur Wahl der Schwelle
+  für gleiches Alarmvolumen; keine Anpassung der Gewichte.
+- **Test:** 2022–2024 (315 420 Beispiele, Basisrate 13,70 % AL / 14,16 % SML) außerhalb des
+  Trainings; auch die SML-Onset-Liste von SuperMAG wird als zweite Zielgröße ausgewertet.
+- **Entscheidung:** Version 3.0.0 ersetzt Version 2.0.0, weil sie auf dem Test nicht schlechter
+  ist (Regel im Skript: ROC-AUC höchstens 0,005 niedriger, Trefferquote auf Onset-Ebene
+  höchstens 2 Prozentpunkte niedriger, jeweils AL bei Schwelle 0,5). Gemessen: AUC-Differenz
+  +0,0023, Trefferquoten-Differenz +1,57 Prozentpunkte.
+- **Daten:** 2001–2018 aus OMNI (NASA CDAWeb HAPI: OMNI_HRO_5MIN und OMNI_HRO_1MIN). CDAWeb war
+  am 19.12.2026 aus der Arbeitsumgebung nicht erreichbar. Für 2019–2024 wurde der Solarwind
+  deshalb aus ACE-1-Minuten-Echtzeitdaten gebaut (NOAA-SWPC-Archiv über NASA Solarsoft, jede
+  Minute mit `(1,5·10⁹ m − 10 R_E)/v` auf Erde verschoben, 5-Minuten-Mittel, Lücken ≤ 30 min
+  vorwärts gefüllt); AL für 2019–2024 stammt aus WDC Kyoto HAPI `min_ae` (1-min, vorläufig,
+  praktisch vollständig). Die SuperMAG-Onset-Listen (Newell & Gjerloev 2011) liegen für
+  2001–2024 vor. Mit ACE-Daten belegte 5-Minuten-Bins: 2019 92,8 %, 2020 86,9 %, 2021 85,8 %,
+  2022 83,2 %, 2023 86,4 %, 2024 90,6 %. Die Mischung aus OMNI (bis 2018) und ACE/Kyoto (ab
+  2019) sowie die genäherte Zeitverschiebung auf Erde statt auf die Magnetopause sind eine
+  Einschränkung; die Ergebnisse sind deshalb eine Näherung. Skript:
+  `scripts/fetch-omni-ace.mts`.
+
+**Gewichte (standardisierte Merkmale) und Bias (Version 3.0.0):**
+
+| Merkmal | Gewicht |
+| --- | ---: |
+| newell_30 | +0,2274 |
+| newell_60 | −0,0828 |
+| newell_120 | −0,1133 |
+| newell_240 | +0,1582 |
+| bz_south_60 | +0,7916 |
+| bz_south_180 | −0,0845 |
+| v_60 | +0,9422 |
+| logn_60 | +0,3304 |
+| newell_trend | +0,0835 |
+| bt_60 | −0,0132 |
+| Bias | −2,3447 |
+
+Die Vorzeichen sind wie bei Version 2.0.0 physikalisch plausibel: Südwärts gerichtetes IMF,
+hohe Geschwindigkeit und hohe Dichte erhöhen die Wahrscheinlichkeit.
+
+**Test 2022–2024 gesamt, Schwelle 0,5 (Version 3.0.0 gegen 2.0.0):**
+
+| Modell | Liste | AUC | Brier | TPR | FPR | Präzision | TSS | erkannte Onsets | Fehlalarm-Episoden/Tag | Vorlaufzeit Median |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3.0.0 (Training 2001–2019) | AL | 0,8015 | 0,0998 | 17,2 % | 1,80 % | 60,2 % | 0,154 | 27,1 % (1070/3948) | 0,148 | 56 min |
+| 3.0.0 (Training 2001–2019) | SML | 0,8030 | 0,1026 | 16,6 % | 1,81 % | 60,3 % | 0,148 | 28,2 % (1254/4448) | 0,151 | 56 min |
+| 2.0.0 (Training 2001–2013) | AL | 0,7992 | 0,1003 | 16,2 % | 1,68 % | 60,5 % | 0,145 | 25,5 % (1008/3948) | 0,129 | 56 min |
+| 2.0.0 (Training 2001–2013) | SML | 0,8008 | 0,1033 | 15,8 % | 1,68 % | 60,7 % | 0,141 | 26,5 % (1179/4448) | 0,134 | 56 min |
+
+Bei fester Schwelle 0,5 warnt Version 3.0.0 etwas häufiger (1 026,2 h gegenüber 966,2 h), erkennt
+dadurch mehr Onsets und erzeugt etwas mehr Fehlalarm-Episoden. Die Rangordnungsgüte (AUC) ist
+leicht höher, der Brier-Score etwas besser.
+
+**Gleiches Alarmvolumen:** Die Schwelle von Version 3.0.0 wurde auf den Validierungsjahren
+2020–2021 so gewählt, dass sie dieselbe Zahl Alarm-Schritte erzeugt wie Version 2.0.0 bei
+Schwelle 0,5. Sie liegt bei 0,5160 und wurde unverändert auf den Test angewandt:
+
+| Vergleich bei gleichem Alarmvolumen (Test 2022–2024) | 2.0.0 (Schwelle 0,5) | 3.0.0 (Schwelle 0,5160) |
+| --- | ---: | ---: |
+| Erkannte AL-Onsets | 25,5 % (1008/3948) | 26,0 % (1028/3948) |
+| Erkannte SML-Onsets | 26,5 % (1179/4448) | 27,1 % (1206/4448) |
+| Fehlalarm-Episoden/Tag AL | 0,129 | 0,136 |
+| Fehlalarm-Episoden/Tag SML | 0,134 | 0,138 |
+| Brier AL | 0,1003 | 0,0998 |
+| Vorlaufzeit Median | 56 min | 56 min |
+
+Bei gleichem Alarmvolumen erkennt Version 3.0.0 etwas mehr Onsets und hat einen leicht
+besseren Brier-Score; die Fehlalarm-Episoden pro Tag sind fast gleich. Der Unterschied ist klein.
+
+**Ergebnis je Testjahr (Version 3.0.0, Schwelle 0,5, AL / SML):**
+
+| Jahr | AUC AL | AUC SML | Basisrate AL | erkannte AL-Onsets | erkannte SML-Onsets | Fehlalarm-Episoden/Tag AL |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2022 | 0,790 | 0,784 | 15,4 % | 27,4 % (405/1481) | 26,4 % (474/1793) | 0,137 |
+| 2023 | 0,792 | 0,793 | 14,3 % | 24,6 % (339/1379) | 26,8 % (404/1506) | 0,206 |
+| 2024 | 0,819 | 0,827 | 11,4 % | 30,0 % (326/1088) | 32,8 % (376/1148) | 0,101 |
+
+Die Einzeljahre schwanken weniger als bei Version 2.0.0; 2024 war ruhiger (niedrigere Basisrate).
+
+**Schwellenabhängigkeit (Test 2022–2024 gesamt, Version 3.0.0):**
+
+| Schwelle | TPR AL | FPR AL | Präzision AL | erkannte AL-Onsets | Fehlalarme/Tag AL | TPR SML | FPR SML | erkannte SML-Onsets | Fehlalarme/Tag SML | Vorlaufzeit Median |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0,2 | 44,5 % | 9,63 % | 42,3 % | 61,1 % | 0,620 | 44,6 % | 9,43 % | 62,3 % | 0,600 | 57 min |
+| 0,3 | 31,2 % | 5,12 % | 49,2 % | 45,7 % | 0,410 | 31,0 % | 5,03 % | 47,6 % | 0,372 | 57 min |
+| 0,4 | 23,1 % | 2,97 % | 55,2 % | 35,6 % | 0,260 | 22,5 % | 2,95 % | 36,6 % | 0,256 | 56 min |
+| 0,5 | 17,2 % | 1,80 % | 60,2 % | 27,1 % | 0,148 | 16,6 % | 1,81 % | 28,2 % | 0,151 | 56 min |
+| 0,6 | 12,9 % | 1,13 % | 64,5 % | 21,0 % | 0,095 | 12,5 % | 1,13 % | 21,9 % | 0,090 | 56 min |
+
+**Validierung 2020–2021 (nur Schwellenwahl, Schwelle 0,5):** AL AUC 0,818, Brier 0,0739,
+12,2 % der Onsets erkannt, 0,077 Fehlalarm-Episoden pro Tag; SML AUC 0,808, 11,6 % erkannt,
+0,057 Fehlalarm-Episoden pro Tag. Version 2.0.0 erreicht dort AL AUC 0,816 und 11,4 %.
+
+**Reproduktion:**
+
+```bash
+# CDAWeb war nicht erreichbar: 2019-2024 aus ACE und Kyoto bauen
+node --experimental-strip-types scripts/fetch-omni-ace.mts /tmp/omni 2019-2024
+WRITE_MODEL=1 node scripts/train-probabilistic-long.mjs /tmp/omni
+```
+
+Das Training schreibt `src/lib/probabilistic-model.json` und `public/data/validation-model.json`
+(Laufzeit etwa 4 Minuten). Es braucht `omni_YYYY.csv`, `al1m_YYYY.csv` und
+`sml_newell_YYYY.txt` für 2001–2024 in `/tmp/omni`.
+
+## Frühere Version 2.0.0 (Training 2001–2013, Test 2016–2018)
+
+Die folgenden Zahlen dokumentieren Version 2.0.0, die bis Dezember 2026 im Einsatz war. Sie
+wurden mit denselben 10 Solarwind-Merkmalen und derselben logistischen Regression wie bisher,
+aber auf 13 Jahren trainiert. Die zeitliche Trennung ist streng:
 
 - **Training:** 2001–2013 (1 366 787 5-Minuten-Beispiele, Basisrate 13,18 %; OMNI 5-min,
   Onsets aus 1-min-AL nach Newell & Gjerloev 2011).
@@ -268,8 +389,8 @@ Trainingszeitraums (2002–2004). Gemessen werden Trefferquote, Fehlalarme und V
 zwei unabhängige Onset-Listen: AL (WDC Kyoto über OMNI) und SML (SuperMAG). Dazu kommen zwei
 Abgleiche des Polarlicht-Ovals: live gegen NOAA OVATION und an sieben Tagen (2000–2002) gegen
 Satellitengrenzen von IMAGE FUV (eigene Abschnitte unten). Die folgenden Zahlen gelten für das
-frühere Modell mit Training nur auf 2001; das aktuelle Modell (Version 2.0.0) wurde auf
-2016–2018 geprüft (Abschnitt oben).
+frühere Modell mit Training nur auf 2001; das aktuelle Modell (Version 3.0.0) wurde auf
+2022–2024 geprüft (Abschnitt oben).
 
 **Kurzfassung (Schwelle 0,5, 2002–2004):**
 
@@ -841,7 +962,7 @@ beobachtetes AL). Der aktive Fall hat nur 9 gültige Sektoren, der ruhige Fall 1
   (die Karte „Substurm-Onset in den nächsten 60 min“). Der WINDMI-Modell-AL ist ein Nowcast und
   nicht Teil dieser Trefferquoten; seine GEM-Reproduktion ist separat dokumentiert (README).
 - **Training nur 2001 (Modell v1.0.0).** Diese Einschränkung gilt für das frühere Modell. Das
-  aktuelle Modell (v2.0.0) ist auf 2001–2013 trainiert und auf 2016–2018 geprüft; auch dort
+  aktuelle Modell (v3.0.0) ist auf 2001–2019 trainiert und auf 2022–2024 geprüft; auch dort
   schwankt die Güte mit der Aktivität und den Einzeljahren (siehe oben).
 - **Schwellen nicht optimiert.** 0,5 war bereits die dokumentierte Schwelle. Die Tabellen zeigen
   den Kompromiss: tiefere Schwellen erkennen mehr Onsets, erzeugen aber deutlich mehr Fehlalarme.
@@ -1308,11 +1429,13 @@ Korrelation je Monat 0,68–0,79.
 
 ## Gegenprobe: Stürme G1–G5 (2023–2026)
 
-Das Wahrscheinlichkeitsmodell (2.0.0) wurde auf 2001–2013 trainiert und auf 2016–2018
-getestet. Die Jahre mit den stärksten Stürmen dieses Zeitraums sind nur schwach vertreten.
-Deshalb prüft eine Gegenprobe die Stürme aus dem aktuellen Sonnenzyklus (2023 bis
-Dezember 2026), ohne WINDMI oder das Wahrscheinlichkeitsmodell zu verändern. Sie umfasst
-alle Stürme ab Stufe G1 und ist nach Stufe getrennt, um zu sehen, wo die Modelle
+Das Wahrscheinlichkeitsmodell (Version 3.0.0) wurde auf 2001–2019 trainiert und auf
+2022–2024 getestet. Die Stürme 2023–2024 liegen im Testzeitraum, die von 2025–2026 danach;
+alle liegen außerhalb des Trainingszeitraums 2001–2019. Für 2019–2024 nutzt Version 3.0.0
+ACE-Sonnenwind und Kyoto-AL, also dieselbe Datenart wie die Gegenprobe. Die Gegenprobe ist
+deshalb keine unabhängige Validierung. Sie prüft die Stürme aus dem aktuellen Sonnenzyklus
+(2023 bis Dezember 2026), ohne WINDMI oder das Wahrscheinlichkeitsmodell zu verändern. Sie
+umfasst alle Stürme ab Stufe G1 und ist nach Stufe getrennt, um zu sehen, wo die Modelle
 zuverlässig arbeiten. Sie ist als eigene Seiten in der App abgebildet: `/sturm` mit einer
 Übersicht (Summentabelle je Stufe, Tabelle je Stufe) und `/sturm/<slug>` je Sturm (Link im
 Kopf der App und im Tab „Prüfung“).
@@ -1364,43 +1487,44 @@ Kopf der App und im Tab „Prüfung“).
   λ_AL = 3275 A/nT, Start aus dem Ruhezustand am Fensterbeginn; Kennzahlen nach 12 h
   Einschwingzeit gegen das beobachtete AL (ARV = mittlerer quadratischer Fehler durch
   AL-Varianz, Korrelation, RMSE, Minimum).
-- **Wahrscheinlichkeitsmodell 2.0.0:** unverändert, 10 Merkmale aus den jeweils letzten 4 h,
-  5-Minuten-Raster. Zielgröße: AL-Onset innerhalb der nächsten 60 min. Alarm bei
-  Wahrscheinlichkeit ≥ 0,5; Trefferquote auf Onset-Ebene (Alarm in den 60 min davor),
+- **Wahrscheinlichkeitsmodell 3.0.0:** unverändert für diese Gegenprobe, 10 Merkmale aus den
+  jeweils letzten 4 h, 5-Minuten-Raster. Zielgröße: AL-Onset innerhalb der nächsten 60 min.
+  Alarm bei Wahrscheinlichkeit ≥ 0,5; Trefferquote auf Onset-Ebene (Alarm in den 60 min davor),
   Fehlalarm-Episoden pro Tag, Alarmstunden, ROC-AUC, Brier-Score.
 
 **Ergebnis nach Stufe (179 Stürme):**
 
 | Stufe | Stürme | Kp max | Median ARV | ARV ≤ 1 | Median r | Median AUC | Median Brier | Median Onsets erkannt | Median Basisrate | Median Alarm-h | Median Fehlalarm/Tag |
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| G5 | 1 | 9 | 5,28 | 0/1 (0 %) | 0,46 | 0,862 | 0,175 | 94 % | 52 % | 52,3 | 0,00 |
-| G4 | 11 | 8− bis 9− | 0,83 | 6/11 (55 %) | 0,64 | 0,755 | 0,220 | 55 % | 37 % | 14,7 | 0,00 |
-| G3 | 18 | 7− bis 7+ | 0,82 | 13/18 (72 %) | 0,66 | 0,769 | 0,212 | 50 % | 38 % | 10,7 | 0,00 |
-| G2 | 43 | 6− bis 6+ | 0,83 | 29/43 (67 %) | 0,68 | 0,748 | 0,202 | 46 % | 31 % | 6,8 | 0,44 |
-| G1 | 106 | 5− bis 5+ | 0,98 | 55/106 (52 %) | 0,67 | 0,720 | 0,197 | 29 % | 31 % | 3,1 | 0,00 |
-| alle | 179 | 5− bis 9 | 0,91 | 103/179 (58 %) | 0,67 | 0,738 | 0,202 | 39 % | 33 % | 4,5 | 0,00 |
+| G5 | 1 | 9 | 5,28 | 0/1 (0 %) | 0,46 | 0,861 | 0,179 | 94 % | 52 % | 52,7 | 0,00 |
+| G4 | 11 | 8− bis 9− | 0,83 | 6/11 (55 %) | 0,64 | 0,754 | 0,223 | 59 % | 37 % | 14,7 | 0,00 |
+| G3 | 18 | 7− bis 7+ | 0,82 | 13/18 (72 %) | 0,66 | 0,769 | 0,212 | 50 % | 38 % | 10,8 | 0,00 |
+| G2 | 43 | 6− bis 6+ | 0,83 | 29/43 (67 %) | 0,68 | 0,746 | 0,199 | 46 % | 31 % | 6,7 | 0,49 |
+| G1 | 106 | 5− bis 5+ | 0,98 | 55/106 (52 %) | 0,67 | 0,722 | 0,195 | 30 % | 31 % | 3,3 | 0,00 |
+| alle | 179 | 5− bis 9 | 0,91 | 103/179 (58 %) | 0,67 | 0,739 | 0,198 | 41 % | 33 % | 4,7 | 0,00 |
 
-Median je Stufe. Spannen über alle Stürme: ARV 0,20 bis 5,28; r 0,12 bis 0,91; AUC je Sturm
-0,44 bis 0,96; Brier 0,058 bis 0,413; Basisrate 6,7 % bis 70,1 %; Onsets erkannt 0 % bis
-100 %; Alarmzeit 0 bis 53 h; Fehlalarme 0 bis 2,61 pro Tag. 19 Stürme (überwiegend G1)
-erreichen 0 % erkannte Onsets. Bei 7 Stürmen liegt die AUC unter 0,5 (6 G1, 1 G4).
+Median je Stufe (Wahrscheinlichkeitsmodell 3.0.0). Spannen über alle Stürme: ARV 0,20 bis
+5,28; r 0,12 bis 0,91; AUC je Sturm 0,45 bis 0,96; Brier 0,057 bis 0,408; Basisrate 6,7 % bis
+70,1 %; Onsets erkannt 0 % bis 100 %; Alarmzeit 0 bis 55,9 h; Fehlalarme 0 bis 2,93 pro Tag.
+19 Stürme (überwiegend G1) erreichen 0 % erkannte Onsets. Bei 6 Stürmen liegt die AUC unter
+0,5 (5 G1, 1 G4: 24.03.2024).
 
 **G4/G5 im Einzelnen (12 Stürme):**
 
 | Sturm (UTC) | Stufe | Kp max | Dst min | AL min beob. | AL min Modell | ARV | r | AUC | Brier | Onsets erkannt | Alarm-h | Fehlalarm/Tag |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 23.–24.03.2023 | G4 | 8 | −163 | −1641 | −1129 | 0,67 | 0,67 | 0,725 | 0,284 | 48,6 % (17/35) | 11,9 | 0,00 |
-| 23.–24.04.2023 | G4 | 8+ | −213 | −1675 | −2568 | 2,26 | 0,36 | 0,824 | 0,179 | 40,6 % (13/32) | 7,9 | 0,00 |
-| 24.–25.03.2024 | G4 | 8+ | −128 | −2549 | −1817 | 1,04 | 0,56 | 0,478 | 0,274 | 54,5 % (12/22) | 23,1 | 2,61 |
-| 10.–12.05.2024 | G5 | 9 | −406 | −3338 | −6089 | 5,28 | 0,46 | 0,862 | 0,176 | 94,0 % (47/50) | 52,3 | 0,00 |
-| 28.06.2024 | G4 | 8− | −107 | −1191 | −1014 | 0,67 | 0,82 | 0,815 | 0,220 | 36,8 % (7/19) | 4,7 | 0,00 |
-| 11.–13.08.2024 | G4 | 8 | −188 | −1377 | −1377 | 0,56 | 0,73 | 0,875 | 0,127 | 65,4 % (17/26) | 14,7 | 0,00 |
-| 10.–11.10.2024 | G4 | 9− | −333 | −3226 | −3972 | 2,67 | 0,46 | 0,850 | 0,147 | 68,8 % (22/32) | 17,9 | 0,00 |
-| 01.01.2025 | G4 | 8 | −212 | −2013 | −1496 | 1,53 | 0,20 | 0,748 | 0,245 | 16,7 % (5/30) | 5,7 | 0,00 |
-| 15.–17.04.2025 | G4 | 8− | −138 | −1186 | −1014 | 0,68 | 0,66 | 0,564 | 0,147 | 23,8 % (5/21) | 4,3 | 0,69 |
-| 01.–03.06.2025 | G4 | 8− | −119 | −1930 | −1169 | 0,83 | 0,64 | 0,706 | 0,238 | 76,1 % (51/67) | 51,0 | 0,70 |
-| 12.–13.11.2025 | G4 | 9− | −217 | −3328 | −2662 | 0,83 | 0,66 | 0,848 | 0,161 | 56,1 % (23/41) | 18,3 | 0,00 |
-| 19.–21.01.2026 | G4 | 9− | −236 | −3498 | −2432 | 1,06 | 0,53 | 0,755 | 0,241 | 57,4 % (35/61) | 29,8 | 0,00 |
+| 23.–24.03.2023 | G4 | 8 | −163 | −1641 | −1129 | 0,67 | 0,67 | 0,726 | 0,280 | 48,6 % (17/35) | 12,3 | 0,00 |
+| 23.–24.04.2023 | G4 | 8+ | −213 | −1675 | −2568 | 2,26 | 0,36 | 0,822 | 0,179 | 40,6 % (13/32) | 7,9 | 0,00 |
+| 24.–25.03.2024 | G4 | 8+ | −128 | −2549 | −1817 | 1,04 | 0,56 | 0,480 | 0,276 | 59,1 % (13/22) | 23,3 | 2,18 |
+| 10.–12.05.2024 | G5 | 9 | −406 | −3338 | −6089 | 5,28 | 0,46 | 0,861 | 0,180 | 94,0 % (47/50) | 52,7 | 0,00 |
+| 28.06.2024 | G4 | 8− | −107 | −1191 | −1014 | 0,67 | 0,82 | 0,813 | 0,223 | 42,1 % (8/19) | 4,5 | 0,00 |
+| 11.–13.08.2024 | G4 | 8 | −188 | −1377 | −1377 | 0,56 | 0,73 | 0,873 | 0,128 | 65,4 % (17/26) | 14,7 | 0,00 |
+| 10.–11.10.2024 | G4 | 9− | −333 | −3226 | −3972 | 2,67 | 0,46 | 0,850 | 0,145 | 68,8 % (22/32) | 17,9 | 0,00 |
+| 01.01.2025 | G4 | 8 | −212 | −2013 | −1496 | 1,53 | 0,20 | 0,745 | 0,244 | 16,7 % (5/30) | 6,0 | 0,00 |
+| 15.–17.04.2025 | G4 | 8− | −138 | −1186 | −1014 | 0,68 | 0,66 | 0,566 | 0,147 | 23,8 % (5/21) | 4,3 | 0,69 |
+| 01.–03.06.2025 | G4 | 8− | −119 | −1930 | −1169 | 0,83 | 0,64 | 0,706 | 0,238 | 77,6 % (52/67) | 52,8 | 0,47 |
+| 12.–13.11.2025 | G4 | 9− | −217 | −3328 | −2662 | 0,83 | 0,66 | 0,849 | 0,158 | 61,0 % (25/41) | 19,5 | 0,00 |
+| 19.–21.01.2026 | G4 | 9− | −236 | −3498 | −2432 | 1,06 | 0,53 | 0,754 | 0,239 | 59,0 % (36/61) | 30,1 | 0,00 |
 
 AL, Dst in nT. Dst aus Kyoto-Stundenwerten (vorläufig). Alle 179 Stürme stehen mit Zeitreihen
 unter `/sturm`.
@@ -1423,23 +1547,28 @@ unter `/sturm`.
   vom Sturm im Oktober 2000; für extreme Stürme ist WINDMI nicht validiert. Über alle Stufen
   bleibt die Modellspitze bei 170 von 179 Stürmen flacher als beobachtet; nur bei 9 Stürmen
   (1 G1, 1 G2, 4 G3, 2 G4, 1 G5) ist sie tiefer.
-- **Wahrscheinlichkeitsmodell: Rangordnung stabil, Schwelle wirkt je Stufe verschieden.**
-  Der Median-AUC liegt bei G1 bis G4 nahe beieinander (0,72 bis 0,77), bei G5 bei 0,86. Je
-  Sturm schwankt die AUC aber von 0,44 bis 0,96 (unter 0,5 bei 7 von 179 Stürmen). Der
-  Median-Brier-Score liegt bei G1 bis G4 zwischen 0,197 und 0,220. Die Trefferquote steigt
-  von 29 % (G1) auf 55 % (G4) und 94 % (G5), weil auch die Basisrate von 31 % auf 37 % und
-  52 % zunimmt. Gleichzeitig wächst die Median-Alarmzeit von 3,1 h (G1) über 6,8 h (G2),
-  10,7 h (G3) und 14,7 h (G4) auf 52,3 h (G5). Bei G1 und G2 ist die feste Schwelle 0,5 also
-  eher sparsam (wenige Alarme, niedrige Trefferquote), bei G3 bis G5 warnt das Modell einen
-  großen Teil des Fensters. Die Median-Fehlalarme pro Tag sind bei G1, G3, G4 und G5 0, bei
-  G2 0,44; der größte Wert ist 2,61 pro Tag (24.03.2024). In ruhigen Abschnitten vor und nach
-  der Hauptphase entstehen die meisten Fehlalarme. Onsets erkannt sind deshalb für sich
-  allein kein Maß für Zuverlässigkeit.
-- **Datenunsicherheit:** ACE-Echtzeitdaten und die genäherte Verschiebung auf Erde können
-  Zeitpunkte um einige Minuten verschieben; Kyoto-AL/Dst sind vorläufig. 4 G1-Stürme fehlen
-  wegen großer ACE-Lücken. Die Werte sind deshalb eine Gegenprobe, keine abschließende
-  Validierung gegen OMNI. Bei späterer Verfügbarkeit von OMNI 5-min kann der Lauf mit
-  derselben Methodik wiederholt werden.
+- **Wahrscheinlichkeitsmodell (Version 3.0.0): Rangordnung stabil, Schwelle wirkt je Stufe
+  verschieden.** Der Median-AUC liegt bei G1 bis G4 nahe beieinander (0,722 bis 0,769), bei
+  G5 bei 0,861. Je Sturm schwankt die AUC von 0,45 bis 0,96 (unter 0,5 bei 6 von 179 Stürmen:
+  5 G1, 1 G4). Der Median-Brier-Score liegt bei G1 bis G4 zwischen 0,195 und 0,223, bei G5
+  bei 0,179. Die Trefferquote steigt von 30 % (G1) über 46 % (G2), 50 % (G3) und 59 % (G4)
+  auf 94 % (G5), weil auch die Basisrate von 31 % auf 38 % und 52 % zunimmt. Gleichzeitig
+  wächst die Median-Alarmzeit von 3,3 h (G1) über 6,7 h (G2), 10,8 h (G3) und 14,7 h (G4)
+  auf 52,7 h (G5). Bei G1 und G2 ist die feste Schwelle 0,5 also eher sparsam, bei G3 bis G5
+  warnt das Modell einen großen Teil des Fensters. Die Median-Fehlalarme pro Tag sind bei G1,
+  G3, G4 und G5 0, bei G2 0,49; die größten Werte sind 2,93 pro Tag (G1) und 2,18 pro Tag
+  (24.03.2024). 19 Stürme (überwiegend G1) erreichen 0 % erkannte Onsets. Onsets erkannt sind
+  deshalb für sich allein kein Maß für Zuverlässigkeit. Mit Version 2.0.0 (Training
+  2001–2013) lagen die Median-AUC-Werte ähnlich (0,720 bis 0,769); die Trefferquoten und
+  Alarmzeiten ändern sich je Sturm leicht.
+- **Datenunsicherheit und Nähe zum Training:** ACE-Echtzeitdaten und die genäherte
+  Verschiebung auf Erde können Zeitpunkte um einige Minuten verschieben; Kyoto-AL/Dst sind
+  vorläufig. 4 G1-Stürme fehlen wegen großer ACE-Lücken. Die Stürme 2023–2024 fallen in den
+  Testzeitraum 2022–2024, die von 2025–2026 liegen danach; alle liegen außerhalb des
+  Trainingszeitraums 2001–2019. Version 3.0.0 nutzt für 2019–2024 ACE-Sonnenwind und
+  Kyoto-AL, also dieselbe Datenart wie die Gegenprobe. Die Werte sind deshalb eine
+  Gegenprobe, keine unabhängige Validierung gegen OMNI. Bei späterer Verfügbarkeit von OMNI
+  5-min kann der Lauf mit derselben Methodik wiederholt werden.
 
 **Reproduktion:**
 

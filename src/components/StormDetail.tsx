@@ -138,8 +138,8 @@ export default function StormDetail({ data }: { data: StormDetailData }) {
           </p>
           <h1>{data.title}</h1>
           <p className="subtitle">
-            {data.dateLabel} · Gegenprobe außerhalb des Trainingszeitraums (Modell 2.0.0, Training
-            2001–2013) · alle Zeiten in UTC
+            {data.dateLabel} · Gegenprobe außerhalb des Trainingszeitraums (Modell 3.0.0, Training
+            2001–2019) · alle Zeiten in UTC
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -278,7 +278,7 @@ export default function StormDetail({ data }: { data: StormDetailData }) {
           ]}
         />
         <p className="muted" style={{ marginTop: 8 }}>
-          Modell 2.0.0 unverändert; 10 Solarwind-Merkmale aus den jeweils letzten 4 h
+          Modell 3.0.0 unverändert; 10 Solarwind-Merkmale aus den jeweils letzten 4 h
           (5-min-Raster). Ein Alarm liegt vor, wenn die Wahrscheinlichkeit ≥ 0,5 ist. Zielgröße ist
           ein AL-Onset innerhalb der nächsten 60 min (Newell &amp; Gjerloev 2011).
         </p>
@@ -340,8 +340,9 @@ export default function StormDetail({ data }: { data: StormDetailData }) {
           </li>
           <li>
             <strong>Keine Trainingsanpassung:</strong> Weder WINDMI noch das Wahrscheinlichkeitsmodell
-            wurden für diese Stürme verändert. Die Stürme liegen außerhalb der getesteten Jahre
-            2016–2018; G4 und G5 sind deutlich stärker als die meisten Trainingsfälle.
+            wurden für diese Stürme verändert. Die Stürme liegen außerhalb des Trainingszeitraums
+            2001–2019; die Stürme 2023–2024 fallen in den Testzeitraum 2022–2024, die von
+            2025–2026 liegen danach. G4 und G5 sind deutlich stärker als die meisten Trainingsfälle.
           </li>
           <li>
             <strong>Einordnung der Stufe:</strong> Die Stufe folgt dem höchsten Kp im Sturm (GFZ).

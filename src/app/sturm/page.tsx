@@ -139,9 +139,10 @@ export default function StormsPage() {
       <div className="card" style={{ marginTop: 12 }}>
         <h3>Was diese Gegenprobe zeigt</h3>
         <p className="muted">
-          Das Wahrscheinlichkeitsmodell (Version 2.0.0) wurde auf 2001–2013 trainiert und auf
-          2016–2018 getestet. Die Gegenprobe prüft mit derselben Methode, wo die Modelle bei
-          schwachen, mäßigen, starken und extremen Stürmen brauchbare Werte liefern. Auswahl:{" "}
+          Das Wahrscheinlichkeitsmodell (Version 3.0.0) wurde auf 2001–2019 trainiert und auf
+          2022–2024 getestet. Die Gegenprobe prüft mit derselben Methode, wo die Modelle bei
+          schwachen, mäßigen, starken und extremen Stürmen brauchbare Werte liefern. Die Stürme
+          2023–2024 fallen in den Testzeitraum, die von 2025–2026 liegen danach. Auswahl:{" "}
           {storms.length} Stürme seit 2023 mit Kp ≥ 5− (GFZ Kp), also Stufe G1 bis G5 (
           {stats.map((s) => `${s.n}× ${s.level}`).join(", ")}
           {g5Count === 1 ? "; G5 ist der Sturm im Mai 2024" : ""}). Kp-Slots mit höchstens 12 h

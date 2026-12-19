@@ -3,9 +3,13 @@
  * substorm-onset model (solar-wind features only).
  *
  * Split (chronological, no shuffling):
- *   Training:   2001-2013 (13 years)
- *   Validation: 2014-2015 (only to choose the operating threshold)
- *   Test:       2016-2018 (out of sample)
+ *   Training:   2001-2019 (19 years, solar cycles 23 and 24)
+ *   Validation: 2020-2021 (only to choose the operating threshold)
+ *   Test:       2022-2024 (out of sample)
+ *
+ * Model version written with WRITE_MODEL=1: 3.0.0
+ * The previous model (version 2.0.0, training 2001-2013) is read from MODEL_OUT
+ * before it is overwritten and compared on the same test years 2022-2024.
  *
  * Features and onset definition are identical to the live model
  * (src/lib/probabilistic.ts, scripts/train-probabilistic.mjs, scripts/validate-live.mjs):
@@ -14,16 +18,19 @@
  *   - SuperMAG Newell & Gjerloev (2011) onset list (from SML) as second target
  *   - L2 logistic regression (l2 = 1e-3, lr = 0.5, 1500 epochs), standardized features
  *
- * Data (download from NASA CDAWeb HAPI and SuperMAG, see README), in DIR (/tmp/omni):
+ * Data, in DIR (/tmp/omni):
  *   omni_YYYY.csv        OMNI_HRO_5MIN  BY_GSM,BZ_GSM,flow_speed,Vx,proton_density,T,AL_INDEX
- *   al1m_YYYY.csv        OMNI_HRO_1MIN  AL_INDEX
+ *                        (2001-2018: NASA CDAWeb HAPI; 2019-2024: built from ACE 1-min
+ *                        real-time data with scripts/fetch-omni-ace.mts because CDAWeb was
+ *                        not reachable, shifted to Earth with (1.5e9 m - 10 R_E)/v)
+ *   al1m_YYYY.csv        OMNI_HRO_1MIN  AL_INDEX (2019-2024: WDC Kyoto min_ae)
  *   sml_newell_YYYY.txt  SuperMAG substorm list (Newell & Gjerloev 2011, list=newell)
  *
  * Run:
  *   node scripts/train-probabilistic-long.mjs /tmp/omni
  * Optional env:
  *   WRITE_MODEL=1   write src/lib/probabilistic-model.json if the new model is not worse
- *                   than the previous model on the 2016-2018 test set
+ *                   than the previous model on the 2022-2024 test set
  * Writes public/data/validation-model.json.
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -35,9 +42,9 @@ const VALIDATION_OUT = "public/data/validation-model.json";
 const WRITE_MODEL = process.env.WRITE_MODEL === "1";
 
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-const TRAIN_YEARS = range(2001, 2013);
-const VAL_YEARS = [2014, 2015];
-const TEST_YEARS = [2016, 2017, 2018];
+const TRAIN_YEARS = range(2001, 2019);
+const VAL_YEARS = [2020, 2021];
+const TEST_YEARS = [2022, 2023, 2024];
 const ALL_YEARS = [...TRAIN_YEARS, ...VAL_YEARS, ...TEST_YEARS];
 const THRESHOLDS = [0.2, 0.3, 0.4, 0.5, 0.6];
 const PRIMARY_THRESHOLD = 0.5;
@@ -476,7 +483,7 @@ for (const year of ALL_YEARS) {
   );
 }
 
-// ----- Train on 2001-2013 -----
+// ----- Train on 2001-2019 -----
 const trainSet = concatYears(TRAIN_YEARS, data);
 const valSet = concatYears(VAL_YEARS, data);
 const testSet = concatYears(TEST_YEARS, data);
@@ -509,7 +516,7 @@ for (let i = 0; i < trainSet.n; i++) {
   for (let k = 0; k < DIM; k++) Xs[off + k] = (trainSet.X[off + k] - mean[k]) / std[k];
 }
 const t0 = Date.now();
-console.log("training logistic regression (13 years,", EPOCHS, "epochs)...");
+console.log("training logistic regression (19 years,", EPOCHS, "epochs)...");
 const { w, b } = trainLogistic(Xs, trainSet.yAL, trainSet.n);
 console.log("trained in", ((Date.now() - t0) / 1000).toFixed(1), "s");
 Xs.fill(0); // release
@@ -534,7 +541,7 @@ const candidateTestScores = scoreSet(testSet, candidate);
 const previousValScores = scoreSet(valSet, previous);
 const previousTestScores = scoreSet(testSet, previous);
 
-// ----- Threshold selection on validation (2014-2015) only -----
+// ----- Threshold selection on validation (2020-2021) only -----
 // Equal alert volume: choose the candidate threshold that produces the same number
 // of alert samples on validation as the previous model at threshold 0.5.
 const targetValAlerts = previousValScores.reduce((a, p) => a + (p >= PRIMARY_THRESHOLD ? 1 : 0), 0);
@@ -644,10 +651,10 @@ const replaceModel = aucDiff >= -0.005 && hitDiff >= -0.02;
 console.log("weights:", Object.fromEntries(FEATURE_NAMES.map((n, i) => [n, +w[i].toFixed(4)])));
 console.log("bias:", +b.toFixed(4));
 console.log("matched threshold (validation):", matchedThreshold);
-console.log("CANDIDATE test 2016-2018 AL:", JSON.stringify(candidateTest.AL));
-console.log("CANDIDATE test 2016-2018 SML:", JSON.stringify(candidateTest.SML));
-console.log("PREVIOUS  test 2016-2018 AL:", JSON.stringify(previousTest.AL));
-console.log("PREVIOUS  test 2016-2018 SML:", JSON.stringify(previousTest.SML));
+console.log("CANDIDATE test 2022-2024 AL:", JSON.stringify(candidateTest.AL));
+console.log("CANDIDATE test 2022-2024 SML:", JSON.stringify(candidateTest.SML));
+console.log("PREVIOUS  test 2022-2024 AL:", JSON.stringify(previousTest.AL));
+console.log("PREVIOUS  test 2022-2024 SML:", JSON.stringify(previousTest.SML));
 console.log("CANDIDATE matched AL:", JSON.stringify(candidateTestMatched.AL));
 console.log("replace previous model:", replaceModel, { aucDiff: round(aucDiff, 4), hitDiff: round(hitDiff, 4) });
 
@@ -656,7 +663,9 @@ const modelInUse = replaceModel ? "long" : "previous";
 const validationOut = {
   generatedAt: new Date().toISOString(),
   description:
-    "Mehrjähriges Training und zeitgetrennte Prüfung des solarwind-basierten Wahrscheinlichkeitsmodells. Training 2001-2013, Validierung 2014-2015 nur zur Schwellenwahl, Test 2016-2018 außerhalb des Trainings.",
+    "Mehrjähriges Training und zeitgetrennte Prüfung des solarwind-basierten Wahrscheinlichkeitsmodells (Version 3.0.0). Training 2001-2019 (Sonnenzyklen 23 und 24), Validierung 2020-2021 nur zur Schwellenwahl, Test 2022-2024 außerhalb des Trainings.",
+  dataNote:
+    "2001-2018: NASA CDAWeb HAPI OMNI_HRO_5MIN/1MIN. 2019-2024: CDAWeb war nicht erreichbar; Solarwind aus ACE-1-min-Echtzeitdaten (NOAA SWPC Archiv über NASA Solarsoft), auf Erde verschoben mit (1,5e9 m - 10 R_E)/v und zu 5-min-Mitteln gemittelt; AL aus WDC Kyoto min_ae (1-min, vorläufig). SuperMAG-Onset-Listen 2001-2024 von SuperMAG.",
   modelInUse,
   primaryThreshold: PRIMARY_THRESHOLD,
   thresholds: THRESHOLDS,
@@ -676,13 +685,13 @@ const validationOut = {
     l2: 0.001,
     learningRate: 0.5,
     matchedThreshold:
-      "Schwelle des neuen Modells, die auf den Validierungsjahren 2014-2015 dieselbe Zahl von Alarm-Schritten erzeugt wie das bisherige Modell bei Schwelle 0,5.",
+      "Schwelle des neuen Modells, die auf den Validierungsjahren 2020-2021 dieselbe Zahl von Alarm-Schritten erzeugt wie das bisherige Modell bei Schwelle 0,5.",
   },
   candidate: {
     weights: Object.fromEntries(FEATURE_NAMES.map((n, i) => [n, +w[i].toPrecision(6)])),
     bias: +b.toPrecision(6),
     training: {
-      period: "2001-01-01 to 2013-12-31 (OMNI 5-min; onsets from OMNI 1-min AL)",
+      period: "2001-01-01 to 2019-12-31 (OMNI 5-min 2001-2018, ACE 5-min 2019; onsets from 1-min AL)",
       samples: trainSet.n,
       baseRate: round(trainSet.yAL.reduce((a, x) => a + x, 0) / trainSet.n),
     },
@@ -697,7 +706,7 @@ const validationOut = {
   },
   previousModel: {
     description:
-      "Bisheriges Modell (Training 2001, Prüfung 2002) auf denselben Testjahren 2016-2018.",
+      "Bisheriges Modell (Version 2.0.0, Training 2001-2013) auf denselben Testjahren 2022-2024.",
     training: prevRaw.training,
     validationOriginal: prevRaw.validation,
     validation: previousValidation,
@@ -716,7 +725,7 @@ const validationOut = {
   decision: {
     replaced: replaceModel,
     rule:
-      "Das neue Modell ersetzt das bisherige nur, wenn es auf den Testjahren 2016-2018 nicht deutlich schlechter ist (ROC-AUC höchstens 0,005 niedriger, Trefferquote auf Onset-Ebene höchstens 2 Prozentpunkte niedriger, jeweils AL, Schwelle 0,5).",
+      "Das neue Modell ersetzt das bisherige nur, wenn es auf den Testjahren 2022-2024 nicht deutlich schlechter ist (ROC-AUC höchstens 0,005 niedriger, Trefferquote auf Onset-Ebene höchstens 2 Prozentpunkte niedriger, jeweils AL, Schwelle 0,5).",
     aucDiffAl: round(aucDiff, 4),
     hitRateEventsAlDiff: round(hitDiff, 4),
   },
@@ -730,7 +739,7 @@ if (replaceModel && WRITE_MODEL) {
   const c = candidateTest;
   const trainN = trainSet.n;
   const newModel = {
-    version: "2.0.0",
+    version: "3.0.0",
     type: "logistic_regression",
     target: "substorm onset within 60 min",
     onsetDefinition: prevRaw.onsetDefinition,
@@ -742,12 +751,12 @@ if (replaceModel && WRITE_MODEL) {
     weights: candidate.weights.map((x) => +x.toPrecision(6)),
     bias: +candidate.bias.toPrecision(6),
     training: {
-      period: "2001-01-01 to 2013-12-31 (OMNI 5-min; onsets from OMNI 1-min AL)",
+      period: "2001-01-01 to 2019-12-31 (OMNI 5-min 2001-2018, ACE 5-min 2019; onsets from 1-min AL)",
       samples: trainN,
       baseRate: round(trainSet.yAL.reduce((a, x) => a + x, 0) / trainN),
     },
     validation: {
-      period: "2016-01-01 to 2018-12-31 (chronological hold-out)",
+      period: "2022-01-01 to 2024-12-31 (chronological hold-out)",
       n: c.AL.n,
       baseRate: c.AL.baseRate,
       auc: c.AL.auc,
@@ -768,7 +777,7 @@ if (replaceModel && WRITE_MODEL) {
       threshold: PRIMARY_THRESHOLD,
     },
     dataSource:
-      "NASA CDAWeb HAPI: OMNI_HRO_1MIN AL_INDEX, OMNI_HRO_5MIN BY_GSM/BZ_GSM/flow_speed/Vx/proton_density (2001-2018)",
+      "2001-2018: NASA CDAWeb HAPI OMNI_HRO_5MIN/1MIN; 2019-2024: ACE 1-min real-time (NOAA SWPC archive via NASA Solarsoft, shifted to Earth) and WDC Kyoto min_ae; SuperMAG onset lists 2001-2024",
   };
   writeFileSync(MODEL_OUT, JSON.stringify(newModel, null, 2) + "\n");
   console.log("wrote", MODEL_OUT);

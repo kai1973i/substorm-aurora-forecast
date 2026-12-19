@@ -334,7 +334,8 @@ export default function ValidationTab({
 
         <h3 style={{ marginTop: 16 }}>Langjähriges Training gegen das frühere Modell</h3>
         <p className="muted">
-          Das bisherige Modell war nur auf 2001 trainiert. Das neue Modell nutzt{" "}
+          Das bisherige Modell (Version 2.0.0) war auf 2001–2013 trainiert. Das neue Modell
+          (Version {modelVal.modelInUse === "long" ? "3.0.0" : "2.0.0"}) nutzt{" "}
           {modelVal.split.train[0]}–{modelVal.split.train[modelVal.split.train.length - 1]}.
           Beide wurden auf denselben Testjahren{" "}
           {modelVal.split.test[0]}–{modelVal.split.test[modelVal.split.test.length - 1]} bei
@@ -364,7 +365,7 @@ export default function ValidationTab({
                 <td className="num">{smlEvents ? fmt(smlEvents.falseAlertEpisodesPerDay, 3) : "–"}</td>
               </tr>
               <tr>
-                <td>Bisher (Training 2001)</td>
+                <td>Bisher (Version 2.0.0, Training 2001–2013)</td>
                 <td className="num">{fmt(previous.AL.auc, 3)} / {fmt(previous.SML.auc, 3)}</td>
                 <td className="num">{fmt(previous.AL.brier, 4)}</td>
                 <td className="num">{prevAlEvents ? `${pct(prevAlEvents.hitRate)} (${prevAlEvents.hits}/${prevAlEvents.evaluableOnsets})` : "–"}</td>
@@ -387,12 +388,20 @@ export default function ValidationTab({
           </table>
         </div>
         <p className="muted" style={{ marginTop: 8 }}>
-          Bei fester Schwelle 0,5 warnt das neue Modell häufiger und erkennt deshalb mehr
-          Onsets. Bei gleichem Alarmvolumen ist der Unterschied klein: Das neue Modell hat etwas
-          weniger Fehlalarme, das bisherige eine leicht höhere Trefferquote. Die
-          Rangordnungsgüte (AUC) ist praktisch gleich. Die Schwelle für gleiches Alarmvolumen
-          wurde auf den Prüfjahren {modelVal.split.validation.join("–")} gewählt und dann
-          unverändert auf den Test angewandt.
+          Das neue Modell hat auf den Testjahren {modelVal.split.test[0]}–{" "}
+          {modelVal.split.test[modelVal.split.test.length - 1]} eine leicht höhere
+          Rangordnungsgüte und erkennt bei Schwelle 0,5{" "}
+          {alEvents && prevAlEvents
+            ? ` mehr Onsets (${pct(alEvents.hitRate)} gegen ${pct(prevAlEvents.hitRate)})`
+            : " mehr Onsets"}
+          , mit etwas mehr Fehlalarm-Episoden pro Tag ({" "}
+          {alEvents ? fmt(alEvents.falseAlertEpisodesPerDay, 2) : "–"} gegen{" "}
+          {prevAlEvents ? fmt(prevAlEvents.falseAlertEpisodesPerDay, 2) : "–"}). Bei gleichem
+          Alarmvolumen ist der Unterschied klein. Die Schwelle für gleiches Alarmvolumen wurde
+          auf den Prüfjahren {modelVal.split.validation.join("–")} gewählt und dann unverändert
+          auf den Test angewandt. Training und Test nutzen für 2019–2024 ACE-Echtzeitdaten
+          (2019) und WDC Kyoto AL (2019–2024), weil CDAWeb nicht erreichbar war; die übrigen
+          Jahre stammen aus OMNI.
         </p>
 
         <h3 style={{ marginTop: 16 }}>Ergebnis je Testjahr (Schwelle 0,5, AL)</h3>
