@@ -1,14 +1,53 @@
 {
-  "generatedAt": null,
-  "status": "pending",
-  "description": "Operative Prüfung: Protokollierte Live-Vorhersagen (L1) gegen AL-Onsets (OMNI 1-min, Newell & Gjerloev 2011). Wird vom Workflow .github/workflows/live-check.yml aus dem Branch live-log erzeugt.",
+  "generatedAt": "2026-12-21T05:44:19.541Z",
+  "status": "too_few_predictions",
+  "description": "Operative Prüfung: Protokollierte Live-Vorhersagen (L1) gegen AL-Onsets (OMNI 1-min, Newell & Gjerloev 2011). Erdezeit = L1-Bin + geschätzte Laufzeit; OMNI ist auf die Magnetopause verschoben.",
   "model": {
-    "version": "2.0.0"
+    "version": "3.0.0",
+    "training": {
+      "period": "2001-01-01 to 2019-12-31 (OMNI 5-min 2001-2018, ACE 5-min 2019; onsets from 1-min AL)",
+      "samples": 1997503,
+      "baseRate": 0.1324
+    }
+  },
+  "method": {
+    "probability": "Logistische Regression, Merkmale wie src/lib/probabilistic.ts (4 h Vorgeschichte)",
+    "referenceTime": "Erdezeit = L1-Bin + beim Abruf gespeicherte Laufzeit (delayMinutes), auf volle Minuten gerundet",
+    "alOnsets": "Newell & Gjerloev (2011) Kriterien auf 1-min-AL (OMNI_HRO_1MIN, WDC Kyoto)",
+    "horizonMinutes": 60,
+    "primaryThreshold": 0.5,
+    "thresholds": [
+      0.2,
+      0.3,
+      0.4,
+      0.5,
+      0.6
+    ],
+    "omniCoverage": "Nur Vorhersagen, deren 60-Minuten-Fenster vollständig von OMNI-5-min-Daten abgedeckt ist (AL: 30 min Nachlauf für die Onset-Erkennung)."
   },
   "log": {
-    "file": "live_predictions.jsonl",
-    "lines": 0,
-    "used": 0
+    "file": "/tmp/live-log/live_predictions.jsonl",
+    "lines": 206,
+    "used": 0,
+    "invalid": 0,
+    "duplicates": 0,
+    "otherModel": 9,
+    "incomplete": 0,
+    "droppedNoCoverage": 197,
+    "modelVersions": [
+      "2.0.0",
+      "3.0.0"
+    ]
+  },
+  "period": {
+    "start": null,
+    "end": null,
+    "days": 0
+  },
+  "coverage": {
+    "expectedBins": 1,
+    "loggedBins": 0,
+    "fraction": 0
   },
   "summary": null,
   "thresholdSweep": [],
