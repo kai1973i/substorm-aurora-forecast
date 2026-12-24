@@ -220,23 +220,30 @@ export async function getLiveForecast(force = false): Promise<LiveForecast> {
 
   let windmi: LiveForecast["windmi"] = null;
   if (bins.length >= 12) {
-    const samples: SolarWindSample[] = bins.map((p) => ({
+    const historyCutoff = latest.t - 24 * 3600 * 1000;
+    const history = fillShortGaps(resample5Min(merged.filter((r) => r.t >= historyCutoff)))
+      .filter((p) => p.t < bins[0].t);
+    if (history.length === 0 || bins[0].t - history[0].t < 7 * 3600 * 1000) {
+      warnings.push("Wenig Vorgeschichte für WINDMI; das Modell kann sich noch einschwingen.");
+    }
+    const samples: SolarWindSample[] = [...history, ...bins].map((p) => ({
       t: p.t,
       by: p.by,
       bz: p.bz,
       v: p.v,
     }));
     const sim = simulateWindmi(samples, { dtSeconds: 5, lambdaAL: 3275 });
-    const onsets = detectOnsets5Min(sim.alModel, sim.times);
+    const al = sim.alModel.slice(history.length);
+    const onsets = detectOnsets5Min(sim.alModel, sim.times).filter((o) => o.time >= bins[0].t);
     windmi = {
-      alNow: +sim.alModel[sim.alModel.length - 1].toFixed(1),
-      alMin: +Math.min(...sim.alModel).toFixed(1),
-      alMax: +Math.max(...sim.alModel).toFixed(1),
-      times: sim.times.map((t) => new Date(t).toISOString()),
-      al: sim.alModel.map((x) => +x.toFixed(1)),
+      alNow: +al[al.length - 1].toFixed(1),
+      alMin: +Math.min(...al).toFixed(1),
+      alMax: +Math.max(...al).toFixed(1),
+      times: sim.times.slice(history.length).map((t) => new Date(t).toISOString()),
+      al: al.map((x) => +x.toFixed(1)),
       bz: bins.map((p) => +p.bz.toFixed(2)),
       v: bins.map((p) => +p.v.toFixed(1)),
-      vswKv: sim.vsw.map((x) => +(x / 1000).toFixed(2)),
+      vswKv: sim.vsw.slice(history.length).map((x) => +(x / 1000).toFixed(2)),
       onsets: onsets.map((o) => ({
         time: new Date(o.time).toISOString(),
         minutesAgo: +( (latest.t - o.time) / 60000 ).toFixed(0),
