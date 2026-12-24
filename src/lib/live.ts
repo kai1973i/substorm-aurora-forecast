@@ -21,6 +21,7 @@ import { predictAuroralOval, type AuroralOval } from "./auroral-oval.ts";
 
 const MAG_URL = "https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json";
 const WIND_URL = "https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json";
+const WINDMI_HISTORY_MS = 48 * 3600 * 1000;
 
 interface SwpcMagRow {
   time_tag: string;
@@ -220,10 +221,10 @@ export async function getLiveForecast(force = false): Promise<LiveForecast> {
 
   let windmi: LiveForecast["windmi"] = null;
   if (bins.length >= 12) {
-    const historyCutoff = latest.t - 24 * 3600 * 1000;
+    const historyCutoff = latest.t - WINDMI_HISTORY_MS;
     const history = fillShortGaps(resample5Min(merged.filter((r) => r.t >= historyCutoff)))
       .filter((p) => p.t < bins[0].t);
-    if (history.length === 0 || bins[0].t - history[0].t < 7 * 3600 * 1000) {
+    if (history.length === 0 || latest.t - history[0].t < WINDMI_HISTORY_MS) {
       warnings.push("Wenig Vorgeschichte für WINDMI; das Modell kann sich noch einschwingen.");
     }
     const samples: SolarWindSample[] = [...history, ...bins].map((p) => ({
