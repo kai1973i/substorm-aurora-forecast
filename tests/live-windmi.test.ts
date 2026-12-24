@@ -33,8 +33,8 @@ async function forecast(hours: number) {
   }
 }
 
-test("WINDMI uses up to 24 hours of history but displays only the last seven", async () => {
-  const { result, samples } = await forecast(25);
+test("WINDMI uses up to 48 hours of history but displays only the last seven", async () => {
+  const { result, samples } = await forecast(49);
   const history = samples.slice(12);
   const sim = simulateWindmi(history);
   const displayStart = history.length - 85;
