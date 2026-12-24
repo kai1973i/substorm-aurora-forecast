@@ -44,7 +44,8 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
    - WINDMI-Modell-AL (Aktuell, Minimum, erkannte Onsets) und Laufzeit L1 → Erde.
    - Polarlicht-Oval (Breite MLAT und MLT) aus dem Modell-AL mit dem Feldstein-Starkov-Modell
      (Starkov 1994a; Sigernes et al. 2011), für die erwartete Erdezeit (L1-Laufzeit berücksichtigt).
-   - Diagramm Bz und Modell-AL der letzten ~7 h.
+   - Diagramm Bz und Modell-AL der letzten ~7 h. Für den WINDMI-Vorlauf werden bis zu
+     24 h Solarwinddaten verwendet; bei weniger als 7 h Vorgeschichte erscheint eine Warnung.
 2. **Live-Magnetometer** (clientseitig, drei Netze plus Boden-Erkennung):
    - **Substurmerkennung vom Boden** mit einem Ring aus sieben INTERMAGNET-Stationen auf einem
      Breitengrad-Gürtel bei 63–69° geomagnetischer Breite (College, Yellowknife, Fort Churchill,
