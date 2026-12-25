@@ -46,22 +46,56 @@ URLs per `NEXT_PUBLIC_ONSET_ARCHIVE_URL` und `NEXT_PUBLIC_ONSET_VERIFICATION_URL
 ## Was die App zeigt
 
 Die Themen sind in Tabs geordnet: Live-Vorhersage, Beispiele, Live-Magnetometer, GEM-Reproduktion
-2000, Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
+2000, Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt. Die Live-Vorhersage
+ist noch einmal in drei Untertabs gegliedert, damit die wichtigsten Karten schnell sichtbar sind:
+**Übersicht** (Schnellstatus und Hauptmodell), **Vor Ort** (lokale Sichtbarkeit, gespeicherte Orte,
+Himmelsrichtung, Fotografie-Fenster) und **Daten & Modelle** (WINDMI, Solarwind, Oval, Diagramm,
+Drivers, zweites Modell, Modellstand). Die Aktualisierungsleiste bleibt in allen Untertabs oben.
+Auf schmalen Bildschirmen sind die Haupt-Tabs eine waagerecht wischbare Reihe, damit der
+Schnellstatus nicht weit nach unten rutscht.
 
 1. **Live-Vorhersage** (clientseitig, NOAA SWPC): NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE (L1).
-   - **Schnellstatus „Jetzt beobachten?“** ganz oben im Tab: große Antwort („Jetzt beobachten“,
-     „Bereit halten“, „Kein gutes Fenster“, „Keine Aussage“), 60-Minuten-Wahrscheinlichkeit des
-     Modells 3.0.0 mit Alarmstatus gegen die gewählte Schwelle, Tendenz (aktueller Modellwert
-     gegen denselben Modellwert auf Daten von vor 60 Minuten; ±2 %-Punkte gelten als stabil),
-     Dunkelheit (Sonne unter −6°), aktuelle Bewölkung von Open-Meteo (ab 80 % verdeckt) und
-     Datenalter. Er nutzt denselben Standort wie „Lokale Sichtbarkeit“; „Meinen Standort
-     verwenden“ fragt den Browser-Standort ab. Fehlende Werte, ungültige Koordinaten oder
+   - **Schnellstatus „Jetzt beobachten?“** oben im Untertab „Übersicht“: große Antwort („Jetzt
+     beobachten“, „Bereit halten“, „Kein gutes Fenster“, „Keine Aussage“), 60-Minuten-
+     Wahrscheinlichkeit des Modells 3.0.0 mit Alarmstatus gegen die gewählte Schwelle, Tendenz
+     (aktueller Modellwert gegen denselben Modellwert auf Daten von vor 60 Minuten; ±2 %-Punkte
+     gelten als stabil), Dunkelheit (Sonne unter −6°), aktuelle Bewölkung von Open-Meteo (ab
+     80 % verdeckt) und Datenalter. Er nutzt den gewählten Ort (gespeicherte Orte oder Standort
+     aus „Lokale Sichtbarkeit“); „Meinen Standort verwenden“ fragt den Browser-Standort ab,
+     „Standort ändern“ wechselt zu „Vor Ort“. Fehlende Werte, ungültige Koordinaten oder
      Solarwind-Daten älter als 15 Minuten ergeben nie „Jetzt beobachten“. Kein neues Modell,
      kein Warndienst.
+   - **Gespeicherte Orte, Himmelsrichtung und Kompass** (Untertab „Vor Ort“, Ortswechsel auch
+     als Chips im Schnellstatus): bis zu 5 benannte Orte mit Koordinaten, Duplikate nach Name
+     oder Koordinaten werden mit Meldung abgelehnt. Orte und zuletzt gültige Koordinaten liegen
+     nur lokal im Browser (`localStorage`, Schlüssel `substorm-places-v1`). Die Himmelsrichtung
+     zum Polarlicht-Oval ist eine Näherung (geomagnetischer Pol 80,85° N, 72,76° W, gerade
+     Peilung, Ovalgrenze nach Feldstein-Starkov in 120 km Höhe): Peilung, Himmelsrichtungswort
+     und Höhe über dem Horizont; innerhalb des Ovals „Blick nach … oder über den Kopf“, auf der
+     Südhalbkugel ohne Oval keine Richtungsangabe. Die Kompasshilfe nutzt
+     `webkitCompassHeading` oder den absoluten Geräteausrichtungswinkel, fragt die Berechtigung
+     ab und zeigt „X° nach rechts/links“ („Passt“ bei ±15°); ohne Sensor oder Freigabe erscheint
+     nach 3 s „Kein Kompasswert empfangen“.
+   - **Nacht- und Dunkelheitsfenster (Fotografie-Fenster)** im Untertab „Vor Ort“: bis zu 3
+     zusammenhängende Fenster in 48 h aus stündlichen Open-Meteo-Werten. Kriterien:
+     astronomisch dunkel (Sonne unter −18°), Bewölkung ≤ 50 %, Regen ≤ 0,1 mm/h, Regenrisiko
+     ≤ 50 %. Fehlende Stundenwerte zählen nie als klar oder trocken und unterbrechen das
+     Fenster. Pro Fenster: Beginn/Ende in UTC, Dauer, Bewölkungsspanne, Regen, gefühlte
+     Temperatur, Wind, Mondphase, Mondhöhe, Mondbeleuchtung und ein Hinweis bei hellem Mond
+     (über dem Horizont und ≥ 50 % beleuchtet); der Mond schließt nicht aus. Dämmerung
+     (Sonne −18° bis −6°) in 5-Minuten-Schritten. Der Schnellstatus nutzt weiter −6°, die
+     Fenster −18°. Keine Sichtgarantie.
+   - **Beobachtungsalarm** im Schnellstatus: scharfschalten, dann einmal pro
+     „Jetzt beobachten“-Phase ein Ton (Web Audio, 880/1175 Hz) und Vibration. Erst ein anderes
+     Verdikt setzt die Phase zurück. Bei verstecktem Tab wird nicht ausgelöst und nach dem
+     Sichtbarwerden nachgeholt. Nicht gespeichert, kein Push, kein Warndienst.
    - Klarer **Substurm-Ausblick** mit Wahrscheinlichkeit für das 60-Minuten-Fenster nach Ankunft
-     des aktuellen Sonnenwinds an der Erde, Ankunftszeit und Prognosefenster in UTC.
+     des aktuellen Sonnenwinds an der Erde, Ankunftszeit und Prognosefenster in UTC. Er ist das
+     **Hauptmodell** für draußen (60-Minuten-Modell 3.0.0).
    - **Substurm-Onset-Prognose** (eigenes, eingefrorenes Phase-4-Modell, LightGBM + XGBoost,
-     64 Features): kalibrierte Wahrscheinlichkeiten für die nächsten 15, 30 und 60 Minuten aus
+     64 Features; steht als **zweites Modell** in einem eingeklappten `<details>` unter „Daten
+     & Modelle“ und wird erst beim Öffnen geladen, die Gewichte umfassen ca. 16,8 MB):
+     kalibrierte Wahrscheinlichkeiten für die nächsten 15, 30 und 60 Minuten aus
      1-Minuten-Rohdaten der aktiven SWPC-Quelle (SOLAR-1 primär, ACE nur als Backup; DSCOVR/IMAP
      nie, Quellen nie gemischt). Die L1-Werte werden kausal auf Erdzeit verschoben
      (`floor_minute(obs + 1.410.000 km / speed)`, 150–2200 km/s, Lag ≤ 180 min).
@@ -88,10 +122,11 @@ Die Themen sind in Tabs geordnet: Live-Vorhersage, Beispiele, Live-Magnetometer,
      Main-Thread-Fallback).
    - Wählbare **Schwelle** (0,2–0,6) mit den gemessenen Folgen im Test 2022–2024: erkannte Onsets
      und Fehlalarm-Episoden pro Tag (Daten aus `public/data/validation-model.json`).
-   - **Lokale Sichtbarkeit** (Näherung): geomagnetische Breite und magnetische Ortszeit des
-     Standorts im Vergleich zum Oval, Sonnenhöhe (Dunkelheit) und aktuelle Bewölkung von
-     Open-Meteo. Standort per Eingabe oder Browser-Freigabe (Standard 60,17° N, 24,94° O);
-     dieselben Angaben nutzt der Schnellstatus oben.
+   - **Lokale Sichtbarkeit** (Näherung, Untertab „Vor Ort“): geomagnetische Breite und
+     magnetische Ortszeit des Standorts im Vergleich zum Oval, Sonnenhöhe (Dunkelheit),
+     aktuelle Bewölkung, gefühlte Temperatur, Wind und Regen von Open-Meteo, Himmelsrichtung
+     zum Oval mit Kompasshilfe sowie Ortsverwaltung. Standort per Eingabe oder Browser-Freigabe
+     (Standard 60,17° N, 24,94° O); dieselben Angaben nutzt der Schnellstatus.
    - WINDMI-Modell-AL (Aktuell, Minimum, erkannte Onsets) und Laufzeit L1 → Erde.
    - Polarlicht-Oval (Breite MLAT und MLT) aus dem Modell-AL mit dem Feldstein-Starkov-Modell
      (Starkov 1994a; Sigernes et al. 2011), für die erwartete Erdezeit (L1-Laufzeit berücksichtigt).
@@ -247,11 +282,12 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
 - `src/lib/substorm-onset-holdout.ts`: liest die eingefrorenen Holdout- und
   Kalibrierkennzahlen aus `public/data/onset-holdout.json` (aggregierte Werte, ohne Rohdaten)
   und liefert Einträge sowie Min/Max-Werte für die Kurzzeile der Kachel.
-- `src/components/OnsetLiveSection.tsx`: koordiniert Onset-Kachel und Verlaufskachel im Tab
-  Live-Vorhersage: Modellladen (Cache, Wiederholen), Status, Verlaufsberechnung im Web Worker
-  (`src/workers/onset-history.worker.ts`, Fallback im Main Thread), Archiv- und
-  Prüfdatei-Abruf und die Aktualisierungsleiste (Stand, Datenalter, Countdown, „Jetzt
-  aktualisieren“).
+- `src/components/OnsetLiveSection.tsx`: koordiniert Onset-Kachel und Verlaufskachel im
+  eingeklappten Detailbereich „Zweites Modell“ unter „Daten & Modelle“ (wird erst beim Öffnen
+  gemountet): Modellladen (Cache, Wiederholen), Status, Verlaufsberechnung im Web Worker
+  (`src/workers/onset-history.worker.ts`, Fallback im Main Thread) und Archiv- sowie
+  Prüfdatei-Abruf. Die Aktualisierungsleiste der Live-Ansicht liegt separat in
+  `src/components/LiveRefreshBar.tsx` (Stand, Datenalter, Countdown, „Jetzt aktualisieren“).
 - `src/components/OnsetCard.tsx`: Kachel „Substurm-Onset-Prognose“ in Outdoor-Ansicht (Lage,
   drei Horizontkarten mit Bereich, Modellwerten, Einstufung gegen das vorläufige 5-%-Alarmbudget
   und Basisrate, Kurzfassung mit 60-Minuten-Tendenz, 24-h-Hoch und Modellspanne; Details mit
@@ -300,7 +336,11 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   `tests/outdoor-status.test.ts` prüft den Schnellstatus samt Grenzfällen (fehlende Werte,
   Datenalter, Schwellen, Tag/Wolken), Dimmer- und Nachtmodus-Einstellungen mit Boot-Skript
   sowie die lokale Himmelsgeometrie; `tests/live-windmi.test.ts` prüft die 60-Minuten-Tendenz.
-  Aufruf: `node --experimental-strip-types --test tests/*.test.ts`.
+  `tests/outdoor-photo.test.ts` prüft Mondphase und -höhe, Dämmerung, Himmelsrichtung und
+  Kompasspunkt, gespeicherte Orte (Prüfung, Limit 5, Auswahl, Löschen, Parsen), die
+  Nachtfenster (Kriterien, Grenzwerte, Lücken, laufendes Fenster, Polartag/-nacht) und den
+  Beobachtungsalarm (einmal pro Phase, versteckter Tab, Reset). Aufruf:
+  `node --experimental-strip-types --test tests/*.test.ts`.
 - `src/lib/magnetometer.ts`: holt FMI-WFS-, USGS- und INTERMAGNET-Daten (BGS GIN/HAPI) im
   Browser, bildet ΔX und die 10-Minuten-Änderung. Anzeige in
   `src/components/LiveMagnetometers.tsx` (Aktualisierung alle 2 Minuten). Die Daten sind
@@ -314,14 +354,28 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
 - `src/components/LocalVisibility.tsx`, `src/components/useLocalConditions.ts` und
   `src/lib/local-sky.ts`: gemeinsamer Standort- und Wetterzustand für „Lokale Sichtbarkeit“
   und Schnellstatus. Geomagnetische Breite und MLT als Dipol-Näherung (Pol 80,85° N,
-  72,76° W), Sonnenhöhe, Vergleich mit den Ovalgrenzen und aktuelle Bewölkung von Open-Meteo
-  (CORS, ohne Schlüssel). Standort per Eingabe oder Browser-Freigabe, Standard 60,17° N,
-  24,94° O.
+  72,76° W), Sonnenhöhe, Dämmerung in 5-Minuten-Schritten, Mondphase/-höhe/-beleuchtung
+  (Schlyter-Näherung), Peilung zum geomagnetischen Pol, Vergleich mit den Ovalgrenzen sowie
+  aktuelle und stündliche Open-Meteo-Werte (Bewölkung, Regen, Regenrisiko, gefühlte
+  Temperatur, Wind; CORS, ohne Schlüssel). Standort per Eingabe oder Browser-Freigabe,
+  Standard 60,17° N, 24,94° O.
+- `src/lib/places.ts`: gespeicherte Orte (max. 5), Prüfung auf doppelte Namen/Koordinaten,
+  Auswahl, Löschen, lokales Format `substorm-places-v1` mit zuletzt gültigen Koordinaten.
+- `src/lib/oval-view.ts`, `src/components/OvalDirection.tsx` und
+  `src/components/CompassGuide.tsx`: Näherung für Himmelsrichtung und Höhe zum Oval, Kompasshilfe
+  mit Berechtigung, 3-s-Timeout und Differenzanzeige.
+- `src/lib/night-windows.ts` und `src/components/NightWindowsCard.tsx`: Fotografie-Fenster aus
+  stündlichen Wetterwerten mit den Kriterien Sonne < −18°, Wolken ≤ 50 %, Regen ≤ 0,1 mm,
+  Regenrisiko ≤ 50 %; Lücken zählen nie als klar.
+- `src/lib/observer-alert.ts`, `src/components/useObserverAlert.ts`: Beobachtungsalarm (einmal
+  pro „observe“-Phase, Ton + Vibration, nur sichtbarer Tab, nicht gespeichert).
 - `src/lib/outdoor-status.ts` und `src/components/QuickStatus.tsx`: Schnellstatus „Jetzt
   beobachten?“; reine Regel `deriveQuickStatus` (Alarm, Dunkelheit unter −6°, Bewölkung ab
   80 %, erhöhte Wahrscheinlichkeit ab 15 %, Datenalter über 15 Minuten ohne Aussage).
   `src/lib/live.ts` liefert dafür `probabilityTrend` (Modellwert auf Daten von vor 60 Minuten,
-  gleiches Modell 3.0.0, keine neue Prognose).
+  gleiches Modell 3.0.0, keine neue Prognose). `src/components/LiveRefreshBar.tsx` enthält die
+  Aktualisierungsleiste der Live-Ansicht; `OnsetLiveSection` wird erst beim Öffnen des
+  Detailbereichs „Zweites Modell“ gemountet (Untertabs und Panels in `src/app/page.tsx`).
 - `src/lib/outdoor-settings.ts` und `src/components/OutdoorControls.tsx`: Nachtmodus, Dimmer
   (0–80 %, 10-%-Schritte, `localStorage`), Boot-Skript gegen helles Aufblitzen (in
   `src/app/layout.tsx`) und Bildschirm-Wachhalten über Screen Wake Lock mit Wiederanforderung
@@ -633,6 +687,19 @@ unverändert unter `public/models/substorm-onset/` (Herkunft, Feature-Vertrag un
 - Die lokale Sichtbarkeit ist eine Näherung: geomagnetische Breite über einen Dipolpol (nicht
   die korrigierte Breite des Ovals), Sonnenhöhe als einfache Rechnung, Bewölkung als Momentwert
   von Open-Meteo. Sie ist keine Vorhersage für einen Ort und ersetzt keine Wettervorhersage.
+- Himmelsrichtung, Kompass und Fotografie-Fenster sind Näherungen: gerade Peilung zum Dipolpol
+  statt Ausbreitung entlang der Feldlinien, Höhe aus der Ovalentfernung in 120 km Höhe (keine
+  Sichtvorhersage), Kompasswerte hängen vom Gerät und seiner Kalibrierung ab. Die Fenster
+  nutzen stündliche Open-Meteo-Werte und eine Astronomie-Näherung für Sonne und Mond; sie sind
+  keine Minute-für-Minute-Vorhersage und keine Sichtgarantie. Fehlende Stundenwerte werden
+  nicht gefüllt; der Mond schließt ein Fenster nicht aus, sondern wird nur als Störfaktor
+  markiert. Gespeicherte Orte (max. 5) und Einstellungen liegen nur lokal im Browser.
+- Der Beobachtungsalarm ist eine lokale Hilfe ohne Speicherung und ohne Push: Er löst nur im
+  geöffneten, sichtbaren Tab aus, höchstens einmal pro zusammenhängender „Jetzt beobachten“-
+  Phase, und verpasste Phasen werden nicht nachgemeldet. Ton (Web Audio) und Vibration hängen
+  von Browser, Gerät und Freigaben ab. Die Live-Untertabs ordnen nur vorhandene Karten; das
+  zweite Modell (Phase 4) bleibt ein zusätzliches, eingefrorenes Modell und ersetzt nicht das
+  Hauptmodell 60-Minuten-Modell 3.0.0.
 - Der Schnellstatus ist nur eine Zusammenfassung vorhandener Werte und keine neue Vorhersage.
   Er nutzt die 60-Minuten-Wahrscheinlichkeit des Modells 3.0.0 (nicht die Phase-4-Onset-Kachel),
   die gewählte Schwelle, Sonnenhöhe und aktuelle Bewölkung am Standort aus „Lokale

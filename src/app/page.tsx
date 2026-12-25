@@ -11,7 +11,11 @@ import OnsetLiveSection from "@/components/OnsetLiveSection";
 import StormDemos from "@/components/StormDemos";
 import OutdoorControls from "@/components/OutdoorControls";
 import QuickStatus from "@/components/QuickStatus";
+import NightWindowsCard from "@/components/NightWindowsCard";
+import LiveRefreshBar from "@/components/LiveRefreshBar";
 import { useLocalConditions } from "@/components/useLocalConditions";
+import { useObserverAlert } from "@/components/useObserverAlert";
+import { cloudStateFromWeather, deriveQuickStatus } from "@/lib/outdoor-status";
 import modelValidationRaw from "../../public/data/validation-model.json";
 import { getLiveForecast, type LiveForecast } from "@/lib/live";
 import { getGemReproduction, type GemResult } from "@/lib/gem";
@@ -91,6 +95,14 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
+const LIVE_SUBTABS = [
+  { id: "uebersicht", label: "Übersicht" },
+  { id: "vor-ort", label: "Vor Ort" },
+  { id: "daten", label: "Daten & Modelle" },
+] as const;
+
+type LiveSubTab = (typeof LIVE_SUBTABS)[number]["id"];
+
 interface ThresholdRow {
   threshold: number;
   hitRateEventsAl: number;
@@ -110,6 +122,9 @@ const CLOCK_TICK_MS = 15_000;
 
 export default function Home() {
   const [tab, setTab] = useState<TabId>("live");
+  const [liveSubTab, setLiveSubTab] = useState<LiveSubTab>("uebersicht");
+  const [onsetDetailsOpen, setOnsetDetailsOpen] = useState(false);
+  const [pendingScrollTarget, setPendingScrollTarget] = useState<string | null>(null);
   const [threshold, setThreshold] = useState(0.5);
   const thresholdRow = THRESHOLD_ROWS.find((r) => Math.abs(r.threshold - threshold) < 1e-9) ?? null;
 
@@ -235,15 +250,68 @@ export default function Home() {
   const cat = prob !== null ? probCategory(prob) : null;
   const v = PROB_MODEL.validation;
 
+  // One shared quick verdict for the outdoor summary and the local observation alert.
+  const quickStatus = useMemo(() => {
+    if (!live) return null;
+    const magMs = Date.parse(live.source.magLatest);
+    const dataAgeMinutes = Number.isFinite(magMs)
+      ? Math.max(0, Math.floor((nowMs - magMs) / 60_000))
+      : null;
+    return deriveQuickStatus({
+      probability: live.probability?.probability ?? null,
+      threshold,
+      trendPp: live.probabilityTrend?.deltaPp ?? null,
+      sunAlt: localConditions.result?.sunAlt ?? null,
+      cloudPct: localConditions.cloud,
+      cloudState: cloudStateFromWeather(localConditions),
+      locationValid: localConditions.valid,
+      dataAgeMinutes,
+    });
+  }, [live, threshold, nowMs, localConditions]);
+  const observerAlert = useObserverAlert(quickStatus?.verdict ?? null);
+  const liveDataAgeMinutes = useMemo(() => {
+    const reference = live?.onset.data?.referenceMs;
+    return typeof reference === "number" && Number.isFinite(reference)
+      ? Math.max(0, Math.ceil((nowMs - reference) / 60_000))
+      : null;
+  }, [live, nowMs]);
+
+  const openLocationEditor = useCallback(() => {
+    setLiveSubTab("vor-ort");
+    setPendingScrollTarget("lokale-sichtbarkeit");
+  }, []);
+
+  useEffect(() => {
+    if (!pendingScrollTarget || tab !== "live" || liveSubTab !== "vor-ort") return;
+    const element = document.getElementById(pendingScrollTarget);
+    if (element) {
+      element.scrollIntoView({ block: "start" });
+      setPendingScrollTarget(null);
+    }
+  }, [pendingScrollTarget, liveSubTab, tab]);
+
+  const onLiveSubTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let next = index;
+    if (e.key === "ArrowRight") next = (index + 1) % LIVE_SUBTABS.length;
+    else if (e.key === "ArrowLeft") next = (index - 1 + LIVE_SUBTABS.length) % LIVE_SUBTABS.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = LIVE_SUBTABS.length - 1;
+    else return;
+    e.preventDefault();
+    setLiveSubTab(LIVE_SUBTABS[next].id);
+    document.getElementById(`live-subtab-${LIVE_SUBTABS[next].id}`)?.focus();
+  };
+
   return (
     <main className="page">
       <header className="topbar">
         <div>
           <h1>Substurm-Vorhersage für Polarlicht</h1>
           <p className="subtitle">
-            Magnetische Rekonnexion im Sonnenwind lädt den Magnetschweif. Ein deterministisches
-            Physikmodell (WINDMI), ein statistisches Modell und ein eingefrorenes Onset-Modell
-            (LightGBM + XGBoost) schätzen daraus Substürme und Polarlicht-Aktivität.
+            Magnetische Rekonnexion im Sonnenwind lädt den Magnetschweif. Hauptmodell ist das
+            60-Minuten-Modell 3.0.0 (WINDMI und logistische Regression) für die nächste Stunde.
+            Das eingefrorene Phase-4-Onset-Modell (LightGBM + XGBoost) steht als zweites Modell
+            in den Details der Live-Ansicht.
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -276,33 +344,24 @@ export default function Home() {
       {/* ---------------- LIVE ---------------- */}
       {tab === "live" ? (
       <section id="live" role="tabpanel" aria-labelledby="tab-live">
-        {live ? (
-          <QuickStatus
-            live={live}
-            threshold={threshold}
-            nowMs={nowMs}
-            local={localConditions}
-          />
-        ) : null}
-
-        <div className="section-head live-section-head">
-          <div>
-            <h2>Live-Vorhersage</h2>
-            <p className="muted">
-              NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE am L1-Punkt. Der Sonnenwind braucht bis zur
-              Erde etwa 30–60 Minuten. Der Substurm-Ausblick nennt ein klares 60-Minuten-Fenster
-              nach Ankunft des aktuellen Sonnenwinds an der Erde. Die Kachel
-              „Substurm-Onset-Prognose“ nutzt daneben 1-Minuten-Rohdaten der aktiven SWPC-Quelle
-              (SOLAR-1 primär, ACE nur als Backup) und ein eingefrorenes LightGBM-/XGBoost-Modell
-              für 15/30/60 min.
-            </p>
-          </div>
-          <div>
-            <button type="button" onClick={() => void loadLive()} disabled={liveLoading}>
-              {liveLoading ? "Lädt …" : "Daten aktualisieren"}
+        <nav className="subtabs" role="tablist" aria-label="Bereiche der Live-Ansicht">
+          {LIVE_SUBTABS.map((sub, i) => (
+            <button
+              key={sub.id}
+              type="button"
+              role="tab"
+              id={`live-subtab-${sub.id}`}
+              aria-selected={liveSubTab === sub.id}
+              aria-controls={`live-panel-${sub.id}`}
+              tabIndex={liveSubTab === sub.id ? 0 : -1}
+              className={`subtab${liveSubTab === sub.id ? " active" : ""}`}
+              onClick={() => setLiveSubTab(sub.id)}
+              onKeyDown={(e) => onLiveSubTabKeyDown(e, i)}
+            >
+              {sub.label}
             </button>
-          </div>
-        </div>
+          ))}
+        </nav>
 
         {liveError ? (
           <div className="alert error">
@@ -317,16 +376,41 @@ export default function Home() {
           <div className="alert">Live-Daten werden geladen …</div>
         ) : null}
 
+        {live && live.warnings.length > 0 ? (
+          <div className="alert warn">{live.warnings.join(" ")}</div>
+        ) : null}
+
+        <LiveRefreshBar
+          fetchedAtIso={fetchedAtIso}
+          nowMs={nowMs}
+          refreshing={liveLoading}
+          nextRefreshAtMs={nextRefreshAtMs}
+          dataAgeMinutes={liveDataAgeMinutes}
+          onRefresh={() => void loadLive()}
+        />
+
         {live ? (
           <>
-            {live.warnings.length > 0 ? (
-              <div className="alert warn">{live.warnings.join(" ")}</div>
-            ) : null}
-
-            <div className="card forecast-hero">
+            {liveSubTab === "uebersicht" && quickStatus ? (
+              <div
+                className="live-subpanel"
+                id="live-panel-uebersicht"
+                role="tabpanel"
+                aria-labelledby="live-subtab-uebersicht"
+              >
+                <QuickStatus
+                  live={live}
+                  status={quickStatus}
+                  nowMs={nowMs}
+                  local={localConditions}
+                  alertState={observerAlert.state}
+                  onToggleAlert={observerAlert.toggle}
+                  onEditLocation={openLocationEditor}
+                />
+                <div className="card forecast-hero">
               <div className="forecast-grid">
                 <div>
-                  <div className="card-label">Substurm-Ausblick für die Erde · 60-Minuten-Fenster</div>
+                  <div className="card-label">Hauptmodell · 60-Minuten-Modell 3.0.0 · Fenster nach Ankunft an der Erde</div>
                   {live.probability ? (
                     <>
                       <div className="big" style={{ color: cat?.color }}>
@@ -419,17 +503,54 @@ export default function Home() {
               </div>
             </div>
 
-            <OnsetLiveSection
-              live={live.onset}
-              fetchedAtIso={fetchedAtIso}
-              nowMs={nowMs}
-              refreshing={liveLoading}
-              liveLoading={liveLoading}
-              nextRefreshAtMs={nextRefreshAtMs}
-              onRefresh={() => void loadLive()}
-            />
+                <p className="muted live-secondary-hint">
+                  Hauptmodell für draußen ist das 60-Minuten-Modell 3.0.0. Das zweite Modell
+                  (Phase 4, Onset 15/30/60 min) und der Verlauf stehen unter{" "}
+                  <button
+                    type="button"
+                    className="linklike"
+                    onClick={() => setLiveSubTab("daten")}
+                  >
+                    Daten &amp; Modelle
+                  </button>{" "}
+                  in den Details.
+                </p>
+              </div>
+            ) : null}
 
-            <div className="grid grid-2" style={{ marginTop: 14 }}>
+            {liveSubTab === "vor-ort" ? (
+              <div
+                className="live-subpanel"
+                id="live-panel-vor-ort"
+                role="tabpanel"
+                aria-labelledby="live-subtab-vor-ort"
+              >
+                <LocalVisibility conditions={localConditions} />
+                <NightWindowsCard conditions={localConditions} />
+              </div>
+            ) : null}
+
+            {liveSubTab === "daten" ? (
+              <div
+                className="live-subpanel"
+                id="live-panel-daten"
+                role="tabpanel"
+                aria-labelledby="live-subtab-daten"
+              >
+                <div className="section-head live-section-head">
+                  <div>
+                    <h2>Daten &amp; Modelle</h2>
+                    <p className="muted">
+                      NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE am L1-Punkt. Hauptmodell ist das
+                      60-Minuten-Modell 3.0.0 (Fenster nach Ankunft des Sonnenwinds an der Erde).
+                      WINDMI, Solarwind, Oval und das zweite Modell (Phase 4: Substurm-Onset,
+                      15/30/60 min, LightGBM + XGBoost) stehen hier als Details. Die Modelle werden
+                      nicht gemischt.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-2" style={{ marginTop: 14 }}>
               <div className="card">
                 <div className="card-label">Deterministisch · WINDMI</div>
                 {live.windmi ? (
@@ -545,8 +666,6 @@ export default function Home() {
               </div>
             ) : null}
 
-            <LocalVisibility conditions={localConditions} />
-
             {live.windmi && liveChart ? (
               <div className="card" style={{ marginTop: 14 }}>
                 <div className="section-head" style={{ marginBottom: 4 }}>
@@ -617,10 +736,36 @@ export default function Home() {
               </details>
             ) : null}
 
-            <p className="muted" style={{ marginTop: 8 }}>
-              Modellstand: {fmtTime(live.source.magLatest)} · Quelle: {live.source.name}.
-              Berechnet um {fmtTime(live.fetchedAt)}.
-            </p>
+                <p className="muted" style={{ marginTop: 8 }}>
+                  Modellstand: {fmtTime(live.source.magLatest)} · Quelle: {live.source.name}.
+                  Berechnet um {fmtTime(live.fetchedAt)}. Hauptmodell: 60-Minuten-Modell 3.0.0.
+                </p>
+
+                <details
+                  className="secondary-model"
+                  id="zweites-modell"
+                  open={onsetDetailsOpen}
+                  onToggle={(e) => setOnsetDetailsOpen(e.currentTarget.open)}
+                >
+                  <summary>
+                    Zweites Modell (Phase 4): Substurm-Onset-Prognose 15 / 30 / 60 min mit Verlauf
+                  </summary>
+                  <p className="muted secondary-model-intro">
+                    Zusätzliches, eingefrorenes Modell (LightGBM + XGBoost) aus 1-Minuten-Rohdaten
+                    der aktiven SWPC-Quelle. Für draußen gilt das 60-Minuten-Modell 3.0.0 im
+                    Bereich „Übersicht“; die Modelle werden nicht gemischt. Die Modellgewichte
+                    (ca. 16,8 MB) werden erst beim Öffnen geladen.
+                  </p>
+                  {onsetDetailsOpen ? (
+                    <OnsetLiveSection
+                      live={live.onset}
+                      fetchedAtIso={fetchedAtIso}
+                      nowMs={nowMs}
+                    />
+                  ) : null}
+                </details>
+              </div>
+            ) : null}
           </>
         ) : null}
       </section>
@@ -918,16 +1063,66 @@ export default function Home() {
               60 s erneut versucht.
             </li>
             <li>
-              Schnellstatus „Jetzt beobachten?“: fasst oben im Live-Tab vorhandene Werte zusammen,
-              ohne neue Vorhersage. Grundlage sind die 60-Minuten-Wahrscheinlichkeit des Modells
-              3.0.0 mit der gewählten Schwelle, die Tendenz (aktueller Modellwert gegen denselben
-              Modellwert auf Daten von vor 60 Minuten), die Sonnenhöhe (dunkel unter −6°) und die
-              aktuelle Bewölkung von Open-Meteo für den Standort aus „Lokale Sichtbarkeit“.
-              Bewölkung ab 80 % oder Helligkeit sperren das Fenster. Fehlen Wahrscheinlichkeit,
-              Standort oder Wolken oder sind die Solarwind-Daten älter als 15 Minuten, bleibt die
-              Aussage vorsichtig oder lautet „Keine Aussage“; fehlende Werte zählen nie als null.
-              Die Tendenz ist ein nachträglicher Vergleich, keine Prognose. Der Schnellstatus ist
-              ein Hinweis und kein Warndienst.
+              Schnellstatus „Jetzt beobachten?“: fasst im Bereich „Übersicht“ oben vorhandene Werte
+              zusammen, ohne neue Vorhersage. Grundlage sind die 60-Minuten-Wahrscheinlichkeit des
+              Modells 3.0.0 mit der gewählten Schwelle, die Tendenz (aktueller Modellwert gegen
+              denselben Modellwert auf Daten von vor 60 Minuten), die Sonnenhöhe (dunkel unter −6°)
+              und die aktuelle Bewölkung von Open-Meteo für den gewählten Ort (gespeicherte Orte
+              oder Standort aus „Lokale Sichtbarkeit“). Bewölkung ab 80 % oder Helligkeit sperren
+              das Fenster. Fehlen Wahrscheinlichkeit, Standort oder Wolken oder sind die
+              Solarwind-Daten älter als 15 Minuten, bleibt die Aussage vorsichtig oder lautet
+              „Keine Aussage“; fehlende Werte zählen nie als null. Die Tendenz ist ein
+              nachträglicher Vergleich, keine Prognose. Der Schnellstatus ist ein Hinweis und
+              kein Warndienst.
+            </li>
+            <li>
+              Live-Ansicht in drei Untertabs: „Übersicht“ (Schnellstatus und Hauptmodell,
+              60-Minuten-Modell 3.0.0), „Vor Ort“ (lokale Sichtbarkeit, gespeicherte Orte,
+              Himmelsrichtung, Fotografie-Fenster) und „Daten &amp; Modelle“ (WINDMI, Solarwind,
+              Oval, Diagramm, Drivers, Modellstand). Das zweite Modell (Phase 4:
+              Substurm-Onset-Prognose 15/30/60 min mit Verlauf) steht dort in einem eingeklappten
+              Detailbereich und wird erst beim Öffnen geladen; die Gewichte (ca. 16,8 MB) werden
+              nicht beim Seitenaufruf übertragen. Die Modelle werden nicht gemischt: Für draußen
+              gilt das 60-Minuten-Modell 3.0.0. Die Aktualisierungsleiste bleibt in allen
+              Untertabs sichtbar.
+            </li>
+            <li>
+              Gespeicherte Orte, Himmelsrichtung und Kompass: Bis zu 5 benannte Orte (Name und
+              Koordinaten, Duplikate werden abgelehnt) werden nur lokal im Browser gespeichert
+              (localStorage, Schlüssel <code>substorm-places-v1</code>) und lassen sich im
+              Schnellstatus oder unter „Vor Ort“ wechseln und löschen. Die Himmelsrichtung zum
+              Polarlicht-Oval ist eine Näherung: geomagnetischer Pol 80,85° N, 72,76° W, gerade
+              Peilung zum Pol, Ovalgrenze aus der Feldstein-Starkov-Näherung in 120 km Höhe.
+              Daraus folgen eine Peilung, ein Himmelsrichtungswort und eine Höhenangabe über dem
+              Horizont; liegt der Ort im Oval, lautet der Hinweis „Blick nach … oder über den
+              Kopf“. Die Kompasshilfe nutzt den Browser-Kompass (webkitCompassHeading oder
+              absoluter Geräteausrichtungswinkel), fragt die Berechtigung ab und zeigt die
+              Differenz zur Zielpeilung (±15° gelten als passend). Ohne Sensor oder Berechtigung
+              erscheint nach 3 s eine Meldung; die Peilung bleibt als Zahlenangabe sichtbar.
+            </li>
+            <li>
+              Nacht- und Dunkelheitsfenster (Fotografie-Fenster): Für die nächsten 48 h werden bis
+              zu 3 zusammenhängende Zeitfenster aus den stündlichen Open-Meteo-Werten gezeigt.
+              Kriterien: astronomisch dunkel (Sonne unter −18°), Bewölkung ≤ 50 %, Regen ≤ 0,1
+              mm/h und Regenrisiko ≤ 50 %. Fehlende Stundenwerte gelten nie als klar oder trocken;
+              eine Lücke unterbricht das Fenster. Für jedes Fenster werden Beginn und Ende in UTC,
+              Dauer, Bewölkungsspanne, Regen, gefühlte Temperatur, Wind, Mondphase, Mondhöhe und
+              Mondbeleuchtung genannt. Der Mond schließt ein Fenster nicht aus; ein Hinweis
+              markiert helle Monde (Höhe über dem Horizont und Beleuchtung ≥ 50 %).
+              Dämmerungszeiten (Sonne −18° bis −6°) werden in 5-Minuten-Schritten angenähert. Die
+              Schwelle im Schnellstatus bleibt bei −6°; die Fenster nutzen −18° und sind so
+              beschriftet. Die Fenster sind ein Wegweiser für klares, dunkles Wetter, keine
+              Garantie für freie Sicht.
+            </li>
+            <li>
+              Beobachtungsalarm: Eine lokale Hilfe, die nur bei geöffnetem, sichtbarem Tab
+              arbeitet. Nach dem Einschalten löst sie einmal pro zusammenhängender „Jetzt
+              beobachten“-Phase (Alarm aktiv, dunkel, Wolken unter 80 %, frische Solarwind-Daten)
+              einen Ton (Web Audio, 880/1175 Hz) und Vibration aus. Bleibt das Verdikt gleich,
+              wird nicht erneut erinnert; erst ein anderes Verdikt setzt die Phase zurück. Bei
+              verstecktem Tab wird nicht ausgelöst und nach dem Sichtbarwerden nachgeholt. Der
+              Alarm wird nicht gespeichert, sendet keine Mitteilungen und ist kein Warndienst;
+              Ton und Vibration hängen vom Browser und den Geräteeinstellungen ab.
             </li>
             <li>
               Outdoor-Bedienung: Eine feste Leiste unten bietet Nachtmodus (Rot-/Bernsteinpalette
@@ -1132,8 +1327,13 @@ export default function Home() {
               alle verfügbaren Tage 2000–2002) des UK Polar Data Centre.
             </li>
             <li>
-              Lokale Sichtbarkeit: Geomagnetische Breite als Dipol-Näherung (IGRF-14),
-              Sonnenhöhe aus der Standortzeit und aktuelle Bewölkung von Open-Meteo (CC BY 4.0).
+              Lokale Sichtbarkeit und Fotografie-Fenster: Geomagnetische Breite als
+              Dipol-Näherung (IGRF-14), Sonnenhöhe, Dämmerung, Mondphase, Mondhöhe und
+              Mondbeleuchtung aus einer Astronomie-Näherung (nach Schlyter, keine Ephemeride).
+              Aktuelle Bewölkung, gefühlte Temperatur, Wind und Regen sowie stündliche Werte
+              (Bewölkung, Regen, Regenrisiko, gefühlte Temperatur, Wind) für 3 Tage von
+              Open-Meteo (CC BY 4.0). Gespeicherte Orte (höchstens 5) und die zuletzt gültigen
+              Koordinaten bleiben nur lokal im Browser (localStorage, <code>substorm-places-v1</code>).
               Die Werte sind ein Anhaltspunkt, keine Vorhersage für den Ort.
             </li>
             <li>
@@ -1270,6 +1470,21 @@ export default function Home() {
               Bewölkung ist ein Momentwert von Open-Meteo für den eingegebenen Punkt. Dunkelheit,
               Wolken und die Lage im Oval sagen nichts über die tatsächliche Stärke eines
               Substurms oder über lokale Polarlichthelligkeit aus.
+            </li>
+            <li>
+              <strong>Richtung, Kompass und Fotografie-Fenster sind Näherungen.</strong> Die
+              Himmelsrichtung nutzt einen Dipolpol und eine gerade Peilung, keine Ausbreitung
+              entlang der Feldlinien; die Höhenangabe über dem Horizont ist aus der
+              Ovalentfernung in 120 km Höhe abgeleitet und keine Sichtvorhersage. Der Kompasswert
+              hängt vom Gerät ab und kann durch Magnetstörungen oder fehlende Kalibrierung
+              abweichen; ohne Freigabe oder Sensor bleibt nur die Zahlenpeilung. Die
+              Fotografie-Fenster beruhen auf stündlichen Open-Meteo-Werten und einer
+              Astronomie-Näherung für Sonne und Mond; sie sind keine Minute-für-Minute-Vorhersage
+              und keine Garantie für freie Sicht. Fehlende Stundenwerte werden nicht gefüllt und
+              unterbrechen ein Fenster. Der Beobachtungsalarm läuft nur im geöffneten, sichtbaren
+              Tab, speichert nichts und sendet keine Push-Mitteilung; verpasste Phasen werden
+              nicht nachgemeldet. Wo Web Audio, Vibration oder der Kompass fehlen, zeigt die App
+              das an.
             </li>
             <li>
               <strong>Datenlücken.</strong> SWPC-Daten können fehlen, veraltete Werte enthalten
@@ -1479,10 +1694,11 @@ export default function Home() {
 
       <footer>
         <p>
-          Substurm-Vorhersage-Demo · WINDMI-Physikmodell, logistische Regression und eingefrorenes
-          Phase-4-Onset-Modell (LightGBM/XGBoost) · Zeiten in UTC · Datenquellen NASA OMNI, NOAA
-          SWPC, FMI, USGS, INTERMAGNET, Open-Meteo, UK Polar Data Centre (IMAGE) und SuperMAG
-          (Labels der Onset-Modelle). Kein operationeller Warndienst.{" "}
+          Substurm-Vorhersage-Demo · Hauptmodell 60-Minuten-Modell 3.0.0 (WINDMI,
+          logistische Regression) · zweites Modell Phase-4-Onset (LightGBM/XGBoost) in den
+          Details · Zeiten in UTC · Datenquellen NASA OMNI, NOAA SWPC, FMI, USGS, INTERMAGNET,
+          Open-Meteo, UK Polar Data Centre (IMAGE) und SuperMAG (Labels der Onset-Modelle). Kein
+          operationeller Warndienst.{" "}
           {live ? `Letzte Aktualisierung: ${fmtTime(live.fetchedAt)}.` : ""}
         </p>
       </footer>

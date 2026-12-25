@@ -80,6 +80,20 @@ function deg(value: number): string {
   return `${sign}${de(Math.abs(value), 0)}°`;
 }
 
+/** Shared cloud state for the quick status from the local conditions state. */
+export function cloudStateFromWeather(weather: {
+  valid: boolean;
+  cloud: number | null;
+  cloudError: string | null;
+  cloudLoading: boolean;
+}): CloudState {
+  if (!weather.valid) return "no-location";
+  if (weather.cloud !== null) return "ok";
+  if (weather.cloudError) return "error";
+  if (weather.cloudLoading) return "loading";
+  return "error";
+}
+
 export function trendDirection(deltaPp: number | null | undefined): TrendDirection | null {
   if (!finite(deltaPp)) return null;
   if (deltaPp >= QUICK_TREND_STEADY_PP) return "rising";

@@ -2531,3 +2531,611 @@ html::after {
     font-size: 0.9rem;
   }
 }
+
+/* Live sub-tabs: themed groups instead of one long scroll. */
+.subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.subtab {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.subtab:hover {
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.subtab.active {
+  color: var(--accent);
+  background: var(--tint-accent);
+  border-color: var(--accent);
+}
+
+.subtab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.live-subpanel {
+  margin-top: 0;
+}
+
+.live-refresh-bar {
+  margin-top: 0;
+  margin-bottom: 14px;
+}
+
+.quick-status + .forecast-hero {
+  margin-top: 0;
+}
+
+.live-secondary-hint {
+  margin: 10px 0 0;
+}
+
+.linklike {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.linklike:hover {
+  border-color: transparent;
+  color: var(--text);
+}
+
+.secondary-model {
+  margin-top: 16px;
+}
+
+.secondary-model > summary {
+  min-height: 44px;
+  padding: 10px 0;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.secondary-model-intro {
+  margin: 4px 0 8px;
+}
+
+/* Quick status: saved places and local observation alert. */
+.quick-places {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 10px;
+}
+
+.quick-places-label {
+  width: 100%;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.quick-places-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.quick-place {
+  min-height: 44px;
+  padding: 8px 14px;
+  font-weight: 650;
+}
+
+.quick-place.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--tint-accent);
+}
+
+.quick-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.quick-alert[data-observe-alert-phase="triggered"] {
+  border-color: var(--good);
+  background: var(--tint-good);
+}
+
+.quick-alert-btn {
+  flex: 1 1 200px;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+.quick-alert-btn[aria-pressed="true"] {
+  border-color: var(--good);
+  color: var(--good);
+  background: var(--tint-good);
+}
+
+.quick-alert-text {
+  flex: 2 1 240px;
+  min-width: 0;
+}
+
+.quick-alert-msg {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.quick-alert-msg.muted {
+  color: var(--muted);
+}
+
+.quick-alert-msg-on {
+  font-weight: 550;
+}
+
+/* Local visibility: saved places, viewing direction, compass and photography windows. */
+.places-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.places-box h4,
+.oval-direction h4,
+.night-window-heading {
+  margin: 0;
+  font-size: 0.98rem;
+}
+
+.place-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+
+.place-item {
+  display: flex;
+  align-items: stretch;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel-2);
+}
+
+.place-item.active {
+  border-color: var(--accent);
+  background: var(--tint-accent);
+}
+
+.place-switch {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 6px 10px 6px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.place-switch:hover {
+  border-color: transparent;
+}
+
+.place-name {
+  font-weight: 700;
+}
+
+.place-coords {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.place-remove {
+  flex: none;
+  min-width: 44px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.place-remove:hover {
+  color: var(--bad);
+  border-color: var(--border);
+}
+
+.place-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.place-save label {
+  flex: 1 1 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.place-save input {
+  min-height: 44px;
+}
+
+.place-save-btn {
+  min-height: 48px;
+  padding: 10px 16px;
+  font-weight: 700;
+}
+
+.place-save-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.place-notice {
+  margin: 8px 0 0;
+  color: var(--good);
+  font-size: 0.86rem;
+}
+
+.place-notice-error {
+  color: var(--bad);
+}
+
+.place-locate {
+  min-height: 44px;
+  font-weight: 650;
+}
+
+.oval-direction {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.oval-direction-head {
+  margin-bottom: 4px;
+  align-items: center;
+}
+
+.oval-direction-headline {
+  margin: 4px 0;
+  font-size: 1.12rem;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.oval-compass {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 14px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.oval-target {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 150px;
+}
+
+.oval-target strong {
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.compass-guide {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.compass-actions {
+  display: flex;
+}
+
+.compass-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  font-weight: 650;
+}
+
+.compass-msg {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.compass-readout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.compass-arrow {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  color: var(--accent);
+  font-size: 1.3rem;
+  font-weight: 800;
+  transition: transform 0.15s linear;
+}
+
+.compass-heading {
+  font-size: 0.86rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.compass-instruction {
+  color: var(--accent);
+  font-size: 0.95rem;
+  font-weight: 750;
+}
+
+.night-windows-card {
+  margin-top: 14px;
+}
+
+.window-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.window-fact {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.window-fact-title {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.95rem;
+}
+
+.window-fact-list,
+.window-fact-lines {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.86rem;
+}
+
+.window-fact-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.window-fact-list li span {
+  color: var(--muted);
+}
+
+.window-fact-list li strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.window-fact-lines .muted {
+  font-size: 0.8rem;
+}
+
+.night-window-heading {
+  margin: 14px 0 8px;
+  font-size: 1.02rem;
+}
+
+.night-window-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.night-window {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--good);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.night-window-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin-bottom: 4px;
+}
+
+.night-window-time {
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.night-window-line {
+  margin: 2px 0 0;
+  color: var(--text);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.night-window-moon {
+  color: var(--muted);
+}
+
+.night-window-note {
+  margin-top: 10px;
+}
+
+@media (max-width: 760px) {
+  .window-facts {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .subtab {
+    padding: 8px 10px;
+  }
+
+  /* One swipeable row on phones: the header tabs no longer push the quick status down. */
+  nav.tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 6px;
+    gap: 6px;
+  }
+
+  nav.tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  nav.tabs .tab {
+    flex: 0 0 auto;
+    min-height: 44px;
+    white-space: nowrap;
+    padding: 8px 12px;
+  }
+
+  .quick-alert-btn,
+  .quick-alert-text {
+    flex: 1 1 100%;
+  }
+
+  .oval-compass {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .compass-guide {
+    flex: 0 0 auto;
+  }
+
+  .compass-actions,
+  .compass-btn {
+    width: 100%;
+  }
+
+  .place-save-btn {
+    width: 100%;
+  }
+
+  .live-refresh-bar {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+  }
+
+  .live-refresh-text {
+    flex: 1 1 auto;
+    gap: 1px 8px;
+  }
+
+  .live-refresh-next {
+    flex: 1 1 100%;
+    font-size: 0.78rem;
+  }
+
+  .live-refresh-bar .chip {
+    display: none;
+  }
+
+  .live-refresh-btn {
+    flex: none;
+    width: auto;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+  }
+}

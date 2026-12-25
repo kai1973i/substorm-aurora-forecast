@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ONSET_MAX_DATA_AGE_MINUTES,
   buildSubstormOnsetStatus,
   loadOnsetModels,
   type OnsetLiveDataResult,
@@ -36,44 +35,15 @@ export interface OnsetLiveSectionProps {
   live: OnsetLiveDataResult;
   fetchedAtIso: string | null;
   nowMs: number;
-  refreshing: boolean;
-  liveLoading: boolean;
-  nextRefreshAtMs: number | null;
-  onRefresh: () => void;
-}
-
-function pad2(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
-function fmtUtc(ms: number): string {
-  const d = new Date(ms);
-  if (!Number.isFinite(d.getTime())) return "–";
-  return `${pad2(d.getUTCDate())}.${pad2(d.getUTCMonth() + 1)}. ${pad2(d.getUTCHours())}:${pad2(
-    d.getUTCMinutes(),
-  )} UTC`;
-}
-
-function ageText(minutes: number): string {
-  if (minutes <= 0) return "gerade eben";
-  if (minutes === 1) return "vor 1 min";
-  return `vor ${minutes} min`;
 }
 
 /**
- * Coordinates the Onset tile and its history card: shared model loading, status builder,
- * reconstructed history in a Web Worker (with main-thread fallback), archive fetch,
- * verification fetch and the outdoor-friendly refresh bar.
+ * Coordinates the Onset tile and its history card (second, Phase-4 model in the
+ * collapsed details area): shared model loading, status builder, reconstructed
+ * history in a Web Worker (with main-thread fallback), archive and verification fetch.
+ * Mounted only when the details area is opened, so the model bundle loads on demand.
  */
-export default function OnsetLiveSection({
-  live,
-  fetchedAtIso,
-  nowMs,
-  refreshing,
-  liveLoading,
-  nextRefreshAtMs,
-  onRefresh,
-}: OnsetLiveSectionProps) {
+export default function OnsetLiveSection({ live, fetchedAtIso, nowMs }: OnsetLiveSectionProps) {
   const [models, setModels] = useState<OnsetModelSet | null>(null);
   const [modelState, setModelState] = useState<OnsetModelLoadState>("loading");
   const [modelAttempt, setModelAttempt] = useState(0);
@@ -280,53 +250,8 @@ export default function OnsetLiveSection({
     });
   }, [status.probabilities, history]);
 
-  const updatedMs = fetchedAtIso ? Date.parse(fetchedAtIso) : null;
-  const ageMinutes =
-    updatedMs !== null && Number.isFinite(updatedMs)
-      ? Math.max(0, Math.floor((nowMs - updatedMs) / 60_000))
-      : null;
-  const minutesToRefresh =
-    nextRefreshAtMs !== null
-      ? Math.max(0, Math.ceil((nextRefreshAtMs - nowMs) / 60_000))
-      : null;
-  const dataAge = status.dataAgeMinutes;
-
   return (
     <div className="onset-live-section">
-      <div className="live-refresh-bar" role="status" aria-live="off" data-live-refresh-bar>
-        <div className="live-refresh-text">
-          <span className="live-refresh-item">
-            <strong>Stand:</strong> {updatedMs !== null && Number.isFinite(updatedMs) ? fmtUtc(updatedMs) : "–"}
-            {ageMinutes !== null ? ` · ${ageText(ageMinutes)}` : ""}
-          </span>
-          {dataAge !== null ? (
-            <span
-              className={`chip ${dataAge > ONSET_MAX_DATA_AGE_MINUTES ? "warn" : "ok"}`}
-            >
-              Datenalter {dataAge} min
-            </span>
-          ) : null}
-          <span className="muted live-refresh-next">
-            {refreshing || liveLoading
-              ? "wird aktualisiert …"
-              : minutesToRefresh !== null
-                ? `nächstes Update in ca. ${minutesToRefresh} min`
-                : "Automatische Aktualisierung alle 5 min"}
-          </span>
-          <span className="muted live-refresh-rule">
-            Pause, wenn der Tab nicht sichtbar ist
-          </span>
-        </div>
-        <button
-          type="button"
-          className="live-refresh-btn"
-          onClick={onRefresh}
-          disabled={refreshing || liveLoading}
-        >
-          {refreshing || liveLoading ? "Lädt …" : "Jetzt aktualisieren"}
-        </button>
-      </div>
-
       <OnsetCard
         status={status}
         modelState={modelState}

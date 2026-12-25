@@ -2,18 +2,25 @@
 
 import type { LiveForecast } from "@/lib/live";
 import {
-  deriveQuickStatus,
   QUICK_CLOUD_BLOCK_PCT,
-  type CloudState,
+  cloudStateFromWeather,
+  type QuickStatus as QuickStatusResult,
   type TrendDirection,
 } from "@/lib/outdoor-status";
+import {
+  observerAlertPhase,
+  type ObserverAlertState,
+} from "@/lib/observer-alert";
 import type { LocalConditionsState } from "@/components/useLocalConditions";
 
 interface QuickStatusProps {
   live: LiveForecast;
-  threshold: number;
+  status: QuickStatusResult;
   nowMs: number;
   local: LocalConditionsState;
+  alertState: ObserverAlertState;
+  onToggleAlert: () => void;
+  onEditLocation: () => void;
 }
 
 function pad2(value: number): string {
@@ -60,38 +67,29 @@ function trendTitle(trend: TrendDirection | null): string {
 }
 
 /**
- * Outdoor quick status at the top of the Live tab. Summarizes the 60-minute
- * probability, alarm state, trend, darkness and cloud cover for the location from
- * "Lokale Sichtbarkeit". It adds no new forecast.
+ * Outdoor quick status at the top of the Live overview. Summarizes the 60-minute
+ * probability, alarm state, trend, darkness and cloud cover for the selected place.
+ * Adds no new forecast. Also offers saved-place switching and the local observation
+ * alert (tone + vibration when alarm, darkness and usable clouds align).
  */
-export default function QuickStatus({ live, threshold, nowMs, local }: QuickStatusProps) {
+export default function QuickStatus({
+  live,
+  status,
+  nowMs,
+  local,
+  alertState,
+  onToggleAlert,
+  onEditLocation,
+}: QuickStatusProps) {
   const probability = live.probability?.probability ?? null;
   const trendPp = live.probabilityTrend?.deltaPp ?? null;
   const magMs = Date.parse(live.source.magLatest);
   const dataAgeMinutes = Number.isFinite(magMs)
     ? Math.max(0, Math.floor((nowMs - magMs) / 60_000))
     : null;
-  const cloudState: CloudState = !local.valid
-    ? "no-location"
-    : local.cloud !== null
-      ? "ok"
-      : local.cloudError
-        ? "error"
-        : local.cloudLoading
-          ? "loading"
-          : "error";
-
-  const status = deriveQuickStatus({
-    probability,
-    threshold,
-    trendPp,
-    sunAlt: local.result?.sunAlt ?? null,
-    cloudPct: local.cloud,
-    cloudState,
-    locationValid: local.valid,
-    dataAgeMinutes,
-  });
+  const cloudState = cloudStateFromWeather(local);
   const sunAlt = local.valid && local.result ? local.result.sunAlt : null;
+  const alertPhase = observerAlertPhase(alertState);
 
   const alarmSub =
     status.alarm === null
@@ -107,8 +105,7 @@ export default function QuickStatus({ live, threshold, nowMs, local }: QuickStat
       ? `${fmtSigned(trendPp, 1)} %-Punkte seit 1 h`
       : "kein Vergleichswert";
 
-  const darkTitle =
-    status.isDark === null ? "–" : status.isDark ? "dunkel" : "zu hell";
+  const darkTitle = status.isDark === null ? "–" : status.isDark ? "dunkel" : "zu hell";
   const darkSub =
     sunAlt !== null
       ? `Sonne ${fmtSigned(sunAlt, 0)}° (Grenze −6°)`
@@ -136,13 +133,17 @@ export default function QuickStatus({ live, threshold, nowMs, local }: QuickStat
           : "Standort fehlt";
 
   const probabilityText =
-    probability !== null
-      ? `${fmtNum(probability * 100, 1)} %`
-      : "–";
+    probability !== null ? `${fmtNum(probability * 100, 1)} %` : "–";
   const locationText = local.valid
     ? `${fmtCoord(local.lat, "lat")}, ${fmtCoord(local.lon, "lon")}`
     : "kein gültiger Standort";
   const age = ageText(dataAgeMinutes);
+
+  const alertOn = alertState.armed;
+  const triggeredIso =
+    alertState.lastTriggeredAtMs !== null
+      ? new Date(alertState.lastTriggeredAtMs).toISOString()
+      : null;
 
   return (
     <section
@@ -248,18 +249,76 @@ export default function QuickStatus({ live, threshold, nowMs, local }: QuickStat
               {local.geoLoading ? "Suche …" : "Mein Standort"}
             </span>
           </button>
-          <a className="quick-edit" href="#lokale-sichtbarkeit">
+          <button type="button" className="quick-edit" onClick={onEditLocation}>
             Standort ändern
-          </a>
+          </button>
         </div>
       </div>
+
+      {local.places.length > 0 ? (
+        <div className="quick-places" role="group" aria-label="Gespeicherte Orte">
+          <span className="quick-places-label">Gespeicherte Orte</span>
+          <div className="quick-places-list">
+            {local.places.map((place) => {
+              const active = local.activePlaceId === place.id;
+              return (
+                <button
+                  key={place.id}
+                  type="button"
+                  className={`quick-place${active ? " active" : ""}`}
+                  aria-pressed={active}
+                  onClick={() => local.selectPlace(place.id)}
+                  data-place-quick={place.name}
+                >
+                  {place.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="quick-alert" data-observe-alert data-observe-alert-phase={alertPhase}>
+        <button
+          type="button"
+          className="quick-alert-btn"
+          aria-pressed={alertOn}
+          onClick={onToggleAlert}
+          data-observe-alert-toggle
+        >
+          <span className="outdoor-indicator" aria-hidden="true" />
+          <span className="quick-label-long">
+            {alertOn ? "Beobachtungsalarm ausschalten" : "Beobachtungsalarm einschalten"}
+          </span>
+          <span className="quick-label-short">{alertOn ? "Alarm aus" : "Alarm an"}</span>
+        </button>
+        <div className="quick-alert-text">
+          {alertPhase === "triggered" && triggeredIso !== null ? (
+            <p className="quick-alert-msg quick-alert-msg-on" role="alert" data-observe-alert-message>
+              <strong>Ausgelöst um {fmtClock(triggeredIso)}:</strong> Alarm aktiv, dunkel und nicht
+              stark bewölkt. Jetzt lohnt ein Blick nach draußen.
+            </p>
+          ) : alertPhase === "armed" ? (
+            <p className="quick-alert-msg" data-observe-alert-message>
+              Scharf: wartet auf Alarm, Dunkelheit und freie Sicht. Ton und Vibration, sobald alles
+              zusammenkommt. Gilt nur bei offenem Tab.
+            </p>
+          ) : (
+            <p className="quick-alert-msg muted" data-observe-alert-message>
+              Optional: Ton und Vibration, sobald Alarm, Dunkelheit und freie Sicht zusammenkommen.
+              Gilt nur bei offenem Tab, nicht in der geschlossenen App.
+            </p>
+          )}
+        </div>
+      </div>
+
       {local.geoError ? (
         <p className="quick-geo-error" role="alert">
           {local.geoError}
         </p>
       ) : null}
       <p className="quick-note">
-        Nur ein Hinweis, kein Warndienst. 60-Minuten-Modell 3.0.0, Schwelle{" "}
+        Nur ein Hinweis, kein Warndienst. Hauptmodell: 60-Minuten-Modell 3.0.0, Schwelle{" "}
         {fmtNum(status.effectiveThreshold * 100, 0)} %. Tendenz = Vergleich mit dem Modellwert
         auf Daten von vor 60 Minuten. Wolken: Open-Meteo.
       </p>

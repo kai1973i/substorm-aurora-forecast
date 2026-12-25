@@ -1,7 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import type { LocalConditionsState } from "@/components/useLocalConditions";
 import { DARK_SUN_ALT_DEG } from "@/lib/local-sky";
+import { PLACES_MAX, PLACE_NAME_MAX_LENGTH } from "@/lib/places";
+import OvalDirection from "@/components/OvalDirection";
 
 function fmt(x: number, digits = 1): string {
   return x.toLocaleString("de-DE", {
@@ -10,12 +13,26 @@ function fmt(x: number, digits = 1): string {
   });
 }
 
+function fmtPlaceCoords(lat: number, lon: number): string {
+  const latText = `${fmt(Math.abs(lat), 2)}° ${lat < 0 ? "S" : "N"}`;
+  const lonText = `${fmt(Math.abs(lon), 2)}° ${lon < 0 ? "W" : "O"}`;
+  return `${latText}, ${lonText}`;
+}
+
+function fmtSine(value: number | null, unit: string, digits = 0): string {
+  if (value === null || !Number.isFinite(value)) return "–";
+  const sign = value < 0 ? "−" : value > 0 ? "+" : "";
+  return `${sign}${fmt(Math.abs(value), digits)} ${unit}`;
+}
+
 export default function LocalVisibility({ conditions }: { conditions: LocalConditionsState }) {
   const {
     latText,
     lonText,
     setLatText,
     setLonText,
+    lat,
+    lon,
     valid,
     geoError,
     geoLoading,
@@ -23,9 +40,36 @@ export default function LocalVisibility({ conditions }: { conditions: LocalCondi
     cloud,
     cloudError,
     cloudLoading,
+    apparentTempC,
+    windKmh,
+    precipMm,
     result,
     oval,
+    places,
+    activePlaceId,
+    selectPlace,
+    savePlace,
+    removePlace,
   } = conditions;
+
+  const [placeName, setPlaceName] = useState("");
+  const [placeNotice, setPlaceNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(
+    null,
+  );
+
+  const handleSavePlace = () => {
+    const cleanName = placeName.trim().replace(/\s+/g, " ");
+    const error = savePlace(placeName);
+    if (error) {
+      setPlaceNotice({ kind: "error", text: error });
+      return;
+    }
+    setPlaceNotice({
+      kind: "ok",
+      text: `„${cleanName.slice(0, PLACE_NAME_MAX_LENGTH)}“ gespeichert und ausgewählt.`,
+    });
+    setPlaceName("");
+  };
 
   let assessment: string | null = null;
   if (result) {
@@ -52,7 +96,7 @@ export default function LocalVisibility({ conditions }: { conditions: LocalCondi
   }
 
   return (
-    <div className="card" id="lokale-sichtbarkeit" style={{ marginTop: 14 }}>
+    <div className="card" id="lokale-sichtbarkeit" style={{ marginTop: 0 }}>
       <div className="section-head" style={{ marginBottom: 4 }}>
         <h3>Lokale Sichtbarkeit: Standort, Dunkelheit und Wolken</h3>
         <span className="muted">Näherung · keine Vorhersage für Ihren Ort</span>
@@ -87,7 +131,7 @@ export default function LocalVisibility({ conditions }: { conditions: LocalCondi
             aria-label="Längengrad in Grad Ost"
           />
         </label>
-        <button type="button" onClick={locate} disabled={geoLoading}>
+        <button type="button" onClick={locate} disabled={geoLoading} className="place-locate">
           {geoLoading ? "Standort wird gesucht …" : "Meinen Standort verwenden"}
         </button>
       </div>
@@ -95,6 +139,100 @@ export default function LocalVisibility({ conditions }: { conditions: LocalCondi
       {!valid ? (
         <div className="alert warn">Bitte gültige Koordinaten eingeben (Breite −90 bis 90, Länge −180 bis 180).</div>
       ) : null}
+
+      <section className="places-box" aria-labelledby="places-title">
+        <div className="section-head" style={{ marginBottom: 4 }}>
+          <h4 id="places-title">Gespeicherte Orte</h4>
+          <span className="muted">
+            {places.length} von {PLACES_MAX} gespeichert · nur lokal im Browser
+          </span>
+        </div>
+        {places.length > 0 ? (
+          <div className="place-list" data-place-list>
+            {places.map((place) => {
+              const active = activePlaceId === place.id;
+              return (
+                <div className={`place-item${active ? " active" : ""}`} key={place.id}>
+                  <button
+                    type="button"
+                    className="place-switch"
+                    aria-pressed={active}
+                    onClick={() => {
+                      selectPlace(place.id);
+                      setPlaceNotice(null);
+                    }}
+                    data-place-select={place.name}
+                  >
+                    <span className="place-name">{place.name}</span>
+                    <span className="place-coords">{fmtPlaceCoords(place.lat, place.lon)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="place-remove"
+                    aria-label={`Ort ${place.name} löschen`}
+                    title="Ort löschen"
+                    onClick={() => {
+                      removePlace(place.id);
+                      setPlaceNotice(null);
+                    }}
+                    data-place-remove={place.name}
+                  >
+                    ×
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="muted">
+            Noch keine Orte gespeichert. Koordinaten oben eingeben oder „Meinen Standort
+            verwenden“ wählen und mit Namen speichern.
+          </p>
+        )}
+        <form
+          className="place-save"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSavePlace();
+          }}
+        >
+          <label>
+            Name für diesen Ort
+            <input
+              type="text"
+              value={placeName}
+              onChange={(e) => setPlaceName(e.target.value)}
+              placeholder="z. B. Tromsø"
+              maxLength={PLACE_NAME_MAX_LENGTH}
+              aria-label="Name für den aktuellen Ort"
+              data-place-name-input
+            />
+          </label>
+          <button
+            type="submit"
+            className="place-save-btn"
+            disabled={!valid || places.length >= PLACES_MAX}
+            data-place-save
+          >
+            Ort speichern
+          </button>
+        </form>
+        {places.length >= PLACES_MAX ? (
+          <p className="muted">
+            Maximal {PLACES_MAX} Orte. Lösche einen Ort, um einen neuen zu speichern.
+          </p>
+        ) : null}
+        {placeNotice ? (
+          <p
+            className={`place-notice${placeNotice.kind === "error" ? " place-notice-error" : ""}`}
+            role={placeNotice.kind === "error" ? "alert" : "status"}
+            data-place-notice
+          >
+            {placeNotice.text}
+          </p>
+        ) : null}
+      </section>
+
       {result ? (
         <>
           <dl className="kv" style={{ marginTop: 10 }}>
@@ -114,6 +252,18 @@ export default function LocalVisibility({ conditions }: { conditions: LocalCondi
                     ? `${fmt(cloud, 0)} %`
                     : "–"}
             </dd>
+            <dt>Gefühlt (Open-Meteo)</dt>
+            <dd>
+              {cloudLoading
+                ? "lädt …"
+                : apparentTempC === null
+                  ? "–"
+                  : `${fmt(apparentTempC, 0)} °C`}
+            </dd>
+            <dt>Wind</dt>
+            <dd>{cloudLoading ? "lädt …" : windKmh === null ? "–" : `${fmt(windKmh, 0)} km/h`}</dd>
+            <dt>Regen jetzt</dt>
+            <dd>{cloudLoading ? "lädt …" : precipMm === null ? "–" : `${fmt(precipMm, 1)} mm/h`}</dd>
             {oval ? (
               <>
                 <dt>Ovalgrenze bei dieser MLT (Hauptoval)</dt>
@@ -134,12 +284,14 @@ export default function LocalVisibility({ conditions }: { conditions: LocalCondi
           {assessment ? (
             <div className="alert" style={{ marginTop: 10 }}>{assessment}</div>
           ) : null}
+          <OvalDirection lat={lat} lon={lon} result={result} />
           <p className="muted" style={{ marginTop: 8 }}>
             Oval nach Feldstein-Starkov aus dem WINDMI-Modell-AL (Erdezeit{" "}
             {oval ? new Date(oval.earthTime).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC" : "–"}).
             MLT und Sonnenhöhe gelten für den aktuellen Zeitpunkt. Wetterdaten: Open-Meteo
             (CC BY 4.0). Wolken und Dunkelheit sagen nichts über die tatsächliche Stärke eines
-            Substurms; das Oval ist eine Statistik.
+            Substurms; das Oval ist eine Statistik. Gefühlte Temperatur:{" "}
+            {fmtSine(apparentTempC, "°C", 0)}.
           </p>
         </>
       ) : null}
