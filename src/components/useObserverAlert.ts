@@ -10,6 +10,16 @@ import {
   type ObserverAlertPhase,
   type ObserverAlertState,
 } from "@/lib/observer-alert";
+import {
+  advanceBzPreWarning,
+  bzPreWarningPhase,
+  createBzPreWarningState,
+  formatBzPreWarningReason,
+  setBzPreWarningArmed,
+  type BzPreWarningPhase,
+  type BzPreWarningSample,
+  type BzPreWarningState,
+} from "@/lib/bz-prewarning";
 
 export type ObserverNotifyPermission = NotificationPermission | "unsupported";
 
@@ -25,6 +35,10 @@ export interface ObserverAlertApi {
   notifyEnabled: boolean;
   toggleNotify: () => void;
   notifyError: string | null;
+  preWarningState: BzPreWarningState;
+  preWarningPhase: BzPreWarningPhase;
+  /** Toggles the optional Bz/solar-wind pre-warning independently of the main alert. */
+  togglePreWarning: () => void;
 }
 
 function createAudioContext(): AudioContext | null {
@@ -75,6 +89,7 @@ function vibrate(pattern: number | number[]) {
 }
 
 const NOTIFY_TAG = "substorm-observe-alert";
+const PREWARNING_NOTIFY_TAG = "substorm-bz-prewarning";
 const NOTIFY_SW_READY_TIMEOUT_MS = 6000;
 
 type SystemNotificationResult = "service-worker" | "window" | "failed";
@@ -136,20 +151,24 @@ function ensureNotifyRegistration(): Promise<ServiceWorkerRegistration | null> {
  * "Illegal constructor"); fall back to the window constructor on browsers
  * without a usable service worker.
  */
-async function showSystemNotification(title: string, body: string): Promise<SystemNotificationResult> {
+async function showSystemNotification(
+  title: string,
+  body: string,
+  tag: string = NOTIFY_TAG,
+): Promise<SystemNotificationResult> {
   if (typeof window === "undefined" || !("Notification" in window)) return "failed";
   if (Notification.permission !== "granted") return "failed";
   const registration = await ensureNotifyRegistration();
   if (registration) {
     try {
-      await registration.showNotification(title, { body, tag: NOTIFY_TAG });
+      await registration.showNotification(title, { body, tag });
       return "service-worker";
     } catch {
       // Fall through to the page constructor.
     }
   }
   try {
-    const notification = new Notification(title, { body, tag: NOTIFY_TAG });
+    const notification = new Notification(title, { body, tag });
     notification.onclick = () => {
       try {
         window.focus();
@@ -168,13 +187,20 @@ async function showSystemNotification(title: string, body: string): Promise<Syst
  * Arms a local observation alert. It fires once per "Jetzt beobachten" episode
  * (alarm + darkness + usable clouds + fresh data, see deriveQuickStatus) with a
  * short tone and vibration. Optionally (after permission) it also shows a local
- * system notification. No push service and no storage; only while the page is
- * open and visible. State lives above the sub-tabs so switching views keeps it
- * armed.
+ * system notification. An independent optional Bz pre-warning fires once per
+ * episode when Bz turns strongly southward or the solar wind becomes clearly
+ * faster, even before the probability threshold is reached. No push service and
+ * no storage; only while the page is open and visible. State lives above the
+ * sub-tabs so switching views keeps it armed.
  */
-export function useObserverAlert(verdict: QuickVerdict | null): ObserverAlertApi {
+export function useObserverAlert(
+  verdict: QuickVerdict | null,
+  preWarningSample: BzPreWarningSample | null = null,
+): ObserverAlertApi {
   const [state, setState] = useState<ObserverAlertState>(createObserverAlertState);
   const stateRef = useRef(state);
+  const [preState, setPreState] = useState<BzPreWarningState>(createBzPreWarningState);
+  const preStateRef = useRef(preState);
   const audioRef = useRef<AudioContext | null>(null);
   const [visibleTick, setVisibleTick] = useState(0);
   const [notifyPermission, setNotifyPermission] =
@@ -205,12 +231,32 @@ export function useObserverAlert(verdict: QuickVerdict | null): ObserverAlertApi
       ensureAudio();
     } else {
       vibrate(0);
-      setNotifyEnabled(false);
-      setNotifyError(null);
+      if (!preStateRef.current.armed) {
+        setNotifyEnabled(false);
+        setNotifyError(null);
+      }
     }
     const next = setObserverAlertArmed(current, nextArmed);
     stateRef.current = next;
     setState(next);
+  }, [ensureAudio]);
+
+  const togglePreWarning = useCallback(() => {
+    const current = preStateRef.current;
+    const nextArmed = !current.armed;
+    if (nextArmed) {
+      // Created inside the click so browsers allow audio later.
+      ensureAudio();
+    } else {
+      vibrate(0);
+      if (!stateRef.current.armed) {
+        setNotifyEnabled(false);
+        setNotifyError(null);
+      }
+    }
+    const next = setBzPreWarningArmed(current, nextArmed);
+    preStateRef.current = next;
+    setPreState(next);
   }, [ensureAudio]);
 
   const toggleNotify = useCallback(() => {
@@ -346,6 +392,53 @@ export function useObserverAlert(verdict: QuickVerdict | null): ObserverAlertApi
     }
   }, [verdict, state.armed, visibleTick, notifyEnabled]);
 
+  const preObservedAt = preWarningSample?.observedAtMs ?? null;
+  const preBz = preWarningSample?.bzGsm ?? null;
+  const preSpeed = preWarningSample?.speedKmS ?? null;
+
+  useEffect(() => {
+    const canTrigger =
+      typeof document === "undefined" || document.visibilityState === "visible";
+    const sample: BzPreWarningSample = {
+      observedAtMs: preObservedAt,
+      bzGsm: preBz,
+      speedKmS: preSpeed,
+    };
+    const step = advanceBzPreWarning(preStateRef.current, sample, Date.now(), canTrigger);
+    if (step.state !== preStateRef.current) {
+      preStateRef.current = step.state;
+      setPreState(step.state);
+    }
+    if (!step.trigger) return;
+    playAlertTone(audioRef.current);
+    vibrate([180, 80, 180]);
+    if (!notifyEnabled || typeof window === "undefined" || !("Notification" in window)) return;
+    if (Notification.permission !== "granted") {
+      setNotifyPermission(Notification.permission);
+      setNotifyEnabled(false);
+      setNotifyError("Systemhinweis nicht erlaubt.");
+      return;
+    }
+    const reason = formatBzPreWarningReason(step.state);
+    void showSystemNotification(
+      "Polarlicht-Vorwarnung",
+      `${reason}. Aktivität kann in den nächsten Minuten steigen. Gilt nur bei geöffnetem Tab.`,
+      PREWARNING_NOTIFY_TAG,
+    ).then((result) => {
+      if (result !== "failed") {
+        setNotifyError(null);
+        return;
+      }
+      if ("Notification" in window && Notification.permission !== "granted") {
+        setNotifyPermission(Notification.permission);
+        setNotifyEnabled(false);
+        setNotifyError("Systemhinweis nicht erlaubt.");
+      } else {
+        setNotifyError("Systemhinweis konnte nicht angezeigt werden.");
+      }
+    });
+  }, [preObservedAt, preBz, preSpeed, preState.armed, visibleTick, notifyEnabled]);
+
   useEffect(
     () => () => {
       if (testTimerRef.current !== null) window.clearTimeout(testTimerRef.current);
@@ -369,5 +462,8 @@ export function useObserverAlert(verdict: QuickVerdict | null): ObserverAlertApi
     notifyEnabled,
     toggleNotify,
     notifyError,
+    preWarningState: preState,
+    preWarningPhase: bzPreWarningPhase(preState),
+    togglePreWarning,
   };
 }

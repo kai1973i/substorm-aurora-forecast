@@ -58,10 +58,12 @@ export default function PrivacyNotice() {
             </li>
             <li>
               Kein Zugriff auf Kamera, Mikrofon oder Kontakte und keine Push-Nachrichten. Der
-              Beobachtungsalarm erzeugt Ton und Vibration nur lokal im geöffneten Tab. Ein
-              optionaler Systemhinweis wird nur nach Browser-Freigabe und nur bei eingeschaltetem
-              Schalter lokal angezeigt; dafür registriert die App einen kleinen Service Worker
-              nur zur Anzeige. Es werden keine Daten an einen Push-Dienst gesendet.
+              Beobachtungsalarm und die Bz-Vorwarnung erzeugen Ton und Vibration nur lokal im
+              geöffneten Tab; die Bz-Vorwarnung nutzt dieselben SWPC-Werte wie der Schnellstatus
+              und wird nur im Browser ausgewertet. Ein optionaler Systemhinweis wird nur nach
+              Browser-Freigabe und nur bei eingeschaltetem Schalter lokal angezeigt; dafür
+              registriert die App einen kleinen Service Worker nur zur Anzeige. Es werden keine
+              Daten an einen Push-Dienst gesendet.
             </li>
           </ul>
         </div>
@@ -137,8 +139,10 @@ export default function PrivacyNotice() {
             Verlassen der Seite beendet die Nutzung.
           </li>
           <li>
-            <strong>Beobachtungsalarm:</strong> Der Alarm wird nur per Knopfdruck eingeschaltet.
-            Ton (Web Audio) und Vibration werden lokal erzeugt. Der optionale Systemhinweis wird
+            <strong>Beobachtungsalarm und Bz-Vorwarnung:</strong> Beide Funktionen werden nur per
+            Knopfdruck eingeschaltet. Die Bz-Vorwarnung ist unabhängig vom Beobachtungsalarm und
+            wertet die aktuellen Bz- und Sonnenwindwerte (NOAA SWPC) nur im Browser aus. Ton (Web
+            Audio) und Vibration werden lokal erzeugt. Der optionale Systemhinweis wird
             erst nach ausdrücklicher Browser-Freigabe per Knopfdruck aktiviert und nur lokal auf
             dem Gerät angezeigt. Dafür registriert die App nur bei Bedarf den Service Worker{" "}
             <code>sw.js</code> (Scope der App). Er zeigt lokale Hinweise an und holt den Tab bei

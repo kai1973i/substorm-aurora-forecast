@@ -13,6 +13,7 @@ import OutdoorControls from "@/components/OutdoorControls";
 import PrivacyNotice from "@/components/PrivacyNotice";
 import QuickStatus from "@/components/QuickStatus";
 import NightWindowsCard from "@/components/NightWindowsCard";
+import ExposureCard from "@/components/ExposureCard";
 import LiveRefreshBar from "@/components/LiveRefreshBar";
 import { useLocalConditions } from "@/components/useLocalConditions";
 import { useObserverAlert } from "@/components/useObserverAlert";
@@ -21,6 +22,8 @@ import modelValidationRaw from "../../public/data/validation-model.json";
 import { getLiveForecast, type LiveForecast } from "@/lib/live";
 import { getGemReproduction, type GemResult } from "@/lib/gem";
 import { PROB_MODEL } from "@/lib/probabilistic";
+import { formatOvalReachLong } from "@/lib/oval-threshold";
+import type { BzPreWarningSample } from "@/lib/bz-prewarning";
 
 function fmtTime(iso: string): string {
   const d = new Date(iso);
@@ -276,7 +279,16 @@ export default function Home() {
       dataAgeMinutes,
     });
   }, [live, threshold, nowMs, localConditions]);
-  const observerAlert = useObserverAlert(quickStatus?.verdict ?? null);
+  const preWarningSample = useMemo<BzPreWarningSample | null>(() => {
+    if (!live) return null;
+    const observedAtMs = Date.parse(live.source.magLatest);
+    return {
+      observedAtMs: Number.isFinite(observedAtMs) ? observedAtMs : null,
+      bzGsm: live.current?.bz ?? null,
+      speedKmS: live.current?.v ?? null,
+    };
+  }, [live]);
+  const observerAlert = useObserverAlert(quickStatus?.verdict ?? null, preWarningSample);
   const liveDataAgeMinutes = useMemo(() => {
     const reference = live?.onset.data?.referenceMs;
     return typeof reference === "number" && Number.isFinite(reference)
@@ -368,6 +380,11 @@ export default function Home() {
           >
             <strong>{sitePosition.headline}</strong>{" "}
             <span className="oval-site-pos-detail">{sitePosition.detail}</span>
+          </p>
+        ) : null}
+        {localConditions.ovalReach ? (
+          <p className="oval-reach" data-oval-reach>
+            {formatOvalReachLong(localConditions.ovalReach, Math.abs(oval.inputAl))}
           </p>
         ) : null}
         <AuroralOvalChart
@@ -654,6 +671,7 @@ export default function Home() {
               >
                 <LocalVisibility conditions={localConditions} />
                 <NightWindowsCard conditions={localConditions} />
+                <ExposureCard conditions={localConditions} />
               </div>
             ) : null}
 
@@ -1140,12 +1158,15 @@ export default function Home() {
               Solarwind-Daten älter als 15 Minuten, bleibt die Aussage vorsichtig oder lautet
               „Keine Aussage“; fehlende Werte zählen nie als null. Die Tendenz ist ein
               nachträglicher Vergleich, keine Prognose. Der Schnellstatus ist ein Hinweis und
-              kein Warndienst.
+              kein Warndienst. Zusätzlich zeigt die Oval-Karte und der Schnellstatus die
+              Modell-AL-Schwelle, ab der diffuses Licht und Hauptoval den gewählten Ort bei
+              seiner jetzigen MLT erreichen (Rückwärtssuche im Feldstein-Starkov-Oval, Näherung,
+              Modellgrenze 650 nT; kein neues Modell).
             </li>
             <li>
               Live-Ansicht in drei Untertabs: „Übersicht“ (Schnellstatus und Hauptmodell,
               60-Minuten-Modell 3.0.0), „Vor Ort“ (lokale Sichtbarkeit, gespeicherte Orte,
-              Himmelsrichtung, Fotografie-Fenster) und „Daten &amp; Modelle“ (WINDMI, Solarwind,
+              Himmelsrichtung, Fotografie-Fenster, Belichtungsrechner) und „Daten &amp; Modelle“ (WINDMI, Solarwind,
               Oval, Diagramm, Drivers, Modellstand). Das zweite Modell (Phase 4:
               Substurm-Onset-Prognose 15/30/60 min mit Verlauf) steht dort in einem eingeklappten
               Detailbereich und wird erst beim Öffnen geladen; die Gewichte (ca. 16,8 MB) werden
@@ -1183,6 +1204,18 @@ export default function Home() {
               Garantie für freie Sicht.
             </li>
             <li>
+              Belichtungsrechner für Polarlichtfotos (Untertab „Vor Ort“, Näherung): Aus
+              Brennweite, Sensorformat, Auflösung und Blende werden die NPF-Regel
+              ((35 × Blende + 30 × Pixelgröße in µm) / Brennweite) und die 500-Regel
+              (500 / (Brennweite × Crop)) berechnet; die Pixelgröße ist aus Sensorfläche und
+              Auflösung geschätzt. Der kleinere Wert gilt als vorsichtigerer Startwert. Dazu
+              werden Dämmerung (Sonne über −6°: zu hell; −6° bis −18°: Dämmerung; unter −18°:
+              astronomisch dunkel) und Mondhöhe/-beleuchtung eingeordnet sowie ISO-Startwerte bei
+              offener Blende (400–800 bei hellem Mond, 800–1600 in der Dämmerung, 1600–3200 bei
+              dunklem Himmel) und ein Blendenhinweis genannt. Keine Kamerasteuerung, keine
+              Speicherung, keine Garantie für die Belichtung.
+            </li>
+            <li>
               Beobachtungsalarm: Eine lokale Hilfe, die nur bei geöffnetem, sichtbarem Tab
               arbeitet. Nach dem Einschalten löst sie einmal pro zusammenhängender „Jetzt
               beobachten“-Phase (Alarm aktiv, dunkel, Wolken unter 80 %, frische Solarwind-Daten)
@@ -1195,6 +1228,14 @@ export default function Home() {
               Bei verstecktem Tab wird nicht ausgelöst und nach dem Sichtbarwerden nachgeholt. Der
               Alarm wird nicht gespeichert, nutzt keinen Push-Dienst und ist kein Warndienst;
               Ton, Vibration und Systemhinweis hängen vom Browser und den Geräteeinstellungen ab.
+              Zusätzlich lässt sich unabhängig davon eine <strong>Bz-Vorwarnung</strong>
+              einschalten: Sie meldet einmal je Episode mit Ton, Vibration und optionalem
+              Systemhinweis, wenn der letzte Bz-Wert (GSM) auf −8 nT oder tiefer fällt oder der
+              Sonnenwind 550 km/s oder mehr erreicht – auch bevor die Wahrscheinlichkeitsschwelle
+              greift. Die Episode bleibt aktiv, solange Bz ≤ −5 nT oder der Sonnenwind ≥ 500 km/s
+              ist; erst danach ist eine neue Vorwarnung möglich. Daten, die älter als 15 Minuten
+              sind, lösen nicht aus. Die Vorwarnung hat eine höhere Fehlalarmgefahr, gilt nur bei
+              geöffnetem, sichtbarem Tab und ist kein Warndienst.
             </li>
             <li>
               Outdoor-Bedienung: Eine feste Leiste unten bietet Nachtmodus (Rot-/Bernsteinpalette
@@ -1559,17 +1600,22 @@ export default function Home() {
               werden nicht live abgefragt.
             </li>
             <li>
-              <strong>Richtung, Kompass und Fotografie-Fenster sind Näherungen.</strong> Die
+              <strong>Richtung, Kompass, Oval-Schwelle, Belichtungsrechner und Fotografie-Fenster sind Näherungen.</strong> Die
               Himmelsrichtung nutzt den CGM-Pol und eine gerade Peilung, keine Ausbreitung entlang
               der Feldlinien; die Höhenangabe über dem Horizont ist aus der
-              Ovalentfernung in 120 km Höhe abgeleitet und keine Sichtvorhersage. Der Kompasswert
+              Ovalentfernung in 120 km Höhe abgeleitet und keine Sichtvorhersage. Die
+              Oval-Schwelle ist eine Rückwärtssuche im statistischen Ovalmodell bei der jetzigen
+              MLT und auf 18–650 nT begrenzt; sie verschiebt sich mit der MLT und sagt keine
+              tatsächliche Sichtbarkeit voraus. Der Belichtungsrechner nutzt die NPF- und
+              500-Regel mit geschätzter Pixelgröße und gerundeten Crop-Faktoren; Sensor, Objektiv
+              und Polarlichthelligkeit weichen davon ab, die ISO-Werte sind nur Startpunkte. Der Kompasswert
               hängt vom Gerät ab und kann durch Magnetstörungen oder fehlende Kalibrierung
               abweichen; ohne Freigabe oder Sensor bleibt nur die Zahlenpeilung. Die
               Fotografie-Fenster beruhen auf stündlichen Open-Meteo-Werten und einer
               Astronomie-Näherung für Sonne und Mond; sie sind keine Minute-für-Minute-Vorhersage
               und keine Garantie für freie Sicht. Fehlende Stundenwerte werden nicht gefüllt und
-              unterbrechen ein Fenster. Der Beobachtungsalarm läuft nur im geöffneten, sichtbaren
-              Tab, speichert nichts und sendet keine Push-Mitteilung; der optionale Systemhinweis
+              unterbrechen ein Fenster. Der Beobachtungsalarm und die Bz-Vorwarnung laufen nur im
+              geöffneten, sichtbaren Tab, speichern nichts und senden keine Push-Mitteilung; der optionale Systemhinweis
               erscheint nur nach Browser-Freigabe und solange die Seite offen ist. Er nutzt einen
               kleinen Service Worker nur zur Anzeige und für Klicks (kein Caching, kein Push).
               Verpasste Phasen werden nicht nachgemeldet. Wo Web Audio, Vibration, Systemhinweise

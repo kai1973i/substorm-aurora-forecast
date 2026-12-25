@@ -9,6 +9,12 @@ import {
 } from "@/lib/outdoor-status";
 import type { ObserverAlertApi } from "@/components/useObserverAlert";
 import type { LocalConditionsState } from "@/components/useLocalConditions";
+import { formatOvalReachCompact } from "@/lib/oval-threshold";
+import {
+  BZ_PREWARNING_BZ_SOUTH_NT,
+  BZ_PREWARNING_SPEED_KM_S,
+  formatBzPreWarningReason,
+} from "@/lib/bz-prewarning";
 import {
   NIGHT_WINDOW_HORIZON_HOURS,
   firstClearDarkGap,
@@ -184,6 +190,14 @@ export default function QuickStatus({
     alert.state.lastTriggeredAtMs !== null
       ? new Date(alert.state.lastTriggeredAtMs).toISOString()
       : null;
+  const preWarningOn = alert.preWarningState.armed;
+  const preTriggeredIso =
+    alert.preWarningState.lastTriggeredAtMs !== null
+      ? new Date(alert.preWarningState.lastTriggeredAtMs).toISOString()
+      : null;
+  const preReason = formatBzPreWarningReason(alert.preWarningState);
+  const bzLimit = `−${fmtNum(Math.abs(BZ_PREWARNING_BZ_SOUTH_NT), 0)} nT`;
+  const speedLimit = `${fmtNum(BZ_PREWARNING_SPEED_KM_S, 0)} km/s`;
   const notifyUnavailable =
     alert.notifyPermission === "unsupported" || alert.notifyPermission === "denied";
   const notifyLabel =
@@ -207,6 +221,7 @@ export default function QuickStatus({
       data-quick-trend={status.trend ?? ""}
       data-quick-dark={status.isDark === null ? "unknown" : status.isDark ? "yes" : "no"}
       data-quick-cloud={cloudState}
+      data-bz-prewarning-phase={alert.preWarningPhase}
     >
       <div className="quick-head">
         <div>
@@ -286,6 +301,11 @@ export default function QuickStatus({
           <span className="quick-local-detail">
             {ovalPosition?.detail ?? "Standort oder Ovalgrenzen fehlen gerade."}
           </span>
+          {local.ovalReach ? (
+            <span className="quick-local-detail quick-oval-reach" data-quick-oval-reach>
+              {formatOvalReachCompact(local.ovalReach)}
+            </span>
+          ) : null}
         </div>
         <div className="quick-local-item" data-quick-next-gap={nextGap.state}>
           <span className="card-label">
@@ -357,6 +377,7 @@ export default function QuickStatus({
         data-observe-alert
         data-observe-alert-phase={alertPhase}
         data-observe-alert-system={alert.notifyEnabled ? "on" : "off"}
+        data-bz-prewarning-container
       >
         <div className="quick-alert-main">
           <button
@@ -373,6 +394,16 @@ export default function QuickStatus({
             <span className="quick-label-short">{alertOn ? "Alarm aus" : "Alarm an"}</span>
           </button>
           <div className="quick-alert-tools">
+            <button
+              type="button"
+              className={`quick-alert-tool${preWarningOn ? " active" : ""}`}
+              aria-pressed={preWarningOn}
+              onClick={alert.togglePreWarning}
+              title={`Unabhängig vom Beobachtungsalarm: einmalige Vorwarnung, wenn Bz auf ${bzLimit} oder tiefer fällt (GSM) oder der Sonnenwind ${speedLimit} oder mehr erreicht; nur bei geöffnetem, sichtbarem Tab`}
+              data-bz-prewarning-toggle
+            >
+              {preWarningOn ? "Bz-Vorwarnung an" : "Bz-Vorwarnung"}
+            </button>
             <button
               type="button"
               className="quick-alert-tool"
@@ -429,6 +460,37 @@ export default function QuickStatus({
               {alert.notifyError}
             </p>
           ) : null}
+          <div
+            className="quick-prewarning"
+            data-bz-prewarning
+            data-bz-prewarning-phase={alert.preWarningPhase}
+          >
+            {alert.preWarningPhase === "triggered" && preTriggeredIso !== null ? (
+              <p
+                className="quick-alert-msg quick-alert-msg-prewarn"
+                role="alert"
+                data-bz-prewarning-message
+              >
+                <strong>Bz-Vorwarnung um {fmtClock(preTriggeredIso)}:</strong> {preReason}.
+                Aktivität kann in den nächsten Minuten steigen – jetzt lohnt ein Blick auf den
+                Schnellstatus. Einmal je Episode; gilt nur bei geöffnetem Tab.
+              </p>
+            ) : preWarningOn ? (
+              <p className="quick-alert-msg muted" data-bz-prewarning-message>
+                Bz-Vorwarnung scharf: meldet einmal je Episode, wenn Bz auf {bzLimit} oder tiefer
+                fällt (GSM) oder der Sonnenwind {speedLimit} oder mehr erreicht – auch bevor der
+                Beobachtungsalarm auslöst. Gilt nur bei geöffnetem, sichtbarem Tab
+                {alert.notifyEnabled ? "; zusätzlich als Systemhinweis" : ""}.
+              </p>
+            ) : (
+              <p className="quick-alert-msg muted" data-bz-prewarning-message>
+                Bz-Vorwarnung (optional): einmaliger früher Hinweis, wenn Bz auf {bzLimit} oder
+                tiefer fällt (GSM) oder der Sonnenwind {speedLimit} oder mehr erreicht –
+                unabhängig vom Beobachtungsalarm. Nur bei geöffnetem, sichtbarem Tab; erhöhte
+                Fehlalarmgefahr, kein Warndienst.
+              </p>
+            )}
+          </div>
         </div>
       </div>
 

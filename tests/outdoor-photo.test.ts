@@ -39,6 +39,27 @@ import {
   setObserverAlertArmed,
 } from "../src/lib/observer-alert.ts";
 import { cloudStateFromWeather } from "../src/lib/outdoor-status.ts";
+import {
+  EXPOSURE_BRIGHT_MOON_ILLUMINATION,
+  SENSOR_FORMATS,
+  computeAuroraExposure,
+  formatIsoStart,
+  formatShutterSeconds,
+  getSensorFormat,
+} from "../src/lib/aurora-exposure.ts";
+import {
+  BZ_PREWARNING_BZ_CLEAR_NT,
+  BZ_PREWARNING_BZ_SOUTH_NT,
+  BZ_PREWARNING_MAX_DATA_AGE_MINUTES,
+  BZ_PREWARNING_SPEED_CLEAR_KM_S,
+  BZ_PREWARNING_SPEED_KM_S,
+  advanceBzPreWarning,
+  bzPreWarningPhase,
+  createBzPreWarningState,
+  formatBzPreWarningReason,
+  setBzPreWarningArmed,
+  type BzPreWarningSample,
+} from "../src/lib/bz-prewarning.ts";
 
 const HOUR = 3_600_000;
 
@@ -563,5 +584,351 @@ test("cloud state helper mirrors quick-status cloud states", () => {
   assert.equal(
     cloudStateFromWeather({ ...base, valid: false, cloud: 20, cloudLoading: true }),
     "no-location",
+  );
+});
+
+test("aurora exposure calculator computes NPF and 500 rule and classifies twilight and moon", () => {
+  assert.equal(SENSOR_FORMATS.length, 5);
+  assert.equal(getSensorFormat("full-frame")!.crop, 1);
+  assert.equal(getSensorFormat("mft")!.crop, 2);
+  assert.equal(getSensorFormat("nope"), null);
+  assert.equal(EXPOSURE_BRIGHT_MOON_ILLUMINATION, 0.4);
+
+  const base = {
+    focalLengthMm: 14,
+    sensorId: "full-frame" as const,
+    megapixels: 24,
+    aperture: 2.8,
+    sunAltDeg: -25,
+    moon: { altitudeDeg: -20, illumination: 0.1 },
+  };
+
+  // Full frame 24 MP, 14 mm, f/2.8: pixel pitch 6 µm, NPF (98 + 180) / 14 = 19.9 s,
+  // 500 rule 500 / 14 = 35.7 s; NPF is the cautious start value.
+  const ff = computeAuroraExposure(base);
+  assert.ok(ff);
+  assert.ok(Math.abs(ff!.pixelPitchUm - 6) < 0.05);
+  assert.ok(Math.abs(ff!.npfSeconds - 19.9) < 0.06);
+  assert.ok(Math.abs(ff!.rule500Seconds - 35.7) < 0.06);
+  assert.equal(ff!.guideRule, "npf");
+  assert.equal(ff!.guideSeconds, ff!.npfSeconds);
+  assert.ok(Math.abs(ff!.equivalentFocalMm - 14) < 1e-9);
+  assert.equal(ff!.lightKind, "dark");
+  assert.equal(ff!.lightTitle, "Astronomisch dunkel");
+  assert.equal(ff!.isoLow, 1600);
+  assert.equal(ff!.isoHigh, 3200);
+  assert.match(ff!.lightDetail, /Mond steht unter dem Horizont/);
+  assert.match(ff!.apertureText, /typischer Startwert/);
+
+  // APS-C (crop 1.5), 18 mm, f/3.5: pixel pitch 3.9 µm, NPF 13.3 s, 500 rule 18.5 s.
+  const apsc = computeAuroraExposure({
+    ...base,
+    focalLengthMm: 18,
+    sensorId: "aps-c",
+    aperture: 3.5,
+  });
+  assert.ok(apsc);
+  assert.ok(Math.abs(apsc!.pixelPitchUm - 3.9) < 0.05);
+  assert.ok(Math.abs(apsc!.npfSeconds - 13.3) < 0.06);
+  assert.ok(Math.abs(apsc!.rule500Seconds - 18.5) < 0.06);
+  assert.equal(apsc!.equivalentFocalMm, 27);
+  assert.equal(apsc!.guideRule, "npf");
+  assert.match(apsc!.apertureText, /schon abgeblendet/);
+
+  // Smartphone preset (crop 3.5, 12 MP, 6.9 mm, f/1.8): NPF 19.7 s, 500 rule 20.7 s.
+  const phone = computeAuroraExposure({
+    ...base,
+    focalLengthMm: 6.9,
+    sensorId: "smartphone",
+    megapixels: 12,
+    aperture: 1.8,
+  });
+  assert.ok(phone);
+  assert.ok(Math.abs(phone!.npfSeconds - 19.7) < 0.06);
+  assert.ok(Math.abs(phone!.rule500Seconds - 20.7) < 0.06);
+  assert.ok(Math.abs(phone!.equivalentFocalMm - 24.2) < 0.06);
+  assert.equal(phone!.guideRule, "npf");
+  assert.match(phone!.apertureText, /sehr lichtstark/);
+
+  // Strongly stopped-down aperture: the 500 rule is stricter than NPF.
+  const stopped = computeAuroraExposure({
+    ...base,
+    sensorId: "mft",
+    megapixels: 20,
+    focalLengthMm: 14,
+    aperture: 22,
+    sunAltDeg: null,
+    moon: null,
+  });
+  assert.ok(stopped);
+  assert.equal(stopped!.guideRule, "rule500");
+  assert.equal(stopped!.guideSeconds, stopped!.rule500Seconds);
+  assert.ok(stopped!.npfSeconds > stopped!.rule500Seconds);
+  assert.match(stopped!.apertureText, /stark abgeblendet/);
+  assert.equal(stopped!.lightKind, "unknown");
+  assert.equal(stopped!.isoLow, 1600);
+  assert.equal(stopped!.isoHigh, 3200);
+  assert.match(stopped!.lightDetail, /Ohne gültigen Standort/);
+
+  // Moon above the horizon and >= 40 % illuminated: bright moon, lower ISO start.
+  const brightMoon = computeAuroraExposure({
+    ...base,
+    moon: { altitudeDeg: 35, illumination: 0.9 },
+  });
+  assert.ok(brightMoon);
+  assert.equal(brightMoon!.lightKind, "dark");
+  assert.equal(brightMoon!.isoLow, 400);
+  assert.equal(brightMoon!.isoHigh, 800);
+  assert.match(brightMoon!.lightDetail, /Mond steht hell über dem Horizont \(90 %, 35° hoch\)/);
+
+  // Weak moon above the horizon stays in the dark-sky ISO range.
+  const dimMoon = computeAuroraExposure({
+    ...base,
+    moon: { altitudeDeg: 20, illumination: 0.25 },
+  });
+  assert.ok(dimMoon);
+  assert.equal(dimMoon!.lightKind, "dark");
+  assert.equal(dimMoon!.isoLow, 1600);
+  assert.match(dimMoon!.lightDetail, /nur schwach am Himmel/);
+  // Moon exactly on the horizon counts as not above it.
+  const horizonMoon = computeAuroraExposure({
+    ...base,
+    moon: { altitudeDeg: 0, illumination: 1 },
+  });
+  assert.equal(horizonMoon!.isoLow, 1600);
+  assert.match(horizonMoon!.lightDetail, /unter dem Horizont/);
+
+  // Twilight with a bright moon adds the moon note; ISO starts lower than dark sky.
+  const twilight = computeAuroraExposure({
+    ...base,
+    sunAltDeg: -10,
+    moon: { altitudeDeg: 30, illumination: 0.8 },
+  });
+  assert.ok(twilight);
+  assert.equal(twilight!.lightKind, "twilight");
+  assert.equal(twilight!.lightTitle, "Dämmerung");
+  assert.equal(twilight!.isoLow, 800);
+  assert.equal(twilight!.isoHigh, 1600);
+  assert.match(twilight!.lightDetail, /Sonne steht zwischen −6° und −18°/);
+  assert.match(twilight!.lightDetail, /zusätzlich hell/);
+
+  // Sun boundaries: -6 is still too bright, below -18 is astronomical darkness.
+  const tooBright = computeAuroraExposure({ ...base, sunAltDeg: -2 });
+  assert.ok(tooBright);
+  assert.equal(tooBright!.lightKind, "too_bright");
+  assert.equal(tooBright!.isoLow, null);
+  assert.equal(tooBright!.isoHigh, null);
+  assert.equal(formatIsoStart(tooBright!.isoLow, tooBright!.isoHigh), "–");
+  assert.equal(computeAuroraExposure({ ...base, sunAltDeg: -6 })!.lightKind, "too_bright");
+  assert.equal(computeAuroraExposure({ ...base, sunAltDeg: -6.01 })!.lightKind, "twilight");
+  assert.equal(computeAuroraExposure({ ...base, sunAltDeg: -18 })!.lightKind, "twilight");
+  assert.equal(computeAuroraExposure({ ...base, sunAltDeg: -18.01 })!.lightKind, "dark");
+
+  // Invalid inputs return null instead of inventing a recommendation.
+  assert.equal(computeAuroraExposure({ ...base, focalLengthMm: 0 }), null);
+  assert.equal(computeAuroraExposure({ ...base, focalLengthMm: Number.NaN }), null);
+  assert.equal(computeAuroraExposure({ ...base, aperture: 0.5 }), null);
+  assert.equal(computeAuroraExposure({ ...base, aperture: 40 }), null);
+  assert.equal(computeAuroraExposure({ ...base, megapixels: 0 }), null);
+  assert.equal(
+    computeAuroraExposure({ ...base, sensorId: "nope" as unknown as "full-frame" }),
+    null,
+  );
+  assert.equal(computeAuroraExposure({ ...base, sunAltDeg: Number.NaN }), null);
+  assert.equal(
+    computeAuroraExposure({ ...base, moon: { altitudeDeg: 20, illumination: 1.5 } }),
+    null,
+  );
+  assert.equal(
+    computeAuroraExposure({ ...base, moon: { altitudeDeg: 95, illumination: 0.5 } }),
+    null,
+  );
+
+  assert.equal(formatShutterSeconds(19.9), "20 s");
+  assert.equal(formatShutterSeconds(35.7), "36 s");
+  assert.equal(formatShutterSeconds(6.44), "6,4 s");
+  assert.equal(formatShutterSeconds(0.31), "0,31 s");
+  assert.equal(formatShutterSeconds(Number.NaN), "–");
+  assert.equal(formatIsoStart(1600, 3200), "ISO 1600–3200");
+  assert.equal(formatIsoStart(800, 800), "ISO 800");
+});
+
+test("Bz pre-warning fires once per episode with hysteresis and fresh data only", () => {
+  assert.equal(BZ_PREWARNING_BZ_SOUTH_NT, -8);
+  assert.equal(BZ_PREWARNING_BZ_CLEAR_NT, -5);
+  assert.equal(BZ_PREWARNING_SPEED_KM_S, 550);
+  assert.equal(BZ_PREWARNING_SPEED_CLEAR_KM_S, 500);
+  assert.equal(BZ_PREWARNING_MAX_DATA_AGE_MINUTES, 15);
+
+  const T0 = Date.UTC(2026, 11, 25, 22, 0, 0);
+  const sample = (overrides: Partial<BzPreWarningSample> = {}): BzPreWarningSample => ({
+    observedAtMs: T0,
+    bzGsm: 0,
+    speedKmS: 400,
+    ...overrides,
+  });
+
+  let state = createBzPreWarningState();
+  assert.equal(bzPreWarningPhase(state), "off");
+
+  // Not armed: no trigger, no state change.
+  let step = advanceBzPreWarning(state, sample({ bzGsm: -15 }), T0 + 60_000);
+  assert.equal(step.trigger, false);
+  assert.equal(step.state, state);
+
+  state = setBzPreWarningArmed(state, true);
+  assert.equal(bzPreWarningPhase(state), "armed");
+  assert.equal(setBzPreWarningArmed(state, true), state);
+
+  // Calm conditions never trigger.
+  step = advanceBzPreWarning(state, sample(), T0 + 60_000, true);
+  assert.equal(step.trigger, false);
+  assert.equal(step.state.active, false);
+
+  // Stale data (older than 15 minutes) never triggers. Exactly 15 minutes is still fresh;
+  // a hidden tab enters the episode without firing or consuming it.
+  step = advanceBzPreWarning(
+    state,
+    sample({ observedAtMs: T0 - 15 * 60_000 - 1, bzGsm: -12 }),
+    T0,
+    true,
+  );
+  assert.equal(step.trigger, false);
+  assert.equal(step.state.active, false);
+  step = advanceBzPreWarning(
+    state,
+    sample({ observedAtMs: T0 - 15 * 60_000, bzGsm: -8 }),
+    T0,
+    false,
+  );
+  assert.equal(step.trigger, false);
+  assert.equal(step.state.active, true);
+  assert.equal(step.state.triggeredForEpisode, false);
+  assert.equal(bzPreWarningPhase(step.state), "armed");
+  state = step.state;
+
+  // Hidden and only holding (-6 nT) stays active without firing; visible without the entry
+  // condition still does not fire.
+  step = advanceBzPreWarning(state, sample({ bzGsm: -6, speedKmS: 480 }), T0 + 60_000, false);
+  assert.equal(step.trigger, false);
+  assert.equal(step.state.active, true);
+  assert.equal(step.state.triggeredForEpisode, false);
+  state = step.state;
+  step = advanceBzPreWarning(state, sample({ bzGsm: -6, speedKmS: 480 }), T0 + 120_000, true);
+  assert.equal(step.trigger, false);
+  assert.equal(step.state.active, true);
+  state = step.state;
+
+  // Fresh data reaches -8 nT while visible: fires exactly once with timestamp and reason.
+  step = advanceBzPreWarning(state, sample({ bzGsm: -8 }), T0 + 180_000, true);
+  assert.equal(step.trigger, true);
+  assert.equal(step.state.lastTriggeredAtMs, T0 + 180_000);
+  assert.deepEqual(step.state.lastReasons, ["bz_south"]);
+  assert.equal(step.state.lastBzGsm, -8);
+  assert.equal(step.state.active, true);
+  assert.equal(step.state.triggeredForEpisode, true);
+  assert.equal(bzPreWarningPhase(step.state), "triggered");
+  state = step.state;
+
+  // Same episode: stronger values and both thresholds do not nag again.
+  step = advanceBzPreWarning(state, sample({ bzGsm: -12, speedKmS: 620 }), T0 + 240_000, true);
+  assert.equal(step.trigger, false);
+  assert.equal(step.state, state);
+
+  // Hysteresis: Bz -5 nT and speed 500 km/s still hold. Stale data neither triggers nor clears.
+  step = advanceBzPreWarning(
+    state,
+    sample({ bzGsm: -5, speedKmS: 500 }),
+    T0 + 300_000,
+    true,
+  );
+  assert.equal(step.trigger, false);
+  assert.equal(step.state.active, true);
+  assert.equal(step.state.triggeredForEpisode, true);
+  step = advanceBzPreWarning(
+    state,
+    sample({ observedAtMs: T0 - 16 * 60_000, bzGsm: 0, speedKmS: 300 }),
+    T0,
+    true,
+  );
+  assert.equal(step.trigger, false);
+  assert.equal(step.state, state);
+
+  // Just below both hold thresholds clears the episode and re-arms it.
+  step = advanceBzPreWarning(
+    state,
+    sample({ bzGsm: -4.9, speedKmS: 499 }),
+    T0 + 360_000,
+    true,
+  );
+  assert.equal(step.trigger, false);
+  assert.equal(step.state.active, false);
+  assert.equal(step.state.triggeredForEpisode, false);
+  assert.equal(bzPreWarningPhase(step.state), "armed");
+  assert.equal(step.state.lastTriggeredAtMs, T0 + 180_000);
+  state = step.state;
+
+  // New episode triggered by speed only at the exact threshold.
+  step = advanceBzPreWarning(state, sample({ bzGsm: 0, speedKmS: 550 }), T0 + 420_000, true);
+  assert.equal(step.trigger, true);
+  assert.deepEqual(step.state.lastReasons, ["speed_high"]);
+  assert.equal(formatBzPreWarningReason(step.state), "Sonnenwind 550 km/s (schnell)");
+  state = step.state;
+
+  // Clear, then trigger with both reasons stored together.
+  step = advanceBzPreWarning(state, sample({ bzGsm: -2, speedKmS: 450 }), T0 + 480_000, true);
+  assert.equal(step.state.active, false);
+  state = step.state;
+  step = advanceBzPreWarning(
+    state,
+    sample({ bzGsm: -9.5, speedKmS: 560 }),
+    T0 + 540_000,
+    true,
+  );
+  assert.equal(step.trigger, true);
+  assert.deepEqual(step.state.lastReasons, ["bz_south", "speed_high"]);
+  assert.equal(
+    formatBzPreWarningReason(step.state),
+    "Bz −9,5 nT (stark südlich) und Sonnenwind 560 km/s (schnell)",
+  );
+  state = step.state;
+
+  // Missing values do not hold the episode and never trigger.
+  step = advanceBzPreWarning(
+    state,
+    sample({ bzGsm: null, speedKmS: null }),
+    T0 + 600_000,
+    true,
+  );
+  assert.equal(step.trigger, false);
+  assert.equal(step.state.active, false);
+  state = step.state;
+
+  // Invalid or missing observation times never trigger.
+  step = advanceBzPreWarning(
+    setBzPreWarningArmed(state, true),
+    sample({ bzGsm: -15 }),
+    Number.NaN,
+    true,
+  );
+  assert.equal(step.trigger, false);
+  step = advanceBzPreWarning(
+    setBzPreWarningArmed(state, true),
+    sample({ bzGsm: -15, observedAtMs: null }),
+    T0,
+    true,
+  );
+  assert.equal(step.trigger, false);
+  assert.equal(step.state.active, false);
+
+  // Disarming resets everything and stops further triggers.
+  const disarmed = setBzPreWarningArmed(state, false);
+  assert.deepEqual(disarmed, createBzPreWarningState());
+  step = advanceBzPreWarning(disarmed, sample({ bzGsm: -15 }), T0, true);
+  assert.equal(step.trigger, false);
+  assert.equal(step.state, disarmed);
+  assert.equal(
+    formatBzPreWarningReason(createBzPreWarningState()),
+    "Bz stark südlich oder Sonnenwind schnell",
   );
 });

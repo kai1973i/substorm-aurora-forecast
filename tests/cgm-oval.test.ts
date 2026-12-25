@@ -10,6 +10,16 @@ import {
 import { computeLocalSky, isValidCoordinates } from "../src/lib/local-sky.ts";
 import { classifyOvalPosition } from "../src/lib/oval-position.ts";
 import {
+  STARKOV_AL_MAX,
+  STARKOV_AL_MIN,
+  starkovBoundaryLatitude,
+} from "../src/lib/auroral-oval.ts";
+import {
+  computeOvalReach,
+  formatOvalReachCompact,
+  formatOvalReachLong,
+} from "../src/lib/oval-threshold.ts";
+import {
   firstClearDarkGap,
   formatNightDayLabel,
   formatNightWindowRange,
@@ -225,4 +235,118 @@ test("next clear dark gap and its formatters cover now, upcoming, none and missi
   assert.equal(formatNightWindowRange(sameDay, nowMs), "Heute 20:30–23:30 UTC");
   assert.equal(formatWindowHours(3), "3 h");
   assert.equal(formatWindowHours(2.5), "2,5 h");
+});
+
+function insideDiffuse(gmLat: number, al: number, mlt: number): boolean {
+  return (
+    gmLat >= starkovBoundaryLatitude(al, mlt, 2) - 1e-9 &&
+    gmLat <= starkovBoundaryLatitude(al, mlt, 0) + 1e-9
+  );
+}
+
+function insideMain(gmLat: number, al: number, mlt: number): boolean {
+  return (
+    gmLat >= starkovBoundaryLatitude(al, mlt, 1) - 1e-9 &&
+    gmLat <= starkovBoundaryLatitude(al, mlt, 0) + 1e-9
+  );
+}
+
+test("oval threshold scans the model range for diffuse light and main oval at the site", () => {
+  assert.equal(STARKOV_AL_MIN, 18);
+  assert.equal(STARKOV_AL_MAX, 650);
+  // Helsinki CGM latitude at midnight MLT: diffuse light first at 449 nT, main oval beyond 650 nT.
+  const helsinki = computeOvalReach({ lat: 60.17, gmLat: 56.91, mlt: 22.4 });
+  assert.ok(helsinki);
+  assert.equal(helsinki!.diffuse.state, "from");
+  assert.equal(helsinki!.diffuse.alNt, 449);
+  assert.equal(helsinki!.main.state, "beyond");
+  assert.equal(helsinki!.main.alNt, null);
+  assert.equal(helsinki!.mltHours, 22.4);
+  assert.equal(insideDiffuse(56.91, helsinki!.diffuse.alNt!, 22.4), true);
+  assert.equal(insideDiffuse(56.91, helsinki!.diffuse.alNt! - 1, 22.4), false);
+  assert.equal(insideMain(56.91, STARKOV_AL_MAX, 22.4), false);
+
+  // Rovaniemi-like latitude: both thresholds exist; Reykjavik-like: diffuse 85, main 222 nT.
+  const reykjavik = computeOvalReach({ lat: 64.15, gmLat: 64.2, mlt: 22.4 });
+  assert.ok(reykjavik);
+  assert.equal(reykjavik!.diffuse.alNt, 85);
+  assert.equal(reykjavik!.main.alNt, 222);
+  assert.equal(insideDiffuse(64.2, 85, 22.4), true);
+  assert.equal(insideDiffuse(64.2, 84, 22.4), false);
+  assert.equal(insideMain(64.2, 222, 22.4), true);
+  assert.equal(insideMain(64.2, 221, 22.4), false);
+  assert.equal(
+    formatOvalReachCompact(reykjavik!),
+    "Schwelle (Näherung, MLT 22,4 h): diffus ab ca. 85 nT · Hauptoval ab ca. 220 nT |AL|",
+  );
+  const reykjavikLong = formatOvalReachLong(reykjavik!, 120);
+  assert.match(reykjavikLong, /MLT 22,4 h/);
+  assert.match(reykjavikLong, /diffuses Licht ab ca\. 85 nT \|AL\|/);
+  assert.match(reykjavikLong, /Hauptoval ab ca\. 220 nT \|AL\|/);
+  assert.match(reykjavikLong, /Aktuell: 120 nT \|AL\|\./);
+  assert.doesNotMatch(formatOvalReachLong(reykjavik!), /Aktuell/);
+
+  // Tromsø-like latitude: diffuse light from 19 nT, main oval from 49 nT.
+  const tromso = computeOvalReach({ lat: 69.65, gmLat: 67.04, mlt: 22.4 });
+  assert.ok(tromso);
+  assert.equal(tromso!.diffuse.state, "from");
+  assert.equal(tromso!.diffuse.alNt, 19);
+  assert.equal(insideDiffuse(67.04, 19, 22.4), true);
+  assert.equal(insideDiffuse(67.04, 18, 22.4), false);
+  assert.equal(tromso!.main.state, "from");
+  assert.equal(tromso!.main.alNt, 49);
+  assert.equal(insideMain(67.04, 49, 22.4), true);
+  assert.equal(insideMain(67.04, 48, 22.4), false);
+  assert.match(formatOvalReachCompact(tromso!), /diffus ab ca\. 20 nT/);
+  assert.match(formatOvalReachCompact(tromso!), /Hauptoval ab ca\. 50 nT/);
+  assert.match(formatOvalReachLong(tromso!), /diffuses Licht ab ca/);
+
+  // Quiet AL: a site at 70° geomagnetic latitude at midnight is already inside the main oval
+  // and the diffuse zone even at 18 nT.
+  const quietMain = computeOvalReach({ lat: 69.65, gmLat: 70, mlt: 0 });
+  assert.ok(quietMain);
+  assert.equal(quietMain!.diffuse.state, "at_min");
+  assert.equal(quietMain!.diffuse.alNt, 18);
+  assert.equal(quietMain!.main.state, "at_min");
+  assert.equal(quietMain!.main.alNt, 18);
+  assert.equal(insideMain(70, 18, 0), true);
+  assert.equal(insideDiffuse(70, 18, 0), true);
+  assert.match(formatOvalReachCompact(quietMain!), /diffus schon bei 18 nT/);
+  assert.match(formatOvalReachCompact(quietMain!), /Hauptoval schon bei 18 nT/);
+  assert.match(formatOvalReachLong(quietMain!), /schon bei ruhiger Lage/);
+  assert.match(formatOvalReachLong(quietMain!), /18 nT/);
+
+  // Munich-like latitude: neither region is reached within the 650 nT model limit.
+  const munich = computeOvalReach({ lat: 48.14, gmLat: 43.19, mlt: 22.4 });
+  assert.ok(munich);
+  assert.equal(munich!.diffuse.state, "beyond");
+  assert.equal(munich!.diffuse.alNt, null);
+  assert.equal(munich!.main.state, "beyond");
+  assert.equal(munich!.main.alNt, null);
+  assert.equal(insideDiffuse(43.19, STARKOV_AL_MAX, 22.4), false);
+  assert.match(formatOvalReachCompact(munich!), /diffus nicht bis 650 nT/);
+  assert.match(formatOvalReachCompact(munich!), /Hauptoval nicht bis 650 nT/);
+  assert.match(formatOvalReachLong(munich!), /Weder diffuses Licht noch Hauptoval/);
+  assert.match(formatOvalReachLong(munich!), /650 nT \|AL\| \(Modellgrenze\) erreicht/);
+
+  // Poleward sites are checked against the poleward edge too (Longyearbyen at midnight MLT):
+  // the site stays poleward of the oval even at 650 nT, so no threshold is claimed.
+  const svalbard = computeOvalReach({ lat: 78.22, gmLat: 75.2, mlt: 22.4 });
+  assert.ok(svalbard);
+  assert.equal(svalbard!.diffuse.state, "beyond");
+  assert.equal(svalbard!.main.state, "beyond");
+  assert.equal(insideMain(75.2, STARKOV_AL_MAX, 22.4), false);
+  assert.equal(insideDiffuse(75.2, STARKOV_AL_MAX, 22.4), false);
+
+  // MLT is normalised to 0..24; the result is independent of +24 h / negative wrap.
+  const wrapped = computeOvalReach({ lat: 64.15, gmLat: 64.2, mlt: 46.4 });
+  assert.deepEqual(wrapped, reykjavik);
+  assert.deepEqual(computeOvalReach({ lat: 64.15, gmLat: 64.2, mlt: -1.6 }), reykjavik);
+
+  // Southern hemisphere and invalid inputs have no statement.
+  assert.equal(computeOvalReach({ lat: -45, gmLat: -48, mlt: 22.4 }), null);
+  assert.equal(computeOvalReach({ lat: 60, gmLat: -10, mlt: 22.4 }), null);
+  assert.equal(computeOvalReach({ lat: 95, gmLat: 60, mlt: 22.4 }), null);
+  assert.equal(computeOvalReach({ lat: 60, gmLat: Number.NaN, mlt: 22.4 }), null);
+  assert.equal(computeOvalReach({ lat: 60, gmLat: 60, mlt: Number.NaN }), null);
 });

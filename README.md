@@ -51,7 +51,7 @@ Die Themen sind in Tabs geordnet: Live-Vorhersage, Beispiele, Live-Magnetometer,
 2000, Prüfung, Methodik, Grenzen, Quellen, Datenschutz. Es wird immer nur ein Tab angezeigt. Die Live-Vorhersage
 ist noch einmal in drei Untertabs gegliedert, damit die wichtigsten Karten schnell sichtbar sind:
 **Übersicht** (Schnellstatus, Hauptmodell und Polarlicht-Oval mit aktueller UTC-Zeit), **Vor Ort**
-(lokale Sichtbarkeit, gespeicherte Orte, Himmelsrichtung, Fotografie-Fenster) und **Daten & Modelle**
+(lokale Sichtbarkeit, gespeicherte Orte, Himmelsrichtung, Fotografie-Fenster, Belichtungsrechner) und **Daten & Modelle**
 (WINDMI, Solarwind, Diagramm, Drivers, zweites Modell, Modellstand). Die Aktualisierungsleiste
 bleibt in allen Untertabs oben.
 Auf schmalen Bildschirmen sind die Haupt-Tabs eine waagerecht wischbare Reihe, damit der
@@ -70,8 +70,11 @@ Schnellstatus nicht weit nach unten rutscht.
      die Lage des Standorts zum Oval als Klartext (Hauptoval, Übergang, außerhalb,
      polwärts, Südhalbkugel ohne Aussage) und die nächste klare, dunkle Lücke der nächsten
      48 h aus den vorhandenen Open-Meteo-Stundenwerten (Sonne unter −18°, Wolken ≤ 50 %,
-     trocken; „lädt“, „keine Lücke“, „nicht dunkel“ oder „nicht verfügbar“). Kein neues Modell,
-     kein Warndienst.
+     trocken; „lädt“, „keine Lücke“, „nicht dunkel“ oder „nicht verfügbar“). Die Oval-Schwelle
+     (Näherung, auch in der Oval-Karte) sucht rückwärts im Feldstein-Starkov-Oval, ab welchem
+     |Modell-AL| diffuses Licht und Hauptoval den Ort bei seiner jetzigen MLT erreichen
+     (18–650 nT, auf 5 nT gerundet; „schon bei ruhiger Lage“ oder „nicht bis 650 nT“). Kein
+     neues Modell, kein Warndienst.
    - **Gespeicherte Orte, Himmelsrichtung und Kompass** (Untertab „Vor Ort“, Ortswechsel auch
      als Chips im Schnellstatus): bis zu 5 benannte Orte mit Koordinaten, Duplikate nach Name
      oder Koordinaten werden mit Meldung abgelehnt. Orte und zuletzt gültige Koordinaten liegen
@@ -93,6 +96,16 @@ Schnellstatus nicht weit nach unten rutscht.
      (über dem Horizont und ≥ 50 % beleuchtet); der Mond schließt nicht aus. Dämmerung
      (Sonne −18° bis −6°) in 5-Minuten-Schritten. Der Schnellstatus nutzt weiter −6°, die
      Fenster −18°. Keine Sichtgarantie.
+   - **Belichtungsrechner für Polarlichtfotos** im Untertab „Vor Ort“ (Näherung): Eingaben
+     Brennweite (1–2000 mm), Sensorformat (Vollformat, APS-C, MFT, 1 Zoll, Smartphone mit
+     gerundetem Crop-Faktor und Sensorfläche), Auflösung (MP) und Blende (f/0,7–32). Ausgabe:
+     NPF-Regel `(35 × Blende + 30 × Pixelgröße in µm) / Brennweite` mit aus Sensorfläche und
+     Auflösung geschätzter Pixelgröße, 500-Regel `500 / (Brennweite × Crop)` und der kleinere
+     Wert als vorsichtigerer Startwert. Dazu Einordnung der Lichtlage (Sonne über −6°: zu hell;
+     −6° bis −18°: Dämmerung; unter −18°: astronomisch dunkel) mit Mondhöhe/-beleuchtung
+     desselben Standorts, ISO-Startwerten bei offener Blende (400–800 bei hellem Mond, 800–1600
+     in der Dämmerung, 1600–3200 bei dunklem Himmel) und Blendenhinweis. Reine Rechnung im
+     Browser, keine Speicherung, keine Kamerasteuerung, keine Garantie für die Belichtung.
    - **Beobachtungsalarm** im Schnellstatus: scharfschalten, dann einmal pro
      „Jetzt beobachten“-Phase ein Ton (Web Audio, 880/1175 Hz) und Vibration. „Alarm testen“
      spielt beides sofort. Optional zeigt ein Systemhinweis den Alarm an; der Schalter fragt
@@ -103,6 +116,15 @@ Schnellstatus nicht weit nach unten rutscht.
      Service Worker cached keine Seiten und speichert nichts. Erst ein anderes Verdikt setzt
      die Phase zurück. Bei verstecktem Tab wird nicht ausgelöst und nach dem Sichtbarwerden
      nachgeholt. Nicht gespeichert, kein Push, kein Warndienst.
+   - **Bz-Vorwarnung** (optional, unabhängig vom Beobachtungsalarm): Der Schalter im
+     Alarmbereich meldet einmal je Episode mit Ton, Vibration und optionalem Systemhinweis,
+     wenn der letzte Bz-Wert (GSM) auf −8 nT oder tiefer fällt oder der Sonnenwind 550 km/s oder
+     mehr erreicht – auch bevor die 60-Minuten-Wahrscheinlichkeit die gewählte Schwelle
+     überschreitet. Die Episode bleibt aktiv, solange Bz ≤ −5 nT oder der Sonnenwind ≥ 500 km/s
+     ist; erst danach kann eine neue Vorwarnung auslösen. Fehlende oder ältere Daten (> 15 min)
+     lösen nicht aus; bei verstecktem Tab wird die Meldung nachgeholt, wenn die
+     Eintrittsbedingung beim Sichtbarwerden noch gilt. Höhere Fehlalarmgefahr, nur bei
+     geöffnetem Tab, keine Speicherung, kein Push, kein Warndienst.
    - Klarer **Substurm-Ausblick** mit Wahrscheinlichkeit für das 60-Minuten-Fenster nach Ankunft
      des aktuellen Sonnenwinds an der Erde, Ankunftszeit und Prognosefenster in UTC. Er ist das
      **Hauptmodell** für draußen (60-Minuten-Modell 3.0.0).
@@ -154,7 +176,9 @@ Schnellstatus nicht weit nach unten rutscht.
      aktuelle UTC-Zeit, die erwartete Erdezeit sowie MLT und CGM-Breite des gewählten
      Standorts (Bezugsjahr 2025, 110 km; unter 20° N und auf der Südhalbkugel
      Dipol-Näherung). MLT-Strahl, Standortpunkt und die Lage zum Oval sind im Diagramm
-     markiert bzw. darunter genannt.
+     markiert bzw. darunter genannt. Die Oval-Schwelle für den gewählten Ort wird dort als
+     Näherung genannt (diffuses Licht und Hauptoval ab welchem |Modell-AL| bei jetziger MLT,
+     Rückwärtssuche im Ovalmodell, 18–650 nT).
    - Diagramm Bz und Modell-AL der letzten ~7 h. Für den WINDMI-Vorlauf werden bis zu
      48 h Solarwinddaten verwendet; bei weniger als 48 h Vorgeschichte erscheint eine Warnung.
 2. **Beispiele (Demo)** (neuer Tab): zwei echte Stürme aus dem Sturmarchiv
@@ -382,9 +406,12 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   sowie die lokale Himmelsgeometrie; `tests/live-windmi.test.ts` prüft die 60-Minuten-Tendenz.
   `tests/outdoor-photo.test.ts` prüft Mondphase und -höhe, Dämmerung, Himmelsrichtung und
   Kompasspunkt, gespeicherte Orte (Prüfung, Limit 5, Auswahl, Löschen, Parsen), die
-  Nachtfenster (Kriterien, Grenzwerte, Lücken, laufendes Fenster, Polartag/-nacht) und den
-  Beobachtungsalarm (einmal pro Phase, versteckter Tab, Reset). `tests/cgm-oval.test.ts` prüft
-  die CGM-Näherung (Breite, MLT, Dipol-Fallback), die Oval-Lage und die Formatierung der
+  Nachtfenster (Kriterien, Grenzwerte, Lücken, laufendes Fenster, Polartag/-nacht), den
+  Beobachtungsalarm (einmal pro Phase, versteckter Tab, Reset), die Bz-Vorwarnung (Schwellen,
+  Hysterese, versteckter Tab, veraltete Daten, Formatierung) und den Belichtungsrechner
+  (NPF-/500-Regel, Crop, Pixelgröße, Lichtlage, Formatierung). `tests/cgm-oval.test.ts` prüft
+  die CGM-Näherung (Breite, MLT, Dipol-Fallback), die Oval-Lage, die Oval-Schwelle (Rückwärtssuche,
+  Monotonie-Grenzfälle, Südhalbkugel, Modellgrenze, Formatierung) und die Formatierung der
   nächsten klaren, dunklen Lücke.
   `tests/place-search.test.ts` prüft die Textfaltung, die Indexprüfung und das Ranking der
   Ortssuche (exakter Name, Präfix, Wortanfang, Teilstring, Alternativnamen) sowie Smoke-Tests
@@ -428,11 +455,21 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
 - `src/lib/night-windows.ts` und `src/components/NightWindowsCard.tsx`: Fotografie-Fenster aus
   stündlichen Wetterwerten mit den Kriterien Sonne < −18°, Wolken ≤ 50 %, Regen ≤ 0,1 mm,
   Regenrisiko ≤ 50 %; Lücken zählen nie als klar.
-- `src/lib/observer-alert.ts`, `src/components/useObserverAlert.ts`, `public/sw.js`:
-  Beobachtungsalarm (einmal pro „observe“-Phase, Ton + Vibration, Testknopf, optionaler
-  lokaler Systemhinweis nach Browser-Freigabe über `registration.showNotification`, nur
-  sichtbarer Tab, nicht gespeichert). Der Service Worker wird nur bei Bedarf für Hinweise
-  registriert, cached nichts und behandelt Klicks auf Hinweise (Tab fokussieren oder öffnen).
+- `src/lib/observer-alert.ts`, `src/lib/bz-prewarning.ts`, `src/components/useObserverAlert.ts`,
+  `public/sw.js`: Beobachtungsalarm (einmal pro „observe“-Phase, Ton + Vibration, Testknopf,
+  optionaler lokaler Systemhinweis nach Browser-Freigabe über `registration.showNotification`,
+  nur sichtbarer Tab, nicht gespeichert) und unabhängige Bz-Vorwarnung (Schwellen Bz ≤ −8 nT
+  oder Sonnenwind ≥ 550 km/s, Hysterese bis Bz > −5 nT und Sonnenwind < 500 km/s, Datenalter
+  ≤ 15 min, einmal je Episode, eigener Systemhinweis-Tag). Der Service Worker wird nur bei
+  Bedarf für Hinweise registriert, cached nichts und behandelt Klicks auf Hinweise (Tab
+  fokussieren oder öffnen).
+- `src/lib/oval-threshold.ts`: Rückwärtssuche im Feldstein-Starkov-Oval für den gewählten Ort
+  (diffuses Licht und Hauptoval ab welchem |Modell-AL| bei jetziger MLT, 1-nT-Scan über
+  18–650 nT mit polwärtiger Grenze, Formatierung für Schnellstatus und Oval-Karte); ohne
+  Aussage für die Südhalbkugel.
+- `src/lib/aurora-exposure.ts` und `src/components/ExposureCard.tsx`: Belichtungsrechner
+  (NPF- und 500-Regel, Sensorformate, Pixelgröße, Dämmerungs-/Mond-Einordnung, ISO- und
+  Blendenhinweise; reine Näherung).
 - `src/lib/outdoor-status.ts` und `src/components/QuickStatus.tsx`: Schnellstatus „Jetzt
   beobachten?“; reine Regel `deriveQuickStatus` (Alarm, Dunkelheit unter −6°, Bewölkung ab
   80 %, erhöhte Wahrscheinlichkeit ab 15 %, Datenalter über 15 Minuten ohne Aussage).

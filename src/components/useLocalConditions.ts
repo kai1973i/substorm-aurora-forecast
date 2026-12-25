@@ -13,6 +13,7 @@ import {
   type NightWindowsResult,
 } from "@/lib/night-windows";
 import { classifyOvalPosition, type OvalPosition } from "@/lib/oval-position";
+import { computeOvalReach, type OvalReachResult } from "@/lib/oval-threshold";
 import {
   PLACES_STORAGE_KEY,
   addPlace as addPlacePure,
@@ -51,6 +52,8 @@ export interface LocalConditionsState {
   result: LocalSkyResult | null;
   /** Plain-language position of the location relative to the northern oval. */
   ovalPosition: OvalPosition | null;
+  /** Model-AL thresholds at which diffuse light and main oval reach the place (approximation). */
+  ovalReach: OvalReachResult | null;
   /** Clear, astronomically dark photography windows for the next 48 h. */
   nightWindows: NightWindowsResult | null;
   oval: OvalWithTime | null;
@@ -345,6 +348,14 @@ export function useLocalConditions(oval: OvalWithTime | null): LocalConditionsSt
     [result, lat],
   );
 
+  const ovalReach = useMemo(
+    () =>
+      result
+        ? computeOvalReach({ lat, gmLat: result.gmLat, mlt: result.mlt })
+        : null,
+    [result, lat],
+  );
+
   const nightWindows = useMemo(
     () => (valid ? computeNightWindows({ lat, lon, nowMs, hourly: weatherHourly }) : null),
     [valid, lat, lon, nowMs, weatherHourly],
@@ -371,6 +382,7 @@ export function useLocalConditions(oval: OvalWithTime | null): LocalConditionsSt
     nowMs,
     result,
     ovalPosition,
+    ovalReach,
     nightWindows,
     oval,
     places: placesState.places,

@@ -491,6 +491,17 @@ section {
   font-size: 0.8rem;
 }
 
+.oval-reach {
+  margin: 2px 0 8px;
+  padding: 6px 9px;
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
 @media (max-width: 640px) {
   .oval-table th,
   .oval-table td {
@@ -2332,6 +2343,14 @@ html::after {
   line-height: 1.4;
 }
 
+.quick-oval-reach {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--border);
+  color: var(--text);
+  opacity: 0.9;
+}
+
 .quick-oval-main .quick-local-title {
   color: var(--good);
 }
@@ -2930,6 +2949,25 @@ html::after {
   font-weight: 550;
 }
 
+.quick-alert-msg-prewarn {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.quick-alert[data-bz-prewarning-phase="triggered"]:not([data-observe-alert-phase="triggered"]) {
+  border-color: var(--warn);
+}
+
+.quick-prewarning {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+.quick-prewarning:empty {
+  display: none;
+}
+
 /* Local visibility: saved places, viewing direction, compass and photography windows. */
 .places-box {
   margin-top: 14px;
@@ -3163,8 +3201,136 @@ html::after {
   font-weight: 750;
 }
 
-.night-windows-card {
+.night-windows-card,
+.exposure-card {
   margin-top: 14px;
+}
+
+.exposure-controls label {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: 0.82rem;
+}
+
+.exposure-controls input,
+.exposure-controls select {
+  min-height: 44px;
+}
+
+.exposure-controls select {
+  max-width: 280px;
+}
+
+.exposure-result {
+  margin-top: 10px;
+}
+
+.exposure-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.exposure-fact {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.exposure-fact-main {
+  border-color: var(--accent);
+}
+
+.exposure-fact dt {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.exposure-fact dd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 0;
+}
+
+.exposure-fact dd strong {
+  font-size: clamp(1.1rem, 2.2vw, 1.45rem);
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.exposure-fact dd span {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.3;
+}
+
+.exposure-light {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  background: var(--panel-2);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.exposure-light-dark {
+  border-left-color: var(--good);
+}
+
+.exposure-light-twilight {
+  border-left-color: var(--warn);
+}
+
+.exposure-light-too_bright {
+  border-left-color: var(--bad);
+}
+
+.exposure-light-unknown {
+  border-left-color: var(--muted);
+}
+
+.exposure-aperture,
+.exposure-meta,
+.exposure-note {
+  margin: 8px 0 0;
+}
+
+.exposure-aperture {
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 760px) {
+  .exposure-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .exposure-facts {
+    grid-template-columns: 1fr;
+  }
+
+  .exposure-controls label {
+    width: 100%;
+  }
+
+  .exposure-controls input,
+  .exposure-controls select {
+    width: 100%;
+  }
 }
 
 .window-facts {
