@@ -11,6 +11,11 @@
  * Probabilities are only emitted when the same minimum input quality as the Python live
  * path is met (>= 50 % raw coverage in the 120-min window, >= 50 % valid IMF and plasma
  * minutes). Otherwise the tile says "Keine Aussage – Eingaben unvollständig".
+ *
+ * Independently of coverage, no probabilities are emitted when the newest observation
+ * of the active source is older than 15 minutes relative to the evaluation time
+ * (`nowMs`, default `Date.now()`): the tile then says "Keine Aussage – SWPC-Daten
+ * veraltet". The 15-minute limit matches `max_data_age_minutes` of the Python live path.
  */
 
 import {
@@ -34,6 +39,7 @@ import {
 export const ONSET_PRIMARY_SOURCE = "SOLAR1";
 export const ONSET_BACKUP_SOURCE = "ACE";
 export const ONSET_MIN_COVERAGE = 0.5;
+export const ONSET_MAX_DATA_AGE_MINUTES = 15;
 
 const ALLOWED_SOURCES = new Set<string>([ONSET_PRIMARY_SOURCE, ONSET_BACKUP_SOURCE]);
 const FORBIDDEN_SOURCES = new Set<string>(["DSCOVR", "IMAP"]);
@@ -42,9 +48,9 @@ const SOURCE_POLICY_NOTE =
   "SOLAR-1 primär, ACE nur als Backup; Quellen werden nie gemischt; DSCOVR und IMAP werden nie verwendet";
 
 export const SUBSTORM_ONSET_MODEL_NOTE =
-  "Eingefrorenes Phase-4-Modell (LightGBM + XGBoost, je 300 Bäume) · 64 Features · Kalibrierung isotonic_linear · vx = proton_vx_gse (GSE), Rückfall −speed nur bei fehlendem Wert · Labels nur Newell & Gjerloev (2011), Holdout nicht neu ausgewertet · kein operativer Betriebspunkt festgelegt.";
+  "Eingefrorenes Phase-4-Modell (LightGBM + XGBoost, je 300 Bäume) · 64 Features · Kalibrierung isotonic_linear · vx = proton_vx_gse (GSE), Rückfall −speed nur bei fehlendem Wert · Labels nur Newell & Gjerloev (2011), Holdout 2024–2026 einmalig im Quellprojekt ausgewertet und hier nicht neu berechnet · kein operativer Betriebspunkt festgelegt.";
 export const SUBSTORM_ONSET_METHOD_NOTE =
-  "Substurm-Onset-Modell (Phase 4, eingefroren) · 15/30/60 min · kalibrierte Wahrscheinlichkeiten · keine operationelle Warnung · Erdzeit kausal aus L1: floor_minute(obs + 1.410.000 km / speed), Zeilen mit speed außerhalb 150–2200 km/s oder Lag > 180 min entfallen · Quelle SOLAR-1 primär, ACE nur Backup, nie gemischt; DSCOVR/IMAP nie verwendet.";
+  "Substurm-Onset-Modell (Phase 4, eingefroren) · 15/30/60 min · kalibrierte Wahrscheinlichkeiten · keine operationelle Warnung · keine Wahrscheinlichkeit bei Datenalter > 15 min · Erdzeit kausal aus L1: floor_minute(obs + 1.410.000 km / speed), Zeilen mit speed außerhalb 150–2200 km/s oder Lag > 180 min entfallen · Quelle SOLAR-1 primär, ACE nur Backup, nie gemischt; DSCOVR/IMAP nie verwendet.";
 
 /* -------------------------------------------------------------------------- */
 /* SWPC raw payloads -> selected active source rows                            */
@@ -282,13 +288,21 @@ export function buildOnsetLiveData(magPayload: unknown, windPayload: unknown): O
 /* -------------------------------------------------------------------------- */
 
 export type OnsetModelLoadState = "loading" | "ready" | "error";
-export type SubstormOnsetStatusKind = "loading" | "model_error" | "data_error" | "incomplete" | "ok";
+export type SubstormOnsetStatusKind =
+  | "loading"
+  | "model_error"
+  | "data_error"
+  | "stale"
+  | "incomplete"
+  | "ok";
 
 export interface SubstormOnsetInput {
   data: OnsetLiveData | null;
   dataError?: string | null;
   models?: OnsetModelSet | null;
   modelState?: OnsetModelLoadState;
+  /** Evaluation time (UTC ms) for the data-age check; defaults to Date.now(). */
+  nowMs?: number;
 }
 
 export interface SubstormOnsetQuality {
@@ -308,6 +322,8 @@ export interface SubstormOnsetQuality {
 export interface SubstormOnsetStatus {
   status: SubstormOnsetStatusKind;
   issueMs: number | null;
+  /** Age of the newest raw observation of the active source, in minutes rounded up; null without data. */
+  dataAgeMinutes: number | null;
   headline: string;
   detail: string;
   historyMinutes: typeof ONSET_HISTORY_MINUTES;
@@ -379,12 +395,17 @@ function inputsTextFor(quality: SubstormOnsetQuality | null): string {
 /** Build the tile status for the frozen substorm-onset model. Pure and deterministic. */
 export function buildSubstormOnsetStatus(input: SubstormOnsetInput): SubstormOnsetStatus {
   const data = input.data;
+  const nowMs = input.nowMs ?? Date.now();
   const issueMs = data ? issueForReference(data.referenceMs) : null;
+  const ageMs = data ? nowMs - data.referenceMs : null;
+  const dataAgeMinutes =
+    ageMs === null ? null : Math.max(0, Math.ceil(ageMs / MINUTE_MS));
   const base: Omit<
     SubstormOnsetStatus,
     "status" | "headline" | "detail" | "probabilities" | "quality" | "inputsText"
   > = {
     issueMs,
+    dataAgeMinutes,
     historyMinutes: ONSET_HISTORY_MINUTES,
     horizons: ONSET_HORIZONS,
     modelNames: ONSET_MODEL_NAMES,
@@ -433,6 +454,20 @@ export function buildSubstormOnsetStatus(input: SubstormOnsetInput): SubstormOns
       probabilities: null,
       quality: null,
       inputsText: inputsTextFor(null),
+    };
+  }
+
+  // Stale raw feed: the age check runs before shifting/features, so no probability can leak.
+  if (nowMs - data.referenceMs > ONSET_MAX_DATA_AGE_MINUTES * MINUTE_MS) {
+    const age = dataAgeMinutes as number;
+    return {
+      ...base,
+      status: "stale",
+      headline: "Keine Aussage – SWPC-Daten veraltet",
+      detail: `Die jüngste als aktiv markierte SWPC-Beobachtung der Quelle ${data.source} ist ${age} min alt (Grenze ${ONSET_MAX_DATA_AGE_MINUTES} min). Deshalb wird keine Wahrscheinlichkeit berechnet; bitte die Daten aktualisieren.`,
+      probabilities: null,
+      quality: null,
+      inputsText: `Keine Wahrscheinlichkeit bei einem Datenalter über ${ONSET_MAX_DATA_AGE_MINUTES} Minuten · jüngste Rohbeobachtung ${new Date(data.referenceMs).toISOString()} UTC · geprüft ${new Date(nowMs).toISOString()} UTC.`,
     };
   }
 

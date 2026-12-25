@@ -5,6 +5,13 @@ import modelValRaw from "../../public/data/validation-model.json";
 import ovalAllRaw from "../../public/data/validation-oval-satellite-all.json";
 import liveOpRaw from "../../public/data/validation-live-operational.json";
 import groundValRaw from "../../public/data/validation-ground-substorm.json";
+import {
+  ONSET_HOLDOUT,
+  ONSET_HOLDOUT_MODEL_LABELS,
+  ONSET_HOLDOUT_POINT_LABELS,
+  ONSET_HOLDOUT_POINTS,
+  onsetHoldoutEntries,
+} from "@/lib/substorm-onset-holdout";
 
 interface Stats {
   bias: number;
@@ -190,6 +197,10 @@ const current = modelVal.candidate.test;
 const previous = modelVal.previousModel.test;
 const matched = modelVal.candidate.testMatchedThreshold;
 const ov = ovalAll.overall;
+const onsetHoldout = ONSET_HOLDOUT;
+const onsetHoldoutEntriesAll = onsetHoldoutEntries();
+const onsetHoldoutStart = onsetHoldout.holdout.start.slice(0, 10);
+const onsetHoldoutLast = onsetHoldout.holdout.lastIssue.slice(0, 10);
 
 export default function ValidationTab({
   threshold,
@@ -486,6 +497,133 @@ export default function ValidationTab({
             Workflow-Token haben; bis dahin zeigt dieser Abschnitt keine Zahlen.
           </p>
         )}
+      </div>
+
+      <div className="card" style={{ marginTop: 14 }}>
+        <div className="section-head" style={{ marginBottom: 4 }}>
+          <h3>Onset-Kachel (Phase 4, eingefroren): Holdout und Kalibrierung</h3>
+          <span className="muted">
+            Holdout {onsetHoldoutStart} bis {onsetHoldoutLast} · einmalige Auswertung ·{" "}
+            {fmt(onsetHoldout.holdout.rows, 0)} Ausgabeminuten
+          </span>
+        </div>
+        <p className="muted">
+          Eingefrorenes Phase-4-Modell der Onset-Kachel (LightGBM und XGBoost, je 300 Bäume, 64
+          Features, Horizonte 15/30/60 min). Der Holdout {onsetHoldout.holdout.start} bis exklusiv{" "}
+          {onsetHoldout.holdout.endExclusive} wurde im Quellprojekt <strong>einmalig</strong>{" "}
+          ausgewertet (Labels: {onsetHoldout.holdout.labelSource},{" "}
+          {fmt(onsetHoldout.holdout.onsets, 0)} Onsets). Modell, Kalibrierung{" "}
+          (<code>{onsetHoldout.calibration.method}</code>, {onsetHoldout.calibration.windowDays}{" "}
+          Tage) und Schwellen wurden vorher eingefroren und für diese App weder neu berechnet noch
+          neu ausgewertet.
+        </p>
+        <p className="muted">
+          Kalibrierregion: {onsetHoldout.calibration.start} bis exklusiv{" "}
+          {onsetHoldout.calibration.endExclusive} ({fmt(onsetHoldout.calibration.rows, 0)} Zeilen);
+          alle Schwellen wurden nur dort gewählt und unverändert auf den Holdout angewendet. Die
+          Schwellen im Kachel-Manifest{" "}
+          <code>public/models/substorm-onset/live_models.json</code> stimmen mit den
+          Holdout-Schwellen überein (geprüft in <code>tests/substorm-onset.test.ts</code>).
+        </p>
+
+        <h3 style={{ marginTop: 16 }}>Holdout-Gesamtmetriken (TSS-optimale Schwelle)</h3>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Modell</th>
+                <th>H</th>
+                <th className="num">TSS</th>
+                <th className="num">HSS</th>
+                <th className="num">PR-AUC</th>
+                <th className="num">Brier</th>
+                <th className="num">ECE</th>
+                <th className="num">max. Abw.</th>
+                <th className="num">Tail-Abw. (p ≥ 0,3)</th>
+                <th className="num">Fehlalarme/Tag</th>
+              </tr>
+            </thead>
+            <tbody>
+              {onsetHoldoutEntriesAll.map(({ model, horizon, entry }) => (
+                <tr key={`${model}-${horizon}`}>
+                  <td>{ONSET_HOLDOUT_MODEL_LABELS[model]}</td>
+                  <td>{horizon} min</td>
+                  <td className="num">{fmt(entry.overall.tss, 3)}</td>
+                  <td className="num">{fmt(entry.overall.hss, 3)}</td>
+                  <td className="num">{fmt(entry.overall.prAuc, 3)}</td>
+                  <td className="num">{fmt(entry.overall.brier, 4)}</td>
+                  <td className="num">{pct(entry.reliability.ece, 2)}</td>
+                  <td className="num">{pct(entry.reliability.maxAbsGap, 2)}</td>
+                  <td className="num">
+                    {entry.reliability.tailGap === null
+                      ? "–"
+                      : pct(entry.reliability.tailGap, 2)}
+                  </td>
+                  <td className="num">{fmt(entry.overall.falseAlarmsPerDay, 2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted" style={{ marginTop: 8 }}>
+          Gesamtmetriken gelten bei der TSS-optimalen Schwelle. Diese Schwelle ist sehr niedrig und
+          erzeugt viele Fehlalarme pro Tag; für einen sparsameren Alarmbetrieb gelten die
+          Betriebspunkte unten. PR-AUC und Brier sind schwellenunabhängig. ECE, max. Abw. und
+          Tail-Abw. beziehen sich auf 10 gleich breite Wahrscheinlichkeits-Bins: ECE ist der
+          gewichtete mittlere absolute Abstand zwischen vorhergesagter und beobachteter Häufigkeit,
+          max. Abw. der größte Bin-Abstand und Tail-Abw. der größte Abstand in Bins mit unterer
+          Grenze ≥ 0,3.
+        </p>
+
+        <h3 style={{ marginTop: 16 }}>
+          Betriebspunkte auf dem Holdout (Schwelle aus der Kalibrierregion, unverändert)
+        </h3>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Modell</th>
+                <th>H</th>
+                <th>Betriebspunkt</th>
+                <th className="num">Schwelle</th>
+                <th className="num">Holdout-TSS</th>
+                <th className="num">Precision</th>
+                <th className="num">Recall</th>
+                <th className="num">Fehlalarme/Tag</th>
+                <th className="num">Alarmrate</th>
+              </tr>
+            </thead>
+            <tbody>
+              {onsetHoldoutEntriesAll.flatMap(({ model, horizon, entry }) =>
+                ONSET_HOLDOUT_POINTS.map((point) => {
+                  const op = entry.operatingPoints[point];
+                  return (
+                    <tr key={`${model}-${horizon}-${point}`}>
+                      <td>{ONSET_HOLDOUT_MODEL_LABELS[model]}</td>
+                      <td>{horizon} min</td>
+                      <td>{ONSET_HOLDOUT_POINT_LABELS[point]}</td>
+                      <td className="num">{fmt(op.threshold, 3)}</td>
+                      <td className="num">{fmt(op.tss, 3)}</td>
+                      <td className="num">{pct(op.precision)}</td>
+                      <td className="num">{pct(op.recall)}</td>
+                      <td className="num">{fmt(op.falseAlarmsPerDay, 2)}</td>
+                      <td className="num">{pct(op.alarmRate)}</td>
+                    </tr>
+                  );
+                }),
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted" style={{ marginTop: 8 }}>
+          Alarm = p ≥ Schwelle. TSS-optimal, 1-%- und 5-%-Alarmbudget wurden auf der Kalibrierregion
+          bestimmt und unverändert auf den Holdout angewendet; kein Betriebspunkt ist als operativ
+          festgelegt. Aggregierte Kennzahlen (ohne Rohdaten), inklusive der Reliabilitäts-Bins:{" "}
+          <code>public/data/onset-holdout.json</code>. Die Werte wurden aus dem eingefrorenen
+          Phase-3-Bericht des Quellprojekts übernommen und nicht neu berechnet. Die Gewichte wurden
+          mit SuperMAG-Labels trainiert; die SuperMAG-Nutzungsregeln sind zu beachten (siehe{" "}
+          <code>public/models/substorm-onset/README.md</code>).
+        </p>
       </div>
 
       <div className="card" style={{ marginTop: 14 }}>

@@ -25,7 +25,8 @@ statische Seite (`output: "export"`, `basePath` = Repository-Name) und veröffen
 (BGS GIN) und Open-Meteo (alle mit CORS); die GEM-Reproduktion wird im Browser aus den
 mitgelieferten OMNI-Daten berechnet. Die sechs Booster und das Manifest der Onset-Kachel
 liegen unter `public/models/substorm-onset/` (zusammen etwa 16,8 MB) und werden zur Laufzeit
-aus demselben Verzeichnis geladen (Pfad inklusive `basePath`).
+aus demselben Verzeichnis geladen (Pfad inklusive `basePath`). Die aggregierten Holdout- und
+Kalibrierkennzahlen der Kachel stehen unter `public/data/onset-holdout.json` (ohne Rohdaten).
 
 Ein zweiter Workflow `.github/workflows/live-check.yml` protokolliert die Live-Vorhersage
 alle 15 Minuten auf dem Branch `live-log` und wertet sie täglich gegen AL-Onsets aus (siehe
@@ -45,9 +46,12 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
      nie, Quellen nie gemischt). Die L1-Werte werden kausal auf Erdzeit verschoben
      (`floor_minute(obs + 1.410.000 km / speed)`, 150–2200 km/s, Lag ≤ 180 min).
      Qualitäts-Chips zeigen Rohabdeckung, gültige IMF-/Plasma-Minuten und gefüllte kurze
-     Lücken; unter 50 % erscheint keine Zahl. Details in der Kachel: Schwellen
-     (5-%-Alarmbudget) und rohe Margins. Kein operativer Schwellenwert; der Holdout 2024–2026
-     wurde nicht neu ausgewertet.
+     Lücken; unter 50 % erscheint keine Zahl. Zusätzlich erscheint keine Wahrscheinlichkeit, wenn
+     die jüngste aktive SWPC-Beobachtung älter als 15 Minuten ist („Keine Aussage – SWPC-Daten
+     veraltet“). Details in der Kachel: Schwellen (5-%-Alarmbudget), rohe Margins sowie
+     Holdout- und Kalibrierkennzahlen 2024–2026 (TSS, PR-AUC, Brier, ECE). Ausführliche Kennzahlen
+     und Betriebspunkte stehen im Tab „Prüfung“. Kein operativer Schwellenwert; die
+     Holdout-Kennzahlen sind eingefroren übernommen und wurden für diese App nicht neu berechnet.
    - Wählbare **Schwelle** (0,2–0,6) mit den gemessenen Folgen im Test 2022–2024: erkannte Onsets
      und Fehlalarm-Episoden pro Tag (Daten aus `public/data/validation-model.json`).
    - **Lokale Sichtbarkeit** (Näherung): geomagnetische Breite und magnetische Ortszeit des
@@ -170,17 +174,27 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
   (`isotonic_linear`). Lädt Manifest und Modelle aus `public/models/substorm-onset/`.
 - `src/lib/substorm-onset.ts`: Quellenpolitik für die 1-Minuten-Rohdaten (SOLAR-1 primär, ACE
   nur als Backup, nie mischen, DSCOVR/IMAP nie), Rohzeilen zusammenführen, Kachelstatus
-  (Laden, Modellfehler, Datenfehler, unvollständige Eingaben, ok) und Modell-Cache pro
-  Seitenaufruf. Mindestqualität: ≥ 50 % Rohabdeckung im 120-Minuten-Fenster und ≥ 50 %
-  gültige IMF- und Plasma-Minuten.
+  (Laden, Modellfehler, Datenfehler, veraltete Daten, unvollständige Eingaben, ok) und
+  Modell-Cache pro Seitenaufruf. Mindestqualität: ≥ 50 % Rohabdeckung im 120-Minuten-Fenster
+  und ≥ 50 % gültige IMF- und Plasma-Minuten. Datenalter: Liegt die jüngste aktive
+  SWPC-Beobachtung mehr als 15 Minuten vor der Prüfzeit (`nowMs`, Standard `Date.now()`),
+  lautet der Status `stale` und es werden keine Wahrscheinlichkeiten ausgegeben (gleiche
+  Grenze wie `max_data_age_minutes = 15` im Python-Live-Pfad).
+- `src/lib/substorm-onset-holdout.ts`: liest die eingefrorenen Holdout- und
+  Kalibrierkennzahlen aus `public/data/onset-holdout.json` (aggregierte Werte, ohne Rohdaten)
+  und liefert Einträge sowie Min/Max-Werte für die Kurzzeile der Kachel.
 - `src/components/OnsetCard.tsx`: Kachel „Substurm-Onset-Prognose“ im Tab Live-Vorhersage
-  (Tabelle 2×3, Ausgabezeit/Erdzeit/Randlücke, Qualitäts-Chips, Details mit Schwellen und
-  Roh-Margins). Modell-README mit Feature-Vertrag und Prüfsummen:
+  (Tabelle 2×3, Ausgabezeit/Erdzeit/Randlücke, Qualitäts-Chips, Holdout-Kurzzeile, Details mit
+  Schwellen, Roh-Margins und Holdout-Tabelle; prüft das Datenalter alle 30 s und zeigt bei
+  veralteten Daten keine Wahrscheinlichkeit). Kennzahlen zusätzlich im Tab „Prüfung“
+  (`src/components/ValidationTab.tsx`). Modell-README mit Feature-Vertrag und Prüfsummen:
   `public/models/substorm-onset/README.md`.
 - `tests/substorm-onset.test.ts` und `tests/fixtures/substormOnsetGolden.json`: Paritätstest
   gegen die Python-Referenz (L1-Shift, 64 Features, Qualität, rohe Margins und kalibrierte
-  Wahrscheinlichkeiten, `vx`-Rückfall), SHA-256-Prüfung der Booster, Quellenpolitik und
-  Zustände. Aufruf: `node --experimental-strip-types --test tests/*.test.ts`.
+  Wahrscheinlichkeiten, `vx`-Rückfall), SHA-256-Prüfung der Booster, Quellenpolitik, Zustände
+  einschließlich veralteter Daten (> 15 min) sowie Konsistenz der Holdout-Kennzahlen
+  (`public/data/onset-holdout.json`) mit den Manifest-Schwellen und den Reliabilitäts-Bins.
+  Aufruf: `node --experimental-strip-types --test tests/*.test.ts`.
 - `src/lib/magnetometer.ts`: holt FMI-WFS-, USGS- und INTERMAGNET-Daten (BGS GIN/HAPI) im
   Browser, bildet ΔX und die 10-Minuten-Änderung. Anzeige in
   `src/components/LiveMagnetometers.tsx` (Aktualisierung alle 2 Minuten). Die Daten sind
@@ -226,6 +240,10 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
 - `scripts/compare-sml-al.mjs`: trainiert die SML-Onset-Variante auf 2001 und vergleicht sie mit dem
   AL-Modell auf 2002–2004; Ausgabe `public/data/validation-sml-model.json` und
   `src/lib/probabilistic-model-sml.json` (nicht in der App verwendet).
+- `scripts/build-onset-holdout.mjs`: extrahiert die aggregierten Holdout- und
+  Kalibrierkennzahlen aus `data/reports/phase3/phase3_holdout.json` des Quellprojekts (Pfad
+  als Argument), prüft Schwellen, ECE und Reliabilitätswerte gegen `live_models.json` und
+  schreibt `public/data/onset-holdout.json` (ohne Rohdaten, Labels oder lokale Pfade).
 - `scripts/fetch-supermag.mjs` (Phase 0): lädt SuperMAG-Indizes 2001–2004 (SML, SMU, SME,
   SMLmlt, SMUmlt, Stationsanzahl, SMLr/SMLrmlt und SMUr/SMUrmlt mit 24 MLT-Sektoren) über die
   SuperMAG-Web-Service-API und aggregiert sie lokal und kausal auf 5-Minuten-Werte

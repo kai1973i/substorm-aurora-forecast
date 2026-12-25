@@ -18,6 +18,7 @@ import {
   type OnsetModelSet,
 } from "../src/lib/substorm-onset-models.ts";
 import {
+  ONSET_MAX_DATA_AGE_MINUTES,
   buildOnsetLiveData,
   buildSubstormOnsetStatus,
   type OnsetLiveData,
@@ -212,6 +213,7 @@ test("golden live case: shift, 64 features, quality and calibrated probabilities
     data: liveData(c.rawRows, c.rangeEndMs),
     models,
     modelState: "ready",
+    nowMs: c.issueMs,
   });
   assert.equal(status.status, "ok");
   assert.equal(status.issueMs, c.issueMs);
@@ -246,6 +248,7 @@ test("golden vx case: actual proton_vx_gse differs from the -speed fallback", ()
     data: liveData(c.rawRows, rangeEndMs, true),
     models,
     modelState: "ready",
+    nowMs: c.issueMs,
   });
   assert.equal(actualStatus.status, "ok");
   assert.equal(actualStatus.issueMs, c.issueMs);
@@ -264,6 +267,7 @@ test("golden vx case: actual proton_vx_gse differs from the -speed fallback", ()
     data: liveData(c.rawRows, rangeEndMs, false),
     models,
     modelState: "ready",
+    nowMs: c.issueMs,
   });
   assert.equal(fallbackStatus.status, "ok");
   assert.ok(fallbackStatus.probabilities);
@@ -304,6 +308,7 @@ test("insufficient coverage never emits probabilities", () => {
     },
     models,
     modelState: "ready",
+    nowMs: c.issueMs,
   });
   assert.equal(noBx.status, "incomplete");
   assert.equal(noBx.headline, "Keine Aussage – Eingaben unvollständig");
@@ -318,6 +323,7 @@ test("insufficient coverage never emits probabilities", () => {
     data: liveData(shortRows, lastRawMs, true),
     models,
     modelState: "ready",
+    nowMs: lastRawMs + 60_000,
   });
   assert.equal(short.status, "incomplete");
   assert.equal(short.probabilities, null);
@@ -343,6 +349,7 @@ test("insufficient coverage never emits probabilities", () => {
     },
     models,
     modelState: "ready",
+    nowMs: c.issueMs,
   });
   assert.equal(noShift.status, "incomplete");
   assert.equal(noShift.probabilities, null);
@@ -354,12 +361,22 @@ test("model loading, model error and data error states stay without probabilitie
   const c = fixture.liveCase;
   const data = liveData(c.rawRows, c.rangeEndMs);
 
-  const loading = buildSubstormOnsetStatus({ data, models: null, modelState: "loading" });
+  const loading = buildSubstormOnsetStatus({
+    data,
+    models: null,
+    modelState: "loading",
+    nowMs: c.issueMs,
+  });
   assert.equal(loading.status, "loading");
   assert.equal(loading.probabilities, null);
   assert.match(loading.headline, /Modell wird geladen/);
 
-  const modelError = buildSubstormOnsetStatus({ data, models: null, modelState: "error" });
+  const modelError = buildSubstormOnsetStatus({
+    data,
+    models: null,
+    modelState: "error",
+    nowMs: c.issueMs,
+  });
   assert.equal(modelError.status, "model_error");
   assert.equal(modelError.probabilities, null);
   assert.match(modelError.headline, /Modell nicht geladen/);
@@ -369,11 +386,206 @@ test("model loading, model error and data error states stay without probabilitie
     dataError: "Keine aktive zulässige SWPC-Quelle.",
     models,
     modelState: "ready",
+    nowMs: c.issueMs,
   });
   assert.equal(dataError.status, "data_error");
   assert.equal(dataError.probabilities, null);
   assert.equal(dataError.issueMs, null);
   assert.match(dataError.headline, /Live-Daten nicht verfügbar/);
+});
+
+test("stale SWPC data suppress probabilities after 15 minutes", () => {
+  const c = fixture.liveCase;
+  const data = liveData(c.rawRows, c.rangeEndMs);
+  const base = { data, models, modelState: "ready" as const };
+  const referenceMs = c.rangeEndMs;
+  const minuteMs = 60_000;
+
+  // 10 minutes old: still fresh.
+  const fresh = buildSubstormOnsetStatus({ ...base, nowMs: referenceMs + 10 * minuteMs });
+  assert.equal(fresh.status, "ok");
+  assert.ok(fresh.probabilities);
+  assert.equal(fresh.dataAgeMinutes, 10);
+
+  // Exactly at the limit: still ok (stale starts strictly above 15 minutes).
+  const boundary = buildSubstormOnsetStatus({
+    ...base,
+    nowMs: referenceMs + ONSET_MAX_DATA_AGE_MINUTES * minuteMs,
+  });
+  assert.equal(boundary.status, "ok");
+  assert.ok(boundary.probabilities);
+  assert.equal(boundary.dataAgeMinutes, ONSET_MAX_DATA_AGE_MINUTES);
+
+  // One millisecond beyond 15 minutes: no probabilities, no quality values.
+  const stale = buildSubstormOnsetStatus({
+    ...base,
+    nowMs: referenceMs + ONSET_MAX_DATA_AGE_MINUTES * minuteMs + 1,
+  });
+  assert.equal(stale.status, "stale");
+  assert.equal(stale.probabilities, null);
+  assert.equal(stale.quality, null);
+  assert.equal(stale.dataAgeMinutes, ONSET_MAX_DATA_AGE_MINUTES + 1);
+  assert.equal(stale.issueMs, c.issueMs);
+  assert.equal(stale.headline, "Keine Aussage – SWPC-Daten veraltet");
+  assert.match(stale.detail, /Quelle SOLAR1/);
+  assert.match(stale.detail, /16 min alt \(Grenze 15 min\)/);
+  assert.match(stale.detail, /keine Wahrscheinlichkeit berechnet/);
+  assert.match(stale.inputsText, /Datenalter über 15 Minuten/);
+
+  // One hour old: still stale, probabilities stay null.
+  const old = buildSubstormOnsetStatus({ ...base, nowMs: referenceMs + 60 * minuteMs });
+  assert.equal(old.status, "stale");
+  assert.equal(old.probabilities, null);
+  assert.equal(old.dataAgeMinutes, 60);
+  assert.match(old.detail, /60 min alt/);
+
+  // Age check wins over incomplete coverage: old short input is stale, not incomplete.
+  const shortRows = c.rawRows.slice(0, 80);
+  const lastRawMs = shortRows[shortRows.length - 1].tMs as number;
+  const staleShort = buildSubstormOnsetStatus({
+    data: liveData(shortRows, lastRawMs, true),
+    models,
+    modelState: "ready",
+    nowMs: lastRawMs + 30 * minuteMs,
+  });
+  assert.equal(staleShort.status, "stale");
+  assert.equal(staleShort.probabilities, null);
+
+  // Model loading/error states still take precedence over the data-age check.
+  const loading = buildSubstormOnsetStatus({
+    ...base,
+    models: null,
+    modelState: "loading",
+    nowMs: referenceMs + 60 * minuteMs,
+  });
+  assert.equal(loading.status, "loading");
+  const modelError = buildSubstormOnsetStatus({
+    ...base,
+    models: null,
+    modelState: "error",
+    nowMs: referenceMs + 60 * minuteMs,
+  });
+  assert.equal(modelError.status, "model_error");
+});
+
+test("frozen holdout metrics stay aggregated and match the manifest thresholds", () => {
+  const holdoutText = readFileSync(
+    new URL("../public/data/onset-holdout.json", import.meta.url),
+    "utf8",
+  );
+  const holdout = JSON.parse(holdoutText) as {
+    schema: string;
+    source: string;
+    evaluatedAt: string;
+    holdout: Record<string, any>;
+    calibration: Record<string, any>;
+    models: Record<string, Record<string, any>>;
+  };
+  assert.equal(holdout.schema, "onset-holdout-v1");
+  assert.match(holdout.source, /phase3_holdout\.json/);
+  assert.equal(holdout.evaluatedAt, "2026-12-25T02:14:40Z");
+  assert.equal(holdout.holdout.rows, 1_490_340);
+  assert.equal(holdout.holdout.onsets, 5078);
+  assert.equal(holdout.holdout.start, "2024-01-01T00:00:00Z");
+  assert.equal(holdout.holdout.endExclusive, "2026-10-31T23:00:00Z");
+  assert.equal(holdout.holdout.lastIssue, "2026-10-31T22:59:00Z");
+  assert.equal(holdout.holdout.labelSourceId, "newell_gjerloev_2011");
+  assert.equal(holdout.holdout.oneTimeEvaluation, true);
+  assert.equal(holdout.holdout.evaluationCount, 1);
+  assert.equal(holdout.holdout.frozenBeforeHoldout, true);
+  assert.equal(holdout.holdout.noHoldoutTuning, true);
+  assert.equal(holdout.holdout.noSecondEvaluation, true);
+  assert.equal(holdout.calibration.method, "isotonic_linear");
+  assert.equal(holdout.calibration.windowDays, 365);
+  assert.equal(holdout.calibration.start, "2022-12-31T21:00:00Z");
+  assert.equal(holdout.calibration.endExclusive, "2023-12-31T21:00:00Z");
+  assert.equal(holdout.calibration.rows, 525_600);
+  assert.equal(holdout.calibration.inheritedUnchanged, true);
+
+  for (const model of ONSET_MODEL_NAMES) {
+    for (const horizon of ONSET_HORIZONS) {
+      const h = String(horizon);
+      const entry = holdout.models[model]?.[h];
+      assert.ok(entry, `${model}/h${h} in onset-holdout.json`);
+      assert.deepEqual(
+        entry.thresholds,
+        manifest.models[model].horizons[h].thresholds,
+        `${model}/h${h} thresholds match manifest`,
+      );
+      assert.ok(entry.calibrationPositiveRate > 0 && entry.calibrationPositiveRate < 1);
+      assert.equal(entry.overall.n, 1_490_340);
+      for (const key of [
+        "prevalence",
+        "tss",
+        "hss",
+        "precision",
+        "recall",
+        "prAuc",
+        "brier",
+        "falseAlarmsPerDay",
+        "alarmRate",
+      ]) {
+        assert.ok(
+          typeof entry.overall[key] === "number" && Number.isFinite(entry.overall[key]),
+          `${model}/h${h} overall.${key}`,
+        );
+      }
+      assert.ok(entry.overall.precision > 0 && entry.overall.precision <= 1);
+      assert.ok(entry.overall.recall > 0 && entry.overall.recall <= 1);
+      assert.ok(entry.overall.tss > 0.5 && entry.overall.tss < 0.6);
+      assert.ok(entry.overall.brier > 0 && entry.overall.brier < 0.2);
+
+      const rel = entry.reliability;
+      assert.equal(rel.n, 1_490_340);
+      assert.ok(Array.isArray(rel.bins) && rel.bins.length >= 4 && rel.bins.length <= 10);
+      let previousBin = -1;
+      let weightedGap = 0;
+      let maxGap = 0;
+      let tailGap: number | null = null;
+      for (const bin of rel.bins) {
+        assert.ok(bin.bin > previousBin, `${model}/h${h} bins sorted`);
+        previousBin = bin.bin;
+        assert.ok(bin.count > 0);
+        assert.ok(bin.lower < bin.upper);
+        assert.ok(bin.meanPredicted >= 0 && bin.meanPredicted <= 1);
+        assert.ok(bin.observedRate >= 0 && bin.observedRate <= 1);
+        assert.ok(bin.absGap >= 0);
+        weightedGap += (bin.count / rel.n) * bin.absGap;
+        maxGap = Math.max(maxGap, bin.absGap);
+        if (bin.lower >= 0.3) tailGap = Math.max(tailGap ?? 0, bin.absGap);
+      }
+      assert.ok(
+        Math.abs(rel.ece - weightedGap) < 1e-6,
+        `${model}/h${h} ECE equals weighted bin gap`,
+      );
+      assert.ok(Math.abs(rel.maxAbsGap - maxGap) < 1e-9, `${model}/h${h} max bin gap`);
+      if (tailGap === null) assert.equal(rel.tailGap, null);
+      else assert.ok(Math.abs(rel.tailGap - tailGap) < 1e-9, `${model}/h${h} tail gap`);
+
+      for (const point of ["tss_optimal", "alarm_budget_1pct", "alarm_budget_5pct"] as const) {
+        const op = entry.operatingPoints[point];
+        assert.equal(op.threshold, entry.thresholds[point]);
+        assert.ok(op.tss >= 0 && op.tss <= 1);
+        assert.ok(op.precision >= 0 && op.precision <= 1);
+        assert.ok(op.recall >= 0 && op.recall <= 1);
+        assert.ok(op.falseAlarmsPerDay >= 0);
+        assert.ok(op.alarmRate >= 0 && op.alarmRate <= 1);
+      }
+    }
+  }
+
+  // Budget thresholds are stricter than the TSS-optimal threshold.
+  for (const model of ONSET_MODEL_NAMES) {
+    for (const horizon of ONSET_HORIZONS) {
+      const t = holdout.models[model][String(horizon)].thresholds;
+      assert.ok(t.tss_optimal < t.alarm_budget_5pct, `${model}/h${horizon} 5 % > TSS-optimal`);
+      assert.ok(t.alarm_budget_5pct < t.alarm_budget_1pct, `${model}/h${horizon} 1 % > 5 %`);
+    }
+  }
+
+  // Aggregated values only: no raw rows, labels or local paths in the public file.
+  assert.ok(holdoutText.length < 100_000);
+  assert.doesNotMatch(holdoutText, /\/workspace|\/tmp\/|files_fingerprint|feature_columns|time_tag/);
 });
 
 test("SWPC source policy: SOLAR-1 primary, ACE backup, DSCOVR/IMAP never used", () => {

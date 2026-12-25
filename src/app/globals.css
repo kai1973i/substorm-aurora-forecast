@@ -550,7 +550,8 @@ ul.tight li {
 }
 
 .onset-card.onset-status-model_error,
-.onset-card.onset-status-data_error {
+.onset-card.onset-status-data_error,
+.onset-card.onset-status-stale {
   border-left-color: var(--warn);
 }
 
@@ -628,6 +629,77 @@ ul.tight li {
 
 .onset-issue {
   font-variant-numeric: tabular-nums;
+}
+
+.onset-holdout-line {
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.onset-holdout-table-wrap {
+  margin-top: 8px;
+  max-width: 640px;
+}
+
+.onset-holdout-table {
+  margin-top: 0;
+}
+
+.onset-holdout-table th,
+.onset-holdout-table td {
+  padding: 5px 6px;
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+
+.onset-holdout-table thead th {
+  text-align: right;
+}
+
+.onset-holdout-table thead th:first-child,
+.onset-holdout-table thead th:nth-child(2),
+.onset-holdout-table tbody th,
+.onset-holdout-table tbody td:first-child,
+.onset-holdout-table tbody td:nth-child(2) {
+  text-align: left;
+}
+
+.onset-holdout-table tbody th {
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+}
+
+.onset-holdout-table td {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.onset-holdout-table tbody tr:last-child th,
+.onset-holdout-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.onset-holdout-note {
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+@media (max-width: 560px) {
+  .onset-holdout-table-wrap {
+    max-width: 100%;
+  }
+
+  .onset-holdout-table th,
+  .onset-holdout-table td {
+    padding: 5px 4px;
+    font-size: 0.78rem;
+  }
+
+  .onset-holdout-table thead th {
+    white-space: normal;
+    line-height: 1.15;
+  }
 }
 
 .onset-chips {

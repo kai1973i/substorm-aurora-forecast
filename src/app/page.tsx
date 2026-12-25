@@ -789,23 +789,28 @@ export default function Home() {
             <li>
               Kalibrierung: <code>isotonic_linear</code> (365 Tage), stückweise lineare
               Interpolation der gespeicherten Stützstellen. Die Kachel zeigt zusätzlich rohe
-              Margins und die Schwellen (<code>tss_optimal</code>,{" "}
-              <code>alarm_budget_1pct</code>, <code>alarm_budget_5pct</code>). Es ist kein
-              operativer Betriebspunkt festgelegt.
+              Margins, die Schwellen (<code>tss_optimal</code>,{" "}
+              <code>alarm_budget_1pct</code>, <code>alarm_budget_5pct</code>) sowie eingefrorene
+              Holdout- und Kalibrierkennzahlen 2024–2026 aus{" "}
+              <code>public/data/onset-holdout.json</code> (ausführlich im Tab „Prüfung“). Es ist
+              kein operativer Betriebspunkt festgelegt.
             </li>
             <li>
               Labels: ausschließlich Newell &amp; Gjerloev (2011), Onsetliste von SuperMAG.
               Training auf Entwicklungsdaten bis exklusiv 2023-12-31T21:00:00Z; Kalibrierung und
               Schwellen nutzen nur Entwicklungsdaten. Der Holdout 2024-01-01 bis 2026-10-31 wurde
-              für diese App nicht neu ausgewertet; die eingefrorene Prüfung im Quellprojekt stimmt
-              mit dem eingefrorenen Modell überein.
+              im Quellprojekt einmalig ausgewertet; die Kennzahlen sind eingefroren übernommen und
+              werden für diese App nicht neu berechnet. Die eingefrorene Prüfung im Quellprojekt
+              stimmt mit dem eingefrorenen Modell überein.
             </li>
             <li>
-              Mindestqualität: Eine Wahrscheinlichkeit erscheint nur bei mindestens 50 %
-              Rohabdeckung im 120-Minuten-Fenster und mindestens 50 % gültigen IMF- und
+              Mindestqualität und Datenalter: Eine Wahrscheinlichkeit erscheint nur bei mindestens
+              50 % Rohabdeckung im 120-Minuten-Fenster und mindestens 50 % gültigen IMF- und
               Plasma-Minuten; sonst zeigt die Kachel „Keine Aussage – Eingaben unvollständig“ mit
-              den Abdeckungswerten. Fehlt eine aktive SOLAR-1-/ACE-Quelle, bleibt die Kachel ohne
-              Aussage. Feature-Vertrag, Herkunft und Prüfsummen:{" "}
+              den Abdeckungswerten. Ist die jüngste aktive SWPC-Beobachtung älter als 15 Minuten
+              (gegenüber Abruf-/Anzeigezeit), zeigt die Kachel „Keine Aussage – SWPC-Daten
+              veraltet“ und keine Wahrscheinlichkeit. Fehlt eine aktive SOLAR-1-/ACE-Quelle, bleibt
+              die Kachel ohne Aussage. Feature-Vertrag, Herkunft und Prüfsummen:{" "}
               <code>public/models/substorm-onset/README.md</code>.
             </li>
           </ul>
@@ -940,7 +945,9 @@ export default function Home() {
               eingefrorenen Modelle: SuperMAG-Onsetliste nach Newell &amp; Gjerloev (2011).
               Gewichte, Kalibratoren, Schwellen und Prüfsummen unter{" "}
               <code>public/models/substorm-onset/</code>, beschrieben in{" "}
-              <code>public/models/substorm-onset/README.md</code>.
+              <code>public/models/substorm-onset/README.md</code>. Aggregierte Holdout- und
+              Kalibrierkennzahlen (Phase 3, einmalige Auswertung) unter{" "}
+              <code>public/data/onset-holdout.json</code>.
             </li>
             <li>
               Live-Magnetometer: FMI Open Data WFS (finnische Stationen, 1-Minuten-X-Werte,
@@ -1040,11 +1047,14 @@ export default function Home() {
               <strong>Onset-Kachel (Phase 4, eingefroren): keine operationelle Warnung.</strong> Die
               Wahrscheinlichkeiten für 15/30/60 min stammen aus eingefrorenen LightGBM-/XGBoost-
               Modellen (64 Features, 1-Minuten-Raster), die mit der SuperMAG-Onsetliste nach Newell
-              &amp; Gjerloev (2011) trainiert wurden. Der Holdout 2024–2026 wurde für diese App nicht
-              neu ausgewertet; Kennzahlen zu Trefferquote oder Kalibrierung zeigt die Kachel nicht.
-              Es ist kein Schwellenwert als Betriebspunkt festgelegt. Bei weniger als 50 %
-              Rohabdeckung im 120-Minuten-Fenster oder weniger als 50 % gültigen IMF-/Plasma-
-              Minuten erscheint keine Zahl. Die L1-Verschiebung ist ein flaches Ballistikmodell
+              &amp; Gjerloev (2011) trainiert wurden. Der Holdout 2024–2026 wurde im Quellprojekt
+              einmalig und eingefroren ausgewertet; die Kennzahlen (TSS, HSS, PR-AUC, Brier, ECE,
+              Betriebspunkte) sind in der Kachel und im Tab „Prüfung“ dokumentiert und wurden für
+              diese App nicht neu berechnet. Es ist kein Schwellenwert als Betriebspunkt
+              festgelegt. Bei weniger als 50 % Rohabdeckung im 120-Minuten-Fenster oder weniger als
+              50 % gültigen IMF-/Plasma-Minuten erscheint keine Zahl; das gilt auch, wenn die
+              jüngste aktive SWPC-Beobachtung älter als 15 Minuten ist („Keine Aussage – SWPC-Daten
+              veraltet“). Die L1-Verschiebung ist ein flaches Ballistikmodell
               (1,41 Mio. km, 150–2200 km/s, Lag ≤ 180 min) und keine OMNI-Korrektur. Fehlen aktive
               SOLAR-1- oder ACE-Zeilen, bleibt die Kachel ohne Aussage (DSCOVR/IMAP werden nie
               verwendet, Quellen nie gemischt). Intern ausgelöste Substürme kann auch dieses Modell

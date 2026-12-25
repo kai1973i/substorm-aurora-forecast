@@ -1708,20 +1708,70 @@ SHA-256-Prüfsummen stehen in `live_models.json["files"]` und werden von
 - **Herkunft:** eingefrorener Phase-4-Lauf (`train-live-models`, Refit nur auf
   Entwicklungsdaten). Labels: ausschließlich Newell & Gjerloev (2011), Training bis exklusiv
   `2023-12-31T21:00:00Z`; Kalibrierung (`isotonic_linear`, 365 Tage) und Schwellen nutzen nur
-  Entwicklungsdaten. Der Holdout `2024-01-01` bis `2026-10-31T23:00:00Z` wurde in diesem
-  Repository nicht neu ausgewertet. Die eingefrorene Prüfung im Manifest stimmt mit dem
-  eingefrorenen Modell überein (`matches_frozen_final_model: true`, maximale
-  Schwellenabweichung 0.0).
+  Entwicklungsdaten. Der Holdout `2024-01-01` bis `2026-10-31T23:00:00Z` wurde im Quellprojekt
+  einmalig ausgewertet und in diesem Repository nicht neu ausgewertet. Die eingefrorene Prüfung
+  im Manifest stimmt mit dem eingefrorenen Modell überein (`matches_frozen_final_model: true`,
+  maximale Schwellenabweichung 0.0). Die aggregierten Holdout- und Kalibrierkennzahlen stehen
+  in `public/data/onset-holdout.json`; erzeugt mit `scripts/build-onset-holdout.mjs` aus
+  `data/reports/phase3/phase3_holdout.json` des Quellprojekts, ohne Rohdaten, Labels oder
+  lokale Pfade.
 - **Port-Parität:** Die TypeScript-Pipeline (`src/lib/substorm-onset-features.ts`,
   `src/lib/substorm-onset-models.ts`) ist gegen die Python-Referenz geprüft. Der Test
   `tests/substorm-onset.test.ts` vergleicht L1-Shift, 64 Features, Qualitätswerte, rohe
   Margins (Toleranz 5e-3 + 1e-5·|Margin|) und kalibrierte Wahrscheinlichkeiten (Toleranz
   2e-4) mit `tests/fixtures/substormOnsetGolden.json`, einschließlich des Falls mit
   tatsächlichem `proton_vx_gse` gegenüber dem `-speed`-Rückfall.
-- **Keine neuen Kennzahlen:** Trefferquote, Fehlalarme oder Kalibrierung werden für die
-  Kachel nicht neu bestimmt und nicht angezeigt; es ist kein operativer Schwellenwert
-  festgelegt. Unter 50 % Rohabdeckung im 120-Minuten-Fenster oder unter 50 % gültigen
-  IMF-/Plasma-Minuten erscheint keine Wahrscheinlichkeit.
+- **Holdout- und Kalibrierkennzahlen (eingefroren, nicht neu berechnet):** Der Holdout
+  `2024-01-01T00:00:00Z` bis `2026-10-31T23:00:00Z` (letzte Ausgabezeit
+  `2026-10-31T22:59:00Z`) umfasst 1.490.340 Ausgabeminuten und 5.078 Onsets (Labels nur
+  Newell & Gjerloev 2011) und wurde einmalig ausgewertet (`evaluation_count: 1`,
+  `model_selection_frozen_before_holdout: true`, `no_holdout_tuning: true`,
+  `no_second_evaluation: true`). Die Kalibrierung (`isotonic_linear`, 365 Tage) und alle
+  Schwellen wurden nur auf der Kalibrierregion `2022-12-31T21:00:00Z` bis exklusiv
+  `2023-12-31T21:00:00Z` (525.600 Zeilen) gefittet und unverändert auf den Holdout angewendet.
+  Die Schwellen in `live_models.json` und `onset-holdout.json` sind identisch; der Test
+  `tests/substorm-onset.test.ts` prüft das. Gesamtmetriken bei TSS-optimaler Schwelle:
+
+  | Modell | H | Schwelle (TSS-optimal) | TSS | HSS | PR-AUC | Brier | ECE | max. Abw. | Tail-Abw. (p≥0,3) | Fehlalarme/Tag |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+  | LightGBM | 15 min | 0,046923 | 0,529 | 0,152 | 0,216 | 0,0436 | 0,15 % | 1,15 % | 1,15 % | 399,87 |
+  | LightGBM | 30 min | 0,085624 | 0,538 | 0,259 | 0,378 | 0,0721 | 0,21 % | 3,68 % | 3,68 % | 365,53 |
+  | LightGBM | 60 min | 0,147593 | 0,535 | 0,350 | 0,542 | 0,1036 | 0,76 % | 3,46 % | 3,46 % | 360,22 |
+  | XGBoost | 15 min | 0,040755 | 0,522 | 0,137 | 0,216 | 0,0436 | 0,10 % | 1,11 % | 1,02 % | 450,04 |
+  | XGBoost | 30 min | 0,082407 | 0,537 | 0,247 | 0,378 | 0,0721 | 0,22 % | 3,85 % | 3,85 % | 393,60 |
+  | XGBoost | 60 min | 0,141125 | 0,535 | 0,354 | 0,542 | 0,1035 | 0,63 % | 1,82 % | 1,82 % | 353,54 |
+
+  PR-AUC ist die step-wise Average Precision. ECE, max. Abw. und Tail-Abw. beziehen sich auf 10
+  gleich breite Wahrscheinlichkeits-Bins (leere Bins zählen mit Gewicht 0): ECE =
+  Σ (Fälle im Bin / n) · |vorhergesagte − beobachtete Häufigkeit|, max. Abw. = größter
+  Bin-Abstand, Tail-Abw. = größter Bin-Abstand in Bins mit unterer Grenze ≥ 0,3. Die
+  TSS-optimale Schwelle ist sehr niedrig und erzeugt 353–450 Fehlalarme pro Tag.
+  Betriebspunkte mit 1-%- und 5-%-Alarmbudget (Schwelle aus der Kalibrierregion, unverändert
+  auf den Holdout angewendet; Alarm = p ≥ Schwelle):
+
+  | Modell | H | 1-%-Schwelle | TSS | Precision | Recall | Fehlalarme/Tag | 5-%-Schwelle | TSS | Precision | Recall | Fehlalarme/Tag |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+  | LightGBM | 15 min | 0,319017 | 0,083 | 33,7 % | 9,2 % | 13,37 | 0,182656 | 0,289 | 25,0 % | 34,5 % | 76,03 |
+  | LightGBM | 30 min | 0,556673 | 0,073 | 58,9 % | 7,9 % | 7,79 | 0,313815 | 0,283 | 44,0 % | 32,8 % | 58,76 |
+  | LightGBM | 60 min | 0,763542 | 0,063 | 79,8 % | 6,6 % | 4,07 | 0,508236 | 0,255 | 65,3 % | 28,6 % | 36,89 |
+  | XGBoost | 15 min | 0,323624 | 0,086 | 34,4 % | 9,6 % | 13,45 | 0,179890 | 0,289 | 24,9 % | 34,5 % | 76,81 |
+  | XGBoost | 30 min | 0,557799 | 0,076 | 58,3 % | 8,2 % | 8,24 | 0,328313 | 0,285 | 44,0 % | 33,0 % | 59,07 |
+  | XGBoost | 60 min | 0,749456 | 0,069 | 79,1 % | 7,3 % | 4,68 | 0,510238 | 0,258 | 65,2 % | 29,0 % | 37,57 |
+
+  Es ist kein operativer Betriebspunkt festgelegt. Die vollständigen Kennzahlen einschließlich
+  der Reliabilitäts-Bins (10 Bins je Modell und Horizont) und Kalibrier-Positivraten stehen in
+  `public/data/onset-holdout.json`. Anzeige: Kurzzeile (TSS-, Brier- und ECE-Bereich) und
+  Holdout-Tabelle in den Details der Kachel; Gesamtmetriken, Betriebspunkte und
+  Kalibriererläuterung im Tab „Prüfung“ (`OnsetCard.tsx`, `ValidationTab.tsx`,
+  `substorm-onset-holdout.ts`). Die Werte wurden für diese App nicht neu berechnet.
+- **Anzeige und Datenalter:** Unter 50 % Rohabdeckung im 120-Minuten-Fenster oder unter 50 %
+  gültigen IMF-/Plasma-Minuten erscheint keine Wahrscheinlichkeit. Zusätzlich prüft die Kachel
+  das Datenalter: Liegt die jüngste aktive SWPC-Beobachtung mehr als 15 Minuten vor der
+  Abruf-/Anzeigezeit (im Browser alle 30 s geprüft, `nowMs` im Status-Builder), lautet der
+  Status `stale` mit „Keine Aussage – SWPC-Daten veraltet“, Datenalter-Chip und ohne
+  Wahrscheinlichkeiten oder Qualitätswerte. Die Grenze entspricht `max_data_age_minutes = 15`
+  des Python-Live-Pfads; genau 15 Minuten gelten noch als frisch, ab 15 Minuten und 1 ms nicht
+  mehr. Modell-Lade- und -fehlerzustände haben Vorrang.
 - **Quellen und SuperMAG:** Die Live-Eingaben kommen aus NOAA-SWPC-RTSW-1-Minuten-Rohdaten
   der aktiven Quelle (SOLAR-1 primär, ACE nur Backup; DSCOVR/IMAP nie, Quellen nie gemischt).
   Die Gewichte wurden mit SuperMAG-Onsetlisten trainiert; die SuperMAG-Nutzungsregeln sind zu

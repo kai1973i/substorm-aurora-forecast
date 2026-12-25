@@ -31,6 +31,14 @@ Modellnamen und Kalibratoren. Die Größen und SHA-256-Prüfsummen der sechs
 Booster stehen in `live_models.json["files"]` und werden von
 `tests/substorm-onset.test.ts` geprüft.
 
+Die aggregierten Holdout- und Kalibrierkennzahlen der Kachel (TSS, HSS,
+PR-AUC, Brier, ECE, Reliabilitäts-Bins, Betriebspunkte) stehen außerhalb
+dieses Verzeichnisses in `public/data/onset-holdout.json`. Sie wurden aus der
+einmaligen eingefrorenen Phase-3-Holdout-Auswertung des Quellprojekts
+übernommen (Holdout 2024-01-01 bis 2026-10-31, Labels nur Newell & Gjerloev
+2011), enthalten keine Rohdaten und werden für diese App nicht neu berechnet.
+Die Schwellen stimmen mit `live_models.json` überein.
+
 ## Modell
 
 - Zwei Modellfamilien (LightGBM, XGBoost) × drei Horizonte (15, 30, 60 min);
@@ -95,9 +103,13 @@ Die exakte Spaltenreihenfolge steht in `live_models.json["feature_columns"]`
   Gelesen werden nur Zeilen mit `active: true` der gewählten Quelle
   (`buildOnsetLiveData` in `src/lib/substorm-onset.ts`).
 - **Ausgabezeit der Kachel:** jüngste Live-Beobachtungsminute (L1) + 1 Minute;
-  es wird nie die Browseruhr verwendet. Liegen weniger als 50 % Rohabdeckung
-  im 120-Minuten-Fenster oder weniger als 50 % gültige IMF- bzw. Plasma-Minuten
-  vor, wird keine Wahrscheinlichkeit ausgegeben.
+  es wird nie die Browseruhr als Ausgabezeit verwendet. Liegen weniger als 50 %
+  Rohabdeckung im 120-Minuten-Fenster oder weniger als 50 % gültige IMF- bzw.
+  Plasma-Minuten vor, wird keine Wahrscheinlichkeit ausgegeben. Zusätzlich wird
+  keine Wahrscheinlichkeit ausgegeben, wenn die jüngste aktive SWPC-Beobachtung
+  mehr als 15 Minuten vor der Abruf-/Anzeigezeit liegt (Status `stale`, „Keine
+  Aussage – SWPC-Daten veraltet“; Grenze wie `max_data_age_minutes = 15` im
+  Python-Live-Pfad).
 
 ## Ausgabe und Kalibrierung
 
@@ -122,4 +134,9 @@ App zur Laufzeit nicht abgefragt.
 
 Die Port-Parität zur Python-Referenz prüft `tests/substorm-onset.test.ts`
 gegen `tests/fixtures/substormOnsetGolden.json`; Größen und
-SHA-256-Prüfsummen der Booster stehen in `live_models.json["files"]`.
+SHA-256-Prüfsummen der Booster stehen in `live_models.json["files"]`. Der
+Test prüft außerdem, dass die Schwellen in `live_models.json` mit denen der
+Holdout-Kennzahlen in `public/data/onset-holdout.json` übereinstimmen und
+dass ECE, maximale Abweichung und Tail-Abweichung aus den gespeicherten
+Reliabilitäts-Bins folgen. Holdout-Kennzahlen und Kalibrierung sind in
+`VALIDATION.md` dokumentiert.
