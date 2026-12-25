@@ -5,6 +5,9 @@ import modelValRaw from "../../public/data/validation-model.json";
 import ovalAllRaw from "../../public/data/validation-oval-satellite-all.json";
 import liveOpRaw from "../../public/data/validation-live-operational.json";
 import groundValRaw from "../../public/data/validation-ground-substorm.json";
+import onsetVerificationRaw from "../../public/data/onset-verification.json";
+import OnsetVerificationPanel from "@/components/OnsetVerificationPanel";
+import { parseOnsetVerification } from "@/lib/substorm-onset-verification";
 import {
   ONSET_HOLDOUT,
   ONSET_HOLDOUT_MODEL_LABELS,
@@ -174,6 +177,7 @@ const modelVal = modelValRaw as unknown as ModelValidation;
 const ovalAll = ovalAllRaw as unknown as OvalAll;
 const liveOp = liveOpRaw as unknown as LiveOp;
 const groundVal = groundValRaw as unknown as GroundVal;
+const onsetVerification = parseOnsetVerification(onsetVerificationRaw as unknown);
 
 function fmt(x: number, digits = 1): string {
   return x.toLocaleString("de-DE", {
@@ -623,6 +627,30 @@ export default function ValidationTab({
           Phase-3-Bericht des Quellprojekts übernommen und nicht neu berechnet. Die Gewichte wurden
           mit SuperMAG-Labels trainiert; die SuperMAG-Nutzungsregeln sind zu beachten (siehe{" "}
           <code>public/models/substorm-onset/README.md</code>).
+        </p>
+      </div>
+
+      <div className="card" style={{ marginTop: 14 }} data-onset-verification-card>
+        <div className="section-head" style={{ marginBottom: 4 }}>
+          <h3>Onset-Kachel: operative Prüfung mit AL-Onsets</h3>
+          <span className="muted">
+            Archivierter Live-Betrieb · tägliche Auswertung · OMNI 1-min AL
+          </span>
+        </div>
+        <p className="muted">
+          Der Workflow <code>onset-check.yml</code> protokolliert die Onset-Kachel etwa alle 15
+          Minuten auf dem Branch <code>onset-log</code> (nur abgeleitete Modellwerte, keine
+          SuperMAG-Daten und keine SWPC-Rohdaten) und wertet das Archiv täglich gegen AL-Onsets
+          aus OMNI 1-min aus (Newell &amp; Gjerloev 2011; dieselben Kriterien wie beim Training,
+          aber öffentliche NASA-Daten). Ein Label y = 1 gilt für einen AL-Onset im Fenster
+          [Ausgabezeit, Ausgabezeit + Horizont). Erdezeit ist die kausale L1-Verschiebung; OMNI
+          ist auf die Magnetopause verschoben, die Zuordnung kann um wenige Minuten abweichen.
+        </p>
+        <OnsetVerificationPanel verification={onsetVerification} />
+        <p className="muted" style={{ marginTop: 8 }}>
+          Diese rollierende Prüfung ist keine neue Holdout-Auswertung und kein amtlicher Alarm.
+          Aufbewahrung ca. 32 Tage; fehlende Workflow-Läufe bleiben Lücken. Details und Grenzen:{" "}
+          <code>VALIDATION.md</code>.
         </p>
       </div>
 

@@ -531,3 +531,34 @@ export function computeOnsetFeatures(rows: readonly OnsetRawRow[], issueMs: numb
 
   return { issueMs: issue, features, byName: out, quality };
 }
+
+export interface OnsetInputContext {
+  btLast: number | null;
+  bzLast: number | null;
+  vxLast: number | null;
+  densityLast: number | null;
+  newell60: number | null;
+}
+
+const INPUT_CONTEXT_INDEX = {
+  btLast: ONSET_FEATURE_COLUMNS.indexOf("bt_last"),
+  bzLast: ONSET_FEATURE_COLUMNS.indexOf("bz_gsm_last"),
+  vxLast: ONSET_FEATURE_COLUMNS.indexOf("vx_last"),
+  densityLast: ONSET_FEATURE_COLUMNS.indexOf("density_last"),
+  newell60: ONSET_FEATURE_COLUMNS.indexOf("newell_int_60"),
+} as const;
+
+function finiteInput(value: number | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** Compact current-input summary for archive, monitoring and context display. */
+export function extractOnsetInputContext(features: readonly number[]): OnsetInputContext {
+  return {
+    btLast: finiteInput(features[INPUT_CONTEXT_INDEX.btLast]),
+    bzLast: finiteInput(features[INPUT_CONTEXT_INDEX.bzLast]),
+    vxLast: finiteInput(features[INPUT_CONTEXT_INDEX.vxLast]),
+    densityLast: finiteInput(features[INPUT_CONTEXT_INDEX.densityLast]),
+    newell60: finiteInput(features[INPUT_CONTEXT_INDEX.newell60]),
+  };
+}

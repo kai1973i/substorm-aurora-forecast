@@ -24,8 +24,10 @@ import {
   ONSET_HORIZONS,
   ONSET_MODEL_NAMES,
   computeOnsetFeatures,
+  extractOnsetInputContext,
   shiftL1RowsToEarth,
   type OnsetFeatureQuality,
+  type OnsetInputContext,
   type OnsetModelName,
   type OnsetRawRow,
 } from "./substorm-onset-features.ts";
@@ -333,6 +335,8 @@ export interface SubstormOnsetStatus {
   /** Present only when status === 'ok'. */
   probabilities: OnsetModelPredictions | null;
   quality: SubstormOnsetQuality | null;
+  /** Key last input values (feature units) when features were computed; null otherwise. */
+  inputsContext: OnsetInputContext | null;
   inputsText: string;
   modelNote: string;
   methodNote: string;
@@ -405,6 +409,7 @@ export function buildSubstormOnsetStatus(input: SubstormOnsetInput): SubstormOns
     "status" | "headline" | "detail" | "probabilities" | "quality" | "inputsText"
   > = {
     issueMs,
+    inputsContext: null,
     dataAgeMinutes,
     historyMinutes: ONSET_HISTORY_MINUTES,
     horizons: ONSET_HORIZONS,
@@ -499,6 +504,7 @@ export function buildSubstormOnsetStatus(input: SubstormOnsetInput): SubstormOns
     };
   }
 
+  const inputsContext = extractOnsetInputContext(featureResult.features);
   const quality = qualityFromFeatures(featureResult.quality);
   const coverageOk =
     Number.isFinite(quality.rawCoverage120) &&
@@ -515,6 +521,7 @@ export function buildSubstormOnsetStatus(input: SubstormOnsetInput): SubstormOns
       detail: incompleteDetail(quality),
       probabilities: null,
       quality,
+      inputsContext,
       inputsText: inputsTextFor(quality),
     };
   }
@@ -522,6 +529,7 @@ export function buildSubstormOnsetStatus(input: SubstormOnsetInput): SubstormOns
   const probabilities = predictOnsetModels(input.models, featureResult.features);
   return {
     ...base,
+    inputsContext,
     status: "ok",
     headline: "Wahrscheinlichkeiten für 15/30/60 min",
     detail: `Berechnet für Ausgabezeit ${new Date(issue).toISOString()} UTC (Erdzeit) aus 64 Features; jüngste Erdzeit-Minute ${new Date(quality.lastEarthMinuteMs as number).toISOString()} UTC, Randlücke ${quality.tailGapMinutes} min.`,
@@ -581,7 +589,7 @@ export function loadOnsetModels(baseUrl: string): Promise<OnsetModelSet> {
   return modelsPromise;
 }
 
-export type { OnsetFeatureQuality, OnsetRawRow } from "./substorm-onset-features.ts";
+export type { OnsetFeatureQuality, OnsetInputContext, OnsetRawRow } from "./substorm-onset-features.ts";
 export type { OnsetModelPredictions, OnsetModelSet } from "./substorm-onset-models.ts";
 export { ONSET_HORIZONS, ONSET_MODEL_NAMES, ONSET_FEATURE_COLUMNS } from "./substorm-onset-features.ts";
 export { ONSET_MODEL_LABELS, loadSubstormOnsetModels, predictOnsetModels } from "./substorm-onset-models.ts";

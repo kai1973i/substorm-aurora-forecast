@@ -1,0 +1,186 @@
+name: Onset archive check
+
+# Records the issued Phase-4 Onset forecast every ~15 minutes on the orphan branch
+# `onset-log` (file onset_history.json, about 32 days retained) and evaluates the archive
+# once a day against OMNI AL onsets (Newell & Gjerloev 2011 criteria; OMNI is delayed).
+# The evaluated summary is committed to public/data/onset-verification.json on main and
+# triggers the Pages deploy explicitly. No external account or paid service is needed.
+#
+# Notes:
+# - The archive branch is separate from main, so frequent commits do not deploy Pages.
+#   The web app fetches the public archive file from raw.githubusercontent.com and clearly
+#   labels it as archived issued forecasts.
+# - GitHub cron runs can be delayed by several minutes under load; the page tolerates
+#   irregular issue times and marks gaps above 45 minutes as line breaks.
+# - The evaluation job writes status files when OMNI does not yet cover the archive.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *" # append the issued onset forecast
+    - cron: "47 5 * * *" # daily evaluation against OMNI AL (delayed)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Was ausführen?"
+        type: choice
+        default: both
+        options:
+          - both
+          - log
+          - evaluate
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: onset-archive-${{ github.event.schedule == '47 5 * * *' && 'evaluate' || 'log' }}
+  cancel-in-progress: false
+
+jobs:
+  log:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.mode == 'log' || inputs.mode == 'both') ||
+      github.event_name == 'schedule' &&
+      github.event.schedule == '*/15 * * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Fetch onset archive from branch onset-log
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Credential helper: token stays out of git URLs and logs.
+          git config --global credential.helper '!f() { echo "username=x-access-token"; echo "password=$GH_TOKEN"; }; f'
+          mkdir -p /tmp/onset-log
+          if git fetch --depth=1 origin onset-log 2>/dev/null; then
+            git show FETCH_HEAD:onset_history.json > /tmp/onset-log/onset_history.json || true
+          fi
+
+      - name: Append current onset forecast
+        run: |
+          set -euo pipefail
+          if [ ! -s /tmp/onset-log/onset_history.json ]; then
+            rm -f /tmp/onset-log/onset_history.json
+          fi
+          node --experimental-strip-types scripts/onset-forecast-log.mts \
+            --file /tmp/onset-log/onset_history.json
+
+      - name: Push updated archive to branch onset-log
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ ! -s /tmp/onset-log/onset_history.json ]; then
+            echo "Leeres Archiv, nichts zu pushen."
+            exit 0
+          fi
+          rm -rf /tmp/onset-log-repo
+          mkdir -p /tmp/onset-log-repo
+          cp /tmp/onset-log/onset_history.json /tmp/onset-log-repo/onset_history.json
+          cd /tmp/onset-log-repo
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add onset_history.json
+          git commit -q -m "Update onset forecast archive" || { echo "Keine Änderung."; exit 0; }
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:refs/heads/onset-log; then
+              echo "onset-log aktualisiert."
+              exit 0
+            fi
+            echo "Push fehlgeschlagen (Versuch $attempt), hole Stand neu ..."
+            sleep 5
+            git fetch --depth=1 origin onset-log || true
+            if git show FETCH_HEAD:onset_history.json > /tmp/remote-onset.json 2>/dev/null; then
+              cp /tmp/onset-log/onset_history.json /tmp/local-onset.json
+              git reset -q FETCH_HEAD 2>/dev/null || true
+              git checkout -q -B onset-log FETCH_HEAD 2>/dev/null || true
+              cp /tmp/local-onset.json onset_history.json
+              git add onset_history.json
+              git commit -q -m "Update onset forecast archive" || { echo "Keine Änderung nach Abgleich."; exit 0; }
+            fi
+          done
+          echo "onset-log konnte nicht aktualisiert werden." >&2
+          exit 1
+
+  evaluate:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.mode == 'evaluate' || inputs.mode == 'both') ||
+      github.event_name == 'schedule' &&
+      github.event.schedule == '47 5 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Fetch archive from branch onset-log
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config --global credential.helper '!f() { echo "username=x-access-token"; echo "password=$GH_TOKEN"; }; f'
+          mkdir -p /tmp/onset-log
+          if git fetch --depth=1 origin onset-log 2>/dev/null; then
+            git show FETCH_HEAD:onset_history.json > /tmp/onset-log/onset_history.json || true
+          else
+            echo "Branch onset-log existiert noch nicht; wert ohne Archiv aus."
+          fi
+
+      - name: Evaluate archive against OMNI AL onsets
+        run: |
+          node --experimental-strip-types scripts/evaluate-onset-log.mts \
+            --archive /tmp/onset-log/onset_history.json \
+            --models public/models/substorm-onset/live_models.json \
+            --cache /tmp/omni-onset-log \
+            --out public/data/onset-verification.json
+
+      - name: Commit verification result to main if changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ ! -f public/data/onset-verification.json ]; then
+            echo "Keine Ergebnisdatei, fertig."
+            exit 0
+          fi
+          git add public/data/onset-verification.json
+          if git diff --cached --quiet; then
+            echo "Keine Änderung."
+            exit 0
+          fi
+          git commit -q -m "Update onset verification against OMNI AL onsets"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              echo "Ergebnis auf main gepusht."
+              # Pushes with GITHUB_TOKEN do not start other workflows; ask for deploy explicitly.
+              gh workflow run deploy.yml --ref main || echo "Deploy-Anfrage nicht möglich; nächster Push deployt die Seite."
+              exit 0
+            fi
+            sleep 5
+            git pull --rebase -q origin main || true
+          done
+          echo "Ergebnis konnte nicht gepusht werden." >&2
+          exit 1

@@ -9,8 +9,8 @@ Die Dateien liegen unter `public/models/substorm-onset/`, damit der
 Next.js-Build für GitHub Pages sie als statische Dateien übernimmt. Der Browser
 lädt sie zur Laufzeit unter `<basePath>/models/substorm-onset/`
 (`loadSubstormOnsetModels` in `src/lib/substorm-onset-models.ts`, Kachel
-`src/components/OnsetCard.tsx`, Status und Quellenpolitik in
-`src/lib/substorm-onset.ts`, Feature-Pipeline in
+`src/components/OnsetCard.tsx`, Koordination `src/components/OnsetLiveSection.tsx`,
+Status und Quellenpolitik in `src/lib/substorm-onset.ts`, Feature-Pipeline in
 `src/lib/substorm-onset-features.ts`). Die Kachel ist ein eigenes, von der
 logistischen Regression (60 min) getrenntes Modell. Die Gewichte wurden mit
 SuperMAG-Onsetlisten trainiert; die SuperMAG-Nutzungsregeln sind zu beachten
@@ -110,12 +110,29 @@ Die exakte Spaltenreihenfolge steht in `live_models.json["feature_columns"]`
   mehr als 15 Minuten vor der Abruf-/Anzeigezeit liegt (Status `stale`, „Keine
   Aussage – SWPC-Daten veraltet“; Grenze wie `max_data_age_minutes = 15` im
   Python-Live-Pfad).
-- **Verlauf 24 h:** `src/lib/substorm-onset-history.ts` bewertet die letzten 24 h im
-  15-Minuten-Raster (97 Punkte) rückblickend aus den aktuellen SWPC-Rohdaten: kausaler
-  Shift, 64 Features je Ausgabezeit, gleiche Mindestgrenzen und eingefrorene Kalibratoren.
-  Fehlende Fenster bleiben `null` (nie 0, keine Interpolation); der letzte Punkt entspricht
-  der Kachel. Keine archivierte Live-Historie und keine neue Eichung; SWPC liefert etwa
-  24 h der aktiven Quelle, daher fehlen am Fensteranfang meist die ersten ~2 h.
+- **Verlauf (Archiv und Rückblick):** Standardmäßig zeigt die Verlaufskachel das Archiv der
+  tatsächlich ausgegebenen Prognosen (Branch `onset-log`, Datei `onset_history.json`, ca. 32
+  Tage, 15-Minuten-Takt; Workflow `.github/workflows/onset-check.yml`; Format und Parser in
+  `src/lib/substorm-onset-archive.ts`, Serie in `src/lib/substorm-onset-series.ts`, Kachel in
+  `src/components/OnsetHistoryCard.tsx`). Jede Ausgabe enthält nur abgeleitete SWPC-Modellwerte
+  (Status, Quelle, Datenalter, Qualitätsgates, sechs Wahrscheinlichkeiten, fünf kompakte
+  Eingabewerte) – keine SuperMAG-Daten und keine SWPC-Rohdaten. Lücken bleiben Brüche; die
+  Anzeige interpoliert nie. Alternativ bewertet der Rückblick
+  (`src/lib/substorm-onset-history.ts`) die letzten 6/12/24 h im 15-Minuten-Raster (24 h = 97
+  Punkte) rückblickend aus den aktuellen SWPC-Rohdaten: kausaler Shift, 64 Features je
+  Ausgabezeit, gleiche Mindestgrenzen und eingefrorene Kalibratoren; fehlende Fenster bleiben
+  `null` (nie 0); der letzte Punkt entspricht der Kachel. Keine neue Eichung; SWPC liefert
+  etwa 24 h der aktiven Quelle, daher fehlen am Fensteranfang meist die ersten ~2 h. Bei
+  veralteten Live-Daten bleibt nur das Archiv sichtbar (mit Warnhinweis).
+- **AL-Prüfung und Monitoring:** Der Workflow wertet das Archiv täglich gegen AL-Onsets aus
+  OMNI 1-min aus (`src/lib/substorm-onset-verification.ts`; Newell & Gjerloev 2011; Labels im
+  Fenster [Ausgabezeit, Ausgabezeit + Horizont), Abdeckung bis +30 min). OMNI ist verzögert;
+  anfangs erscheinen keine Kennzahlen. Die App liest nur `public/data/onset-verification.json`.
+  Die Detailprüfung (`src/lib/substorm-onset-monitoring.ts`) umfasst Archivabdeckung,
+  Quellenwechsel, Revisionen zwischen Archiv und Rückblick, Kalibrierstützstellen-Bereich,
+  Eingabe-Plausibilität und Aktivitäts-Terzile. Sie ist keine vollständige Eingabe-Drift-
+  Analyse (Trainings-Quantile je Feature fehlen) und keine neue Holdout-Auswertung. Die App
+  fragt zur Laufzeit nie SuperMAG ab.
 
 ## Ausgabe und Kalibrierung
 
@@ -144,5 +161,8 @@ SHA-256-Prüfsummen der Booster stehen in `live_models.json["files"]`. Der
 Test prüft außerdem, dass die Schwellen in `live_models.json` mit denen der
 Holdout-Kennzahlen in `public/data/onset-holdout.json` übereinstimmen und
 dass ECE, maximale Abweichung und Tail-Abweichung aus den gespeicherten
-Reliabilitäts-Bins folgen. Holdout-Kennzahlen und Kalibrierung sind in
-`VALIDATION.md` dokumentiert.
+Reliabilitäts-Bins folgen. `tests/substorm-onset-archive.test.ts` prüft
+Archivformat, Deduplizierung, Serien/Lücken, Kurzfassung, Monitoring und die
+AL-Auswertung (keine SuperMAG-Daten, keine Rohdaten im Archiv).
+Holdout-Kennzahlen, Kalibrierung, Archiv und AL-Prüfung sind in `VALIDATION.md`
+dokumentiert.

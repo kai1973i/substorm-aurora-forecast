@@ -7,6 +7,7 @@
  * values were frozen before the holdout and are not recalculated for this app.
  */
 import raw from "../../public/data/onset-holdout.json";
+import type { OnsetHorizon } from "./substorm-onset-features.ts";
 
 export type OnsetHoldoutModelName = "lightgbm" | "xgboost";
 export type OnsetHoldoutHorizon = "15" | "30" | "60";
@@ -145,6 +146,15 @@ export interface OnsetHoldoutSummary {
 }
 
 /** Min/max ranges across all six entries for the compact tile summary line. */
+/** Observed onset rates per horizon in the frozen holdout (2024-01-01 to 2026-10-31). */
+export function onsetHoldoutBaseRates(): Record<OnsetHorizon, number> {
+  return {
+    15: ONSET_HOLDOUT.holdout.positiveRates["15"],
+    30: ONSET_HOLDOUT.holdout.positiveRates["30"],
+    60: ONSET_HOLDOUT.holdout.positiveRates["60"],
+  };
+}
+
 export function onsetHoldoutSummary(): OnsetHoldoutSummary {
   const entries = onsetHoldoutEntries().map((e) => e.entry);
   const min = (values: number[]) => Math.min(...values);

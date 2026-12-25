@@ -12,7 +12,7 @@
  *
  * Points without sufficient history or coverage stay `null` (never 0, never interpolated).
  * The history is computed retrospectively from the current raw payload; it is not a stored
- * operational log.
+ * operational log. Per-point diagnostics explain gaps without changing the probabilities.
  */
 import {
   ONSET_HORIZONS,
@@ -42,6 +42,18 @@ export type OnsetHistorySeries = Record<
   Record<OnsetHorizon, (number | null)[]>
 >;
 
+export type OnsetHistoryPointState = "ok" | "no_history" | "incomplete" | "tail_gap";
+
+export type OnsetHistoryComputationState = "idle" | "computing" | "ok" | "error";
+
+export interface OnsetHistoryDiagnostic {
+  state: OnsetHistoryPointState;
+  rawCoverage120: number | null;
+  imfValidFrac120: number | null;
+  plasmaValidFrac120: number | null;
+  tailGapMinutes: number | null;
+}
+
 export interface OnsetHistoryResult {
   /** Issue time of the current live tile (raw newest minute + 1 minute). */
   issueMs: number;
@@ -55,6 +67,8 @@ export interface OnsetHistoryResult {
   times: number[];
   /** Calibrated probabilities per model/horizon, aligned with `times`; `null` where no value is emitted. */
   probabilities: OnsetHistorySeries;
+  /** Gap/quality diagnostics aligned with `times`; never used to alter probabilities. */
+  diagnostics: OnsetHistoryDiagnostic[];
   validPoints: number;
   totalPoints: number;
   firstValidMs: number | null;
@@ -74,6 +88,10 @@ export interface OnsetHistoryOptions {
 
 export function onsetIssueMsForReference(referenceMs: number): number {
   return Math.floor(referenceMs / MINUTE_MS) * MINUTE_MS + MINUTE_MS;
+}
+
+function finiteOrNull(value: number | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
 /** Build the causal 24 h probability history. Pure and deterministic for equal inputs. */
@@ -106,6 +124,7 @@ export function buildOnsetHistory(options: OnsetHistoryOptions): OnsetHistoryRes
       probabilities[model][horizon] = [];
     }
   }
+  const diagnostics: OnsetHistoryDiagnostic[] = [];
 
   const shifted = shiftL1RowsToEarth(data.rawRows);
   let validPoints = 0;
@@ -115,6 +134,7 @@ export function buildOnsetHistory(options: OnsetHistoryOptions): OnsetHistoryRes
   for (const issue of times) {
     const featureResult = computeOnsetFeatures(shifted.rows, issue);
     let probabilitiesForIssue: ReturnType<typeof predictOnsetModels> | null = null;
+    let diagnostic: OnsetHistoryDiagnostic;
     if (featureResult) {
       const q = featureResult.quality;
       const coverageOk =
@@ -127,10 +147,26 @@ export function buildOnsetHistory(options: OnsetHistoryOptions): OnsetHistoryRes
       const tailGapOk =
         Number.isFinite(q.tailGapMinutes) &&
         q.tailGapMinutes <= ONSET_MAX_DATA_AGE_MINUTES;
+      diagnostic = {
+        state: coverageOk ? (tailGapOk ? "ok" : "tail_gap") : "incomplete",
+        rawCoverage120: finiteOrNull(q.rawCoverage120),
+        imfValidFrac120: finiteOrNull(q.imfValidFrac120),
+        plasmaValidFrac120: finiteOrNull(q.plasmaValidFrac120),
+        tailGapMinutes: finiteOrNull(q.tailGapMinutes),
+      };
       if (coverageOk && tailGapOk) {
         probabilitiesForIssue = predictOnsetModels(models, featureResult.features);
       }
+    } else {
+      diagnostic = {
+        state: "no_history",
+        rawCoverage120: null,
+        imfValidFrac120: null,
+        plasmaValidFrac120: null,
+        tailGapMinutes: null,
+      };
     }
+    diagnostics.push(diagnostic);
     if (probabilitiesForIssue) {
       validPoints++;
       if (firstValidMs === null) firstValidMs = issue;
@@ -157,8 +193,56 @@ export function buildOnsetHistory(options: OnsetHistoryOptions): OnsetHistoryRes
     stepMinutes,
     times,
     probabilities,
+    diagnostics,
     validPoints,
     totalPoints,
+    firstValidMs,
+    lastValidMs,
+  };
+}
+
+/**
+ * Return the tail of a reconstructed history covering the last `hours` hours at the same
+ * grid step. The last point (current issue time) and all values stay unchanged.
+ */
+export function sliceOnsetHistory(history: OnsetHistoryResult, hours: number): OnsetHistoryResult {
+  if (!Number.isFinite(hours) || hours <= 0) {
+    throw new RangeError("Verlaufsdauer muss positiv sein.");
+  }
+  if (hours >= history.hours) return history;
+  const wanted = Math.floor((hours * 60) / history.stepMinutes) + 1;
+  const count = Math.min(history.times.length, wanted);
+  const start = history.times.length - count;
+  const times = history.times.slice(start);
+  const diagnostics = history.diagnostics.slice(start);
+  const probabilities = {} as OnsetHistorySeries;
+  for (const model of ONSET_MODEL_NAMES) {
+    probabilities[model] = {} as Record<OnsetHorizon, (number | null)[]>;
+    for (const horizon of ONSET_HORIZONS) {
+      probabilities[model][horizon] = history.probabilities[model][horizon].slice(start);
+    }
+  }
+  let validPoints = 0;
+  let firstValidMs: number | null = null;
+  let lastValidMs: number | null = null;
+  for (let i = 0; i < times.length; i++) {
+    if (diagnostics[i]?.state === "ok" && probabilities.lightgbm[15][i] !== null) {
+      validPoints++;
+      if (firstValidMs === null) firstValidMs = times[i];
+      lastValidMs = times[i];
+    }
+  }
+  return {
+    issueMs: history.issueMs,
+    fromMs: times[0],
+    toMs: history.toMs,
+    hours,
+    stepMinutes: history.stepMinutes,
+    times,
+    probabilities,
+    diagnostics,
+    validPoints,
+    totalPoints: times.length,
     firstValidMs,
     lastValidMs,
   };

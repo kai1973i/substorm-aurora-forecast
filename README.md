@@ -32,6 +32,17 @@ Ein zweiter Workflow `.github/workflows/live-check.yml` protokolliert die Live-V
 alle 15 Minuten auf dem Branch `live-log` und wertet sie täglich gegen AL-Onsets aus (siehe
 „Operative Prüfung“ in [VALIDATION.md](VALIDATION.md)).
 
+Ein dritter Workflow `.github/workflows/onset-check.yml` protokolliert die Onset-Kachel etwa
+alle 15 Minuten auf dem Branch `onset-log` (`onset_history.json`, ca. 32 Tage Aufbewahrung) und
+wertet das Archiv täglich gegen AL-Onsets aus OMNI 1-min aus. Die App liest das öffentliche
+Archiv standardmäßig von
+`https://raw.githubusercontent.com/kai1973i/substorm-aurora-forecast/onset-log/onset_history.json`
+und die tägliche Auswertung aus `public/data/onset-verification.json`. Das Archiv enthält nur
+abgeleitete SWPC-Modellwerte (Status, Quelle, Datenalter, Qualitätsgates, sechs
+Wahrscheinlichkeiten, fünf kompakte Eingabewerte) – keine SuperMAG-Daten und keine
+SWPC-Rohdaten; SuperMAG wird zur Laufzeit nie abgefragt. Für lokale Vorschauen lassen sich die
+URLs per `NEXT_PUBLIC_ONSET_ARCHIVE_URL` und `NEXT_PUBLIC_ONSET_VERIFICATION_URL` überschreiben.
+
 ## Was die App zeigt
 
 Die Themen sind in Tabs geordnet: Live-Vorhersage, Live-Magnetometer, GEM-Reproduktion 2000,
@@ -48,14 +59,24 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
      Qualitäts-Chips zeigen Rohabdeckung, gültige IMF-/Plasma-Minuten und gefüllte kurze
      Lücken; unter 50 % erscheint keine Zahl. Zusätzlich erscheint keine Wahrscheinlichkeit, wenn
      die jüngste aktive SWPC-Beobachtung älter als 15 Minuten ist („Keine Aussage – SWPC-Daten
-     veraltet“). Details in der Kachel: Schwellen (5-%-Alarmbudget), rohe Margins sowie
-     Holdout- und Kalibrierkennzahlen 2024–2026 (TSS, PR-AUC, Brier, ECE). Ausführliche Kennzahlen
-     und Betriebspunkte stehen im Tab „Prüfung“. Kein operativer Schwellenwert; die
-     Holdout-Kennzahlen sind eingefroren übernommen und wurden für diese App nicht neu berechnet.
-     Unter der Kachel zeigt eine **24-h-Verlaufskachel** die sechs kalibrierten
-     Wahrscheinlichkeiten im 15-Minuten-Raster, rückblickend aus den aktuellen SWPC-Rohdaten
-     berechnet (gleiche Mindestgrenzen, Lücken bleiben leer, keine Interpolation); bei
-     veralteten Daten zeigt auch sie keine Historie.
+     veraltet“). Die Kachel ist für draußen gestaltet: große, klare Zahlen und einfache Sprache.
+     Sie zeigt eine Lage („Ruhig“ / „Beobachten“ / „Erhöht“), drei Horizontkarten mit großem
+     Bereich (min–max %), LightGBM-/XGBoost-Werten, Einstufung gegen die vorläufige
+     5-%-Alarmgrenze, Basisrate, 60-Minuten-Tendenz, 24-h-Hoch und Modellspanne. Schwellen, rohe
+     Margins sowie Holdout- und Kalibrierkennzahlen 2024–2026 (TSS, PR-AUC, Brier, ECE) stehen
+     in einem eingeklappten Detailbereich. Ausführliche Kennzahlen und Betriebspunkte im Tab
+     „Prüfung“. Kein operativer Schwellenwert; die Holdout-Kennzahlen sind eingefroren
+     übernommen und wurden für diese App nicht neu berechnet.
+     Unter der Kachel zeigt die **Verlaufskachel** standardmäßig das Archiv der tatsächlich
+     ausgegebenen Prognosen (24 h / 7 / 30 Tage), sonst den rückblickenden 24-h-Verlauf
+     (6/12/24 h aus aktuellen SWPC-Rohdaten, gleiche Mindestgrenzen, Lücken bleiben leer, keine
+     Interpolation). Sie bietet Horizont- und Modellfilter, Schwellenlinien, Quellenband,
+     AL-Onset-Marker, Antippen/Tastatur für Werte, Wertetabelle und zugeklappte Details zu
+     Abdeckung, Revisionen, Kalibrierbereich, Eingaben und AL-Prüfung. Das Archiv bleibt bei
+     veralteten Live-Daten mit Warnhinweis sichtbar, der Rückblick dann nicht. Die Live-Ansicht
+     aktualisiert automatisch alle 5 Minuten (Pause bei verstecktem Tab), mit Countdown und
+     Knopf „Jetzt aktualisieren“; die Verlaufsberechnung läuft in einem Web Worker (mit
+     Main-Thread-Fallback).
    - Wählbare **Schwelle** (0,2–0,6) mit den gemessenen Folgen im Test 2022–2024: erkannte Onsets
      und Fehlalarm-Episoden pro Tag (Daten aus `public/data/validation-model.json`).
    - **Lokale Sichtbarkeit** (Näherung): geomagnetische Breite und magnetische Ortszeit des
@@ -187,27 +208,55 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
 - `src/lib/substorm-onset-holdout.ts`: liest die eingefrorenen Holdout- und
   Kalibrierkennzahlen aus `public/data/onset-holdout.json` (aggregierte Werte, ohne Rohdaten)
   und liefert Einträge sowie Min/Max-Werte für die Kurzzeile der Kachel.
-- `src/components/OnsetCard.tsx`: Kachel „Substurm-Onset-Prognose“ im Tab Live-Vorhersage
-  (Tabelle 2×3, Ausgabezeit/Erdzeit/Randlücke, Qualitäts-Chips, Holdout-Kurzzeile, Details mit
-  Schwellen, Roh-Margins und Holdout-Tabelle; prüft das Datenalter alle 30 s und zeigt bei
-  veralteten Daten keine Wahrscheinlichkeit). Kennzahlen zusätzlich im Tab „Prüfung“
-  (`src/components/ValidationTab.tsx`). Modell-README mit Feature-Vertrag und Prüfsummen:
-  `public/models/substorm-onset/README.md`.
+- `src/components/OnsetLiveSection.tsx`: koordiniert Onset-Kachel und Verlaufskachel im Tab
+  Live-Vorhersage: Modellladen (Cache, Wiederholen), Status, Verlaufsberechnung im Web Worker
+  (`src/workers/onset-history.worker.ts`, Fallback im Main Thread), Archiv- und
+  Prüfdatei-Abruf und die Aktualisierungsleiste (Stand, Datenalter, Countdown, „Jetzt
+  aktualisieren“).
+- `src/components/OnsetCard.tsx`: Kachel „Substurm-Onset-Prognose“ in Outdoor-Ansicht (Lage,
+  drei Horizontkarten mit Bereich, Modellwerten, Einstufung gegen das vorläufige 5-%-Alarmbudget
+  und Basisrate, Kurzfassung mit 60-Minuten-Tendenz, 24-h-Hoch und Modellspanne; Details mit
+  Tabelle, Ausgabezeit/Erdzeit/Randlücke, Qualitäts-Chips, Schwellen, Roh-Margins und
+  Holdout-Tabelle). Zeigt bei veralteten Daten keine Wahrscheinlichkeit. Kennzahlen zusätzlich
+  im Tab „Prüfung“ (`src/components/ValidationTab.tsx`). Modell-README mit Feature-Vertrag und
+  Prüfsummen: `public/models/substorm-onset/README.md`.
 - `src/lib/substorm-onset-history.ts`: baut den rückblickenden 24-h-Verlauf der
   Onset-Wahrscheinlichkeiten (15-Minuten-Raster, 97 Punkte) aus den aktiven SWPC-Rohdaten:
   kausaler L1-Shift, 64 Features je Ausgabezeit, gleiche Mindestgrenzen (≥ 50 %
   Rohabdeckung/IMF/Plasma, Randlücke ≤ 15 min) und dieselben eingefrorenen Modelle; fehlende
-  Fenster bleiben `null` (nie 0, keine Interpolation).
-- `src/components/OnsetHistoryCard.tsx` und `src/components/OnsetHistoryChart.tsx`:
-  Diagramm-Kachel „Onset-Wahrscheinlichkeiten · Verlauf 24 h“ unter der Prognose (Inline-SVG,
-  LightGBM durchgezogen, XGBoost gestrichelt, Farbe je Horizont). Teilt den Modell-Cache mit
-  `OnsetCard` und zeigt bei veralteten Daten (> 15 min) keine Historie.
+  Fenster bleiben `null` (nie 0, keine Interpolation), Diagnosen je Punkt erklären Lücken.
+- `src/lib/substorm-onset-archive.ts`: kompaktes Archivformat (`onset-archive/1`, ca. 32 Tage,
+  15-Minuten-Takt, Deduplizierung, Größendeckel), Parser und Abruf. Enthält nur abgeleitete
+  SWPC-Modellwerte, keine SuperMAG- und keine SWPC-Rohdaten.
+- `src/lib/substorm-onset-series.ts`: einheitliche Diagrammserie für Archiv und Rückblick
+  (6/12/24 h bzw. 24 h/7/30 Tage), Lückenursachen, Quellenwechsel, Höchstwert und
+  Tagesübersicht; `src/lib/substorm-onset-summary.ts`: Lage, Bereich, Basisrate, vorläufige
+  Schwelle, 60-Minuten-Trend, 24-h-Hoch, Modellspanne und Einigkeit.
+- `src/lib/substorm-onset-verification.ts`: AL-Onsets nach Newell & Gjerloev (2011) aus OMNI
+  1-min, Abdeckungsprüfung, rollierende Auswertung (7 Tage / 30 Tage / gesamt), Parser und Abruf
+  der Prüfdatei. `src/lib/substorm-onset-monitoring.ts`: Archivabdeckung, Revisionen
+  (Archiv gegen Rückblick), Kalibrierstützstellen-Bereich, Eingabe-Plausibilität,
+  Aktivitäts-Terzile.
+- `src/components/OnsetHistoryCard.tsx`, `src/components/OnsetHistoryChart.tsx`,
+  `src/components/OnsetMonitoringPanel.tsx` und `src/components/OnsetVerificationPanel.tsx`:
+  Verlaufskachel (Archiv/Rückblick, Filter, Schwellen, Quellenband, AL-Marker, Touch-Tooltip,
+  Wertetabelle) und zugeklappte Details zu Verlässlichkeit, Drift und AL-Prüfung. Teilt den
+  Modell-Cache mit der Kachel; Archiv bleibt bei veralteten Daten sichtbar, Rückblick nicht.
+- `scripts/onset-forecast-log.mts`: hängt die aktuelle Onset-Ausgabe an das Archiv an.
+  `scripts/evaluate-onset-log.mts`: lädt OMNI 1-min-AL (CDAWeb HAPI, Cache), bestimmt Onsets und
+  schreibt `public/data/onset-verification.json` (Status `no_archive`,
+  `no_omni_coverage`, `too_few_samples`, `omni_unavailable`, `ok`).
+- `.github/workflows/onset-check.yml`: Protokoll alle 15 Minuten auf den Branch `onset-log`,
+  tägliche Auswertung, Commit der Prüfdatei auf `main` und expliziter Deploy-Anstoß.
 - `tests/substorm-onset.test.ts` und `tests/fixtures/substormOnsetGolden.json`: Paritätstest
   gegen die Python-Referenz (L1-Shift, 64 Features, Qualität, rohe Margins und kalibrierte
   Wahrscheinlichkeiten, `vx`-Rückfall), SHA-256-Prüfung der Booster, Quellenpolitik, Zustände
   einschließlich veralteter Daten (> 15 min), Konsistenz der Holdout-Kennzahlen
   (`public/data/onset-holdout.json`) mit den Manifest-Schwellen und den Reliabilitäts-Bins
   sowie der 24-h-Verlauf (Kausalität, aktueller Punkt = Kachelwert, Lücken als `null`).
+  `tests/substorm-onset-archive.test.ts` prüft Archivformat, Deduplizierung, Pruning, Serien,
+  Lücken, Quellenwechsel, Kurzfassung, Trend, Monitoring und die AL-Auswertung (Onset-Regeln,
+  Abdeckung, Labels, Status, Parser, Platzhalterdatei).
   Aufruf: `node --experimental-strip-types --test tests/*.test.ts`.
 - `src/lib/magnetometer.ts`: holt FMI-WFS-, USGS- und INTERMAGNET-Daten (BGS GIN/HAPI) im
   Browser, bildet ΔX und die 10-Minuten-Änderung. Anzeige in
@@ -302,6 +351,12 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
   `/tmp/omni`; schreibt `public/data/validation-ground-substorm.json`.
 - `.github/workflows/live-check.yml`: protokolliert alle 15 Minuten auf dem Branch `live-log`
   und wertet täglich aus (Zeitplan 05:41 UTC; manuell per `workflow_dispatch`).
+- `scripts/onset-forecast-log.mts`: lädt Modelle und Live-Rohdaten, berechnet die Onset-Kachel
+  und hängt eine kompakte Ausgabe an das Archiv an (nur bei Änderung).
+- `scripts/evaluate-onset-log.mts`: lädt OMNI 1-min-AL über CDAWeb HAPI (Cache), erkennt Onsets
+  und schreibt die rollierende Auswertung nach `public/data/onset-verification.json`.
+- `.github/workflows/onset-check.yml`: Onset-Archiv alle 15 Minuten auf Branch `onset-log`,
+  tägliche AL-Auswertung (05:47 UTC), Commit der Prüfdatei auf `main`, Deploy-Anstoß.
 
 ## Training und Daten neu erzeugen
 
@@ -419,10 +474,25 @@ node --experimental-strip-types scripts/live-forecast-log.mts --file /tmp/live_p
 node --experimental-strip-types scripts/evaluate-live-log.mts --log /tmp/live_predictions.jsonl
 ```
 
-Der Workflow braucht in den Repository-Einstellungen Schreibrechte für `GITHUB_TOKEN`
-(Actions → General → Workflow permissions: Read and write), damit er den Branch `live-log`
-und die Auswertungsdatei auf `main` aktualisieren kann. Ohne diese Rechte protokolliert er
-nichts. Das Protokoll wächst dauerhaft um etwa 18 MB pro Jahr.
+Die Onset-Archivprüfung läuft ebenso automatisch (`.github/workflows/onset-check.yml`; manuell
+per `workflow_dispatch` mit `mode = log | evaluate | both`). Lokal zum Testen:
+
+```bash
+node --experimental-strip-types scripts/onset-forecast-log.mts --file /tmp/onset-archive-test.json
+node --experimental-strip-types scripts/evaluate-onset-log.mts \
+  --archive /tmp/onset-archive-test.json \
+  --models public/models/substorm-onset/live_models.json \
+  --cache /tmp/omni-onset-log \
+  --out /tmp/onset-verification-test.json
+```
+
+Die Workflows brauchen in den Repository-Einstellungen Schreibrechte für `GITHUB_TOKEN`
+(Actions → General → Workflow permissions: Read and write), damit sie die Branches `live-log`
+und `onset-log` sowie die Auswertungsdateien auf `main` aktualisieren können. Ohne diese Rechte
+protokollieren sie nichts. Das Live-Protokoll wächst dauerhaft um etwa 18 MB pro Jahr; das
+Onset-Archiv bleibt durch Pruning bei etwa 32 Tagen. Nach einem Commit der Prüfdatei durch den
+Workflow stößt dieser `deploy.yml` per `gh workflow run` an, weil Pushes mit `GITHUB_TOKEN`
+keine weiteren Workflows starten.
 
 Die Gewichte der Onset-Kachel werden in diesem Repository nicht trainiert. Sie sind der
 eingefrorene Phase-4-Stand aus dem Quellprojekt `substorm-onset-forecast` und liegen
@@ -453,16 +523,24 @@ unverändert unter `public/models/substorm-onset/` (Herkunft, Feature-Vertrag un
   aktiv; SuperMAG liefert keine Echtzeitdaten.
 - Die Onset-Kachel (Phase 4, eingefroren) ist ein eigenes Modell und kein Betriebspunkt. Sie
   zeigt kalibrierte Wahrscheinlichkeiten für 15/30/60 min (LightGBM + XGBoost, 64 Features,
-  1-Minuten-Raster) und vergleicht nicht automatisch mit einer Alarmschwelle. Trainiert wurde
-  auf SuperMAG-Onsetlisten nach Newell & Gjerloev (2011), Entwicklungsdaten bis exklusiv
-  2023-12-31; der Holdout 2024–2026 wurde für diese App nicht neu ausgewertet. Die Kachel zeigt
-  keine Trefferquote. Unter 50 % Rohabdeckung im 120-Minuten-Fenster oder unter 50 % gültigen
+  1-Minuten-Raster) und vergleicht sie zur Orientierung mit dem vorläufigen 5-%-Alarmbudget
+  (untere der beiden Modellschwellen); das ist kein amtlicher Alarm und kein operativer
+  Betriebspunkt. Trainiert wurde auf SuperMAG-Onsetlisten nach Newell & Gjerloev (2011),
+  Entwicklungsdaten bis exklusiv 2023-12-31; der Holdout 2024–2026 wurde für diese App nicht
+  neu ausgewertet. Unter 50 % Rohabdeckung im 120-Minuten-Fenster oder unter 50 % gültigen
   IMF-/Plasma-Minuten erscheint keine Zahl; fehlen aktive SOLAR-1-/ACE-Zeilen, bleibt sie ohne
   Aussage (DSCOVR/IMAP nie, Quellen nie gemischt). Die Verschiebung L1 → Erde ist ein flaches
   Ballistikmodell (1,41 Mio. km, 150–2200 km/s, Lag ≤ 180 min) und keine OMNI-Korrektur;
   mehrere Zeilen pro Erde-Minute werden gemittelt. Die Gewichte wurden mit SuperMAG-Labels
   trainiert; die SuperMAG-Nutzungsregeln sind zu beachten (siehe
-  `public/models/substorm-onset/README.md`). SuperMAG liefert keine Echtzeitdaten.
+  `public/models/substorm-onset/README.md`). SuperMAG liefert keine Echtzeitdaten und wird zur
+  Laufzeit nie abgefragt. Das Verlaufsarchiv (Branch `onset-log`, ca. 32 Tage) enthält nur
+  abgeleitete SWPC-Modellwerte und keine SuperMAG- oder SWPC-Rohdaten; GitHub-Zeitpläne können
+  Läufe verzögern oder ausfallen, diese Lücken bleiben sichtbar. Die rückblickende AL-Prüfung
+  nutzt verzögertes OMNI (kein Echtzeitdienst) mit der kausalen L1-Erdezeit; anfangs erscheinen
+  keine Kennzahlen. Das Monitoring prüft Kalibrierbereich, Quellenwechsel, Revisionen,
+  Abdeckung und Eingabe-Plausibilität, aber keine vollständige Eingabe-Drift (Trainings-
+  Quantile je Feature fehlen).
 - Die operative Prüfung im Tab „Prüfung“ ist ein Protokoll der Live-Vorhersagen. GitHub-Zeitpläne
   können sich verzögern, und die Erdezeit wird aus der geschätzten L1-Laufzeit berechnet; OMNI
   ist auf die Magnetopause verschoben. Die Aussagekraft wächst erst mit vielen Wochen und

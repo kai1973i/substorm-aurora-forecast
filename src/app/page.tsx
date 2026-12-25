@@ -7,8 +7,7 @@ import AuroralOvalChart from "@/components/AuroralOvalChart";
 import LiveMagnetometers from "@/components/LiveMagnetometers";
 import LocalVisibility from "@/components/LocalVisibility";
 import ValidationTab from "@/components/ValidationTab";
-import OnsetCard from "@/components/OnsetCard";
-import OnsetHistoryCard from "@/components/OnsetHistoryCard";
+import OnsetLiveSection from "@/components/OnsetLiveSection";
 import modelValidationRaw from "../../public/data/validation-model.json";
 import { getLiveForecast, type LiveForecast } from "@/lib/live";
 import { getGemReproduction, type GemResult } from "@/lib/gem";
@@ -100,6 +99,10 @@ const THRESHOLD_ROWS: ThresholdRow[] = Object.values(
 
 const panelId = (id: TabId) => (id === "magnetometer" ? "magnetometer" : id);
 
+const LIVE_REFRESH_MS = 5 * 60_000;
+const LIVE_RETRY_MS = 60_000;
+const CLOCK_TICK_MS = 15_000;
+
 export default function Home() {
   const [tab, setTab] = useState<TabId>("live");
   const [threshold, setThreshold] = useState(0.5);
@@ -119,6 +122,9 @@ export default function Home() {
   const [live, setLive] = useState<LiveForecast | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [liveLoading, setLiveLoading] = useState(true);
+  const [fetchedAtIso, setFetchedAtIso] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [nextRefreshAtMs, setNextRefreshAtMs] = useState<number | null>(null);
   const [gem, setGem] = useState<GemResult | null>(null);
   const [gemError, setGemError] = useState<string | null>(null);
 
@@ -126,22 +132,58 @@ export default function Home() {
     setLiveLoading(true);
     setLiveError(null);
     try {
-      setLive(await getLiveForecast(true));
+      const next = await getLiveForecast(true);
+      setLive(next);
+      setFetchedAtIso(next.fetchedAt);
+      setNextRefreshAtMs(Date.now() + LIVE_REFRESH_MS);
     } catch (e) {
       setLiveError(e instanceof Error ? e.message : "Unbekannter Fehler");
+      setNextRefreshAtMs(Date.now() + LIVE_RETRY_MS);
     } finally {
       setLiveLoading(false);
+      setNowMs(Date.now());
     }
   }, []);
 
   useEffect(() => {
-    loadLive();
+    void loadLive();
     try {
       setGem(getGemReproduction());
     } catch (e) {
       setGemError(e instanceof Error ? e.message : "Unbekannter Fehler");
     }
   }, [loadLive]);
+
+  // Clock for the refresh countdown and the data-age check.
+  useEffect(() => {
+    const tick = () => setNowMs(Date.now());
+    tick();
+    const id = window.setInterval(tick, CLOCK_TICK_MS);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Auto-refresh every 5 minutes; a hidden tab does not fetch and catches up when visible.
+  useEffect(() => {
+    if (nextRefreshAtMs === null) return;
+    const delay = Math.max(0, nextRefreshAtMs - Date.now());
+    const timer = window.setTimeout(() => {
+      if (document.visibilityState === "hidden") return;
+      if (!liveLoading) void loadLive();
+    }, delay + 250);
+    return () => window.clearTimeout(timer);
+  }, [nextRefreshAtMs, liveLoading, loadLive]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState !== "visible") return;
+      setNowMs(Date.now());
+      if (nextRefreshAtMs !== null && Date.now() >= nextRefreshAtMs && !liveLoading) {
+        void loadLive();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [nextRefreshAtMs, liveLoading, loadLive]);
 
   const liveChart = useMemo(() => {
     if (!live?.windmi) return null;
@@ -239,7 +281,7 @@ export default function Home() {
             </p>
           </div>
           <div>
-            <button onClick={loadLive} disabled={liveLoading}>
+            <button type="button" onClick={() => void loadLive()} disabled={liveLoading}>
               {liveLoading ? "Lädt …" : "Daten aktualisieren"}
             </button>
           </div>
@@ -247,8 +289,10 @@ export default function Home() {
 
         {liveError ? (
           <div className="alert error">
-            {liveError}. Die Live-Daten sind derzeit nicht erreichbar. Die GEM-Reproduktion im Tab
-            „GEM-Reproduktion 2000“ bleibt verfügbar.
+            {liveError}.{" "}
+            {live
+              ? "Angezeigt werden die zuletzt geladenen Live-Daten; die Aktualisierung wird automatisch erneut versucht."
+              : "Die Live-Daten sind derzeit nicht erreichbar. Die GEM-Reproduktion im Tab „GEM-Reproduktion 2000“ bleibt verfügbar."}
           </div>
         ) : null}
 
@@ -358,8 +402,15 @@ export default function Home() {
               </div>
             </div>
 
-            <OnsetCard live={live.onset} />
-            <OnsetHistoryCard live={live.onset} />
+            <OnsetLiveSection
+              live={live.onset}
+              fetchedAtIso={fetchedAtIso}
+              nowMs={nowMs}
+              refreshing={liveLoading}
+              liveLoading={liveLoading}
+              nextRefreshAtMs={nextRefreshAtMs}
+              onRefresh={() => void loadLive()}
+            />
 
             <div className="grid grid-2" style={{ marginTop: 14 }}>
               <div className="card">
@@ -806,15 +857,50 @@ export default function Home() {
               stimmt mit dem eingefrorenen Modell überein.
             </li>
             <li>
-              Verlauf 24 h: Die Diagramm-Kachel unter der Prognose zeigt die letzten 24 Stunden der
-              kalibrierten Wahrscheinlichkeiten im 15-Minuten-Raster (LightGBM durchgezogen,
-              XGBoost gestrichelt, Farbe je Horizont). Sie wird rückblickend mit denselben
-              eingefrorenen Modellen, derselben kausalen Feature-Pipeline und denselben
+              Verlauf (Archiv): Die Diagramm-Kachel unter der Prognose zeigt standardmäßig das
+              Archiv der tatsächlich ausgegebenen Onset-Prognosen (GitHub-Actions-Workflow{" "}
+              <code>onset-check.yml</code>, etwa alle 15 Minuten, Branch <code>onset-log</code>, ca.
+              32 Tage Aufbewahrung, Zeitraum 24 h / 7 Tage / 30 Tage). Jede Ausgabe speichert nur
+              abgeleitete Modellwerte, Status, Quelle, Datenalter, Qualitätsgates und fünf
+              kompakte Eingabewerte – keine SuperMAG-Daten und keine SWPC-Rohdaten. Die App fragt
+              SuperMAG zur Laufzeit nie ab; das Archiv enthält nur SWPC-Modellwerte. Lücken durch
+              verpasste oder fehlgeschlagene Läufe bleiben Brüche (keine Interpolation). Quelle
+              ist die öffentliche Datei <code>onset_history.json</code> auf dem Branch{" "}
+              <code>onset-log</code> (überschreibbar per{" "}
+              <code>NEXT_PUBLIC_ONSET_ARCHIVE_URL</code>).
+            </li>
+            <li>
+              Verlauf (Rückblick 6/12/24 h): Alternativ rechnet die Kachel den Verlauf mit
+              denselben eingefrorenen Modellen, derselben kausalen Feature-Pipeline und denselben
               Mindestgrenzen (≥ 50 % Rohabdeckung, ≥ 50 % gültige IMF-/Plasma-Minuten, Randlücke ≤
-              15 min) aus den aktuellen SWPC-Rohdaten berechnet. Fehlende Fenster bleiben Lücken
-              (keine Interpolation, keine 0); bei Datenalter &gt; 15 min zeigt auch die
-              Verlaufskachel keine Historie. Es ist keine archivierte Live-Historie; SWPC liefert
-              für die aktive Quelle etwa 24 h.
+              15 min) rückblickend aus den aktuellen SWPC-Rohdaten im 15-Minuten-Raster. Das
+              Archiv bleibt bei veralteten Live-Daten sichtbar (mit Warnhinweis), der Rückblick
+              bleibt dann ausgeblendet. SWPC liefert etwa 24 h, daher fehlen am Anfang des
+              Rückblicks meist die ersten ~2 h Vorgeschichte. Das Diagramm bietet Horizont- und
+              Modellfilter, Schwellenlinien, Quellenband, AL-Onset-Marker, Antippen/Tastatur für
+              Werte und eine Wertetabelle; die Berechnung läuft in einem Web Worker (mit
+              Main-Thread-Fallback).
+            </li>
+            <li>
+              Automatische Aktualisierung: Die Live-Ansicht lädt alle 5 Minuten neu, pausiert bei
+              verstecktem Tab und lädt beim Zurückkehren nach, wenn das Intervall abgelaufen ist.
+              „Jetzt aktualisieren“ lädt manuell; der Countdown zeigt das nächste Update. Schlägt
+              ein Abruf fehl, bleiben die zuletzt geladenen Live-Daten sichtbar und es wird nach
+              60 s erneut versucht.
+            </li>
+            <li>
+              Rückblickende Prüfung und Drift: Der Workflow wertet das Archiv einmal täglich gegen
+              AL-Onsets aus OMNI 1-min aus (Newell &amp; Gjerloev 2011; Label y = 1 bei AL-Onset im
+              Fenster [Ausgabezeit, Ausgabezeit + Horizont), Abdeckung bis +30 min). OMNI ist
+              verzögert; anfangs lautet der Status „keine OMNI-Abdeckung“, danach „zu wenige
+              Stichproben“. Die App liest nur die kompakte Datei{" "}
+              <code>public/data/onset-verification.json</code> (täglich vom Workflow
+              aktualisiert). Die Details der Verlaufskachel prüfen Archivabdeckung,
+              Quellenwechsel, Abweichungen zwischen archivierten und rückblickend berechneten
+              Werten, den Kalibrierstützstellen-Bereich, Plausibilität der Eingaben und die
+              Aktivitäts-Terzile des Manifests; eine vollständige Eingabe-Drift-Analyse fehlt,
+              weil der App Trainings-Quantile je Feature fehlen. Die AL-Kennzahlen sind
+              rollierend und ersetzen keine neue Holdout-Auswertung.
             </li>
             <li>
               Mindestqualität und Datenalter: Eine Wahrscheinlichkeit erscheint nur bei mindestens
@@ -1063,13 +1149,20 @@ export default function Home() {
               &amp; Gjerloev (2011) trainiert wurden. Der Holdout 2024–2026 wurde im Quellprojekt
               einmalig und eingefroren ausgewertet; die Kennzahlen (TSS, HSS, PR-AUC, Brier, ECE,
               Betriebspunkte) sind in der Kachel und im Tab „Prüfung“ dokumentiert und wurden für
-              diese App nicht neu berechnet. Es ist kein Schwellenwert als Betriebspunkt
-              festgelegt. Bei weniger als 50 % Rohabdeckung im 120-Minuten-Fenster oder weniger als
+              diese App nicht neu berechnet. Die in der Kachel als vorläufig angezeigte Schwelle
+              ist das 5-%-Alarmbudget (untere der beiden Modellschwellen); ein operativer
+              Betriebspunkt ist nicht festgelegt. Bei weniger als 50 % Rohabdeckung im
+              120-Minuten-Fenster oder weniger als
               50 % gültigen IMF-/Plasma-Minuten erscheint keine Zahl; das gilt auch, wenn die
               jüngste aktive SWPC-Beobachtung älter als 15 Minuten ist („Keine Aussage – SWPC-Daten
-              veraltet“). Die 24-h-Verlaufskachel wird rückblickend aus den aktuellen
-              SWPC-Rohdaten berechnet und ist kein archiviertes Live-Log; SWPC liefert etwa 24 h,
-              daher fehlen am Anfang des Fensters meist die ersten ~2 h Vorgeschichte. Die
+              veraltet“). Die Verlaufskachel zeigt standardmäßig das Archiv der tatsächlich
+              ausgegebenen Prognosen (Branch onset-log, ca. 32 Tage, 15-Minuten-Takt, Lücken
+              bleiben Lücken) und nur als Rückblick die aus aktuellen SWPC-Rohdaten berechnete
+              24-h-Historie (SWPC liefert etwa 24 h, daher fehlen am Anfang meist die ersten ~2 h
+              Vorgeschichte). Archiv und Rückblick sind klar getrennt; die AL-Prüfung nutzt
+              verzögertes OMNI und zeigt anfangs keine Kennzahlen; das Monitoring prüft
+              Kalibrierbereich, Quellenwechsel, Revisionen und Plausibilität, aber keine
+              vollständige Eingabe-Drift. Die
               L1-Verschiebung ist ein flaches Ballistikmodell
               (1,41 Mio. km, 150–2200 km/s, Lag ≤ 180 min) und keine OMNI-Korrektur. Fehlen aktive
               SOLAR-1- oder ACE-Zeilen, bleibt die Kachel ohne Aussage (DSCOVR/IMAP werden nie

@@ -1772,18 +1772,62 @@ SHA-256-Prüfsummen stehen in `live_models.json["files"]` und werden von
   Wahrscheinlichkeiten oder Qualitätswerte. Die Grenze entspricht `max_data_age_minutes = 15`
   des Python-Live-Pfads; genau 15 Minuten gelten noch als frisch, ab 15 Minuten und 1 ms nicht
   mehr. Modell-Lade- und -fehlerzustände haben Vorrang.
-- **24-h-Verlauf (Anzeige, keine neue Eichung):** Die Kachel „Onset-Wahrscheinlichkeiten ·
-  Verlauf 24 h“ berechnet die letzten 24 h im 15-Minuten-Raster (97 Punkte) rückblickend aus den
-  aktuellen SWPC-Rohdaten der aktiven Quelle: kausaler L1-Shift, 64 Features je Ausgabezeit,
-  dieselben eingefrorenen Modelle und Kalibratoren sowie dieselben Mindestgrenzen wie die
-  Kachel (≥ 50 % Rohabdeckung, ≥ 50 % gültige IMF-/Plasma-Minuten, Randlücke ≤ 15 min). Der
-  letzte Punkt entspricht der aktuellen Kachel (`tests/substorm-onset.test.ts`). Fehlende
-  Fenster bleiben `null` und werden nicht interpoliert; bei Datenalter > 15 min zeigt auch die
-  Verlaufskachel keine Historie. Es ist keine archivierte Live-Historie und keine neue
-  Holdout- oder Kalibrierauswertung. SWPC liefert für die aktive Quelle etwa 24 h; dadurch
-  fehlen am Anfang des 24-h-Fensters meist die ersten ~2 h (120-Minuten-Vorgeschichte).
+- **Verlauf: Archiv und Rückblick (Anzeige, keine neue Eichung):** Die Verlaufskachel
+  („Onset-Wahrscheinlichkeiten · Verlauf“) zeigt standardmäßig das Archiv der tatsächlich
+  ausgegebenen Prognosen: `.github/workflows/onset-check.yml` berechnet die Kachel etwa alle 15
+  Minuten (GitHub-Cron, `*/15 * * * *`, Verzögerungen möglich) und hängt eine kompakte Ausgabe
+  an `onset_history.json` auf dem getrennten Branch `onset-log` an (ca. 32 Tage Aufbewahrung,
+  Deduplizierung je Ausgabeminute, erster gültiger Stand bleibt, nicht-ok wird durch ok
+  ersetzt, Größendeckel 4.200 Datensätze). Die App liest die öffentliche Datei
+  standardmäßig von
+  `https://raw.githubusercontent.com/kai1973i/substorm-aurora-forecast/onset-log/onset_history.json`
+  (`NEXT_PUBLIC_ONSET_ARCHIVE_URL` überschreibt sie für Vorschauen). Ein Datensatz enthält nur
+  abgeleitete Werte: Ausgabezeit, Status, aktive Quelle, Datenalter, Qualitätsgates, sechs
+  kalibrierte Wahrscheinlichkeiten und fünf kompakte Eingabewerte – keine SuperMAG-Daten und
+  keine SWPC-Rohdaten. Lücken durch verpasste oder fehlgeschlagene Läufe bleiben Brüche
+  (> 45 min trennen Linien; keine Interpolation).
+
+  Alternativ rechnet der Rückblick die letzten 6/12/24 h (24 h = 97 Punkte im
+  15-Minuten-Raster) rückblickend aus den aktuellen SWPC-Rohdaten der aktiven Quelle: kausaler
+  L1-Shift, 64 Features je Ausgabezeit, dieselben eingefrorenen Modelle und Kalibratoren sowie
+  dieselben Mindestgrenzen wie die Kachel (≥ 50 % Rohabdeckung, ≥ 50 % gültige
+  IMF-/Plasma-Minuten, Randlücke ≤ 15 min). Der letzte Punkt entspricht der aktuellen Kachel
+  (`tests/substorm-onset.test.ts`). SWPC liefert etwa 24 h, daher fehlen am Anfang meist die
+  ersten ~2 h (120-Minuten-Vorgeschichte). Das Archiv bleibt bei Datenalter > 15 min mit
+  Warnhinweis sichtbar, der Rückblick bleibt dann ausgeblendet. Das Diagramm bietet
+  Horizont-/Modellfilter, Schwellenlinien (vorläufiges 5-%-Alarmbudget), Quellenband,
+  AL-Onset-Marker, Touch-/Tastaturabfrage und Wertetabelle; die Rückblicksberechnung läuft in
+  einem Web Worker (`src/workers/onset-history.worker.ts`) mit Main-Thread-Fallback. Keine neue
+  Holdout- oder Kalibrierauswertung.
+- **Rückblickende AL-Prüfung (rollierend, keine neue Holdout-Auswertung):** Der Workflow
+  (`onset-check.yml`, täglich 05:47 UTC) wertet das Archiv gegen AL-Onsets aus OMNI 1-min aus
+  (`scripts/evaluate-onset-log.mts`, NASA CDAWeb HAPI, Cache). Die Onsets werden mit denselben
+  Newell-&-Gjerloev-(2011)-Kriterien wie beim Training bestimmt (Abfall > 15/30/45 nT in
+  1/2/3 min, mittlere Abnahme > 100 nT in den folgenden 26 min, 30 min Sperrzeit); die Labels
+  stammen aus öffentlichem OMNI, nicht aus SuperMAG. Für Horizont H ist ein Label y = 1, wenn
+  ein AL-Onset in [Ausgabezeit, Ausgabezeit + H) liegt; auswertbar ist eine Ausgabe nur, wenn
+  AL-Daten [Ausgabezeit, Ausgabezeit + H + 30 min] ohne Lücke > 10 min abdecken. Erdezeit ist
+  die kausale L1-Verschiebung der Kachel; OMNI ist auf die Magnetopause verschoben, die
+  Zuordnung kann um wenige Minuten abweichen. OMNI ist verzögert; der Status ist `no_archive`,
+  `no_omni_coverage`, `too_few_samples` (mindestens 24 Ausgaben je Horizont für Kennzahlen),
+  `omni_unavailable` oder `ok`. Die App liest nur die kompakte Datei
+  `public/data/onset-verification.json`; bis zur ersten auswertbaren Abdeckung enthält sie den
+  Platzhalter `no_archive` und zeigt keine Trefferzahlen. Kennzahlen je Modell/Horizont und
+  Fenster (7 Tage, 30 Tage, gesamt): n, Positivrate, Brier, ECE, Alarmrate, Trefferquote
+  (Anteil bestätigter Onsets mit p ≥ 5-%-Schwelle), Präzision und Fehlalarmanteil an Alarmen.
+- **Monitoring (rollierend):** Die zugeklappten Details der Verlaufskachel prüfen
+  Archivabdeckung (24 h/7 d/30 d, Statuszählungen, Quellenwechsel, mittleres Datenalter),
+  Revisionen (archivierte Wahrscheinlichkeiten gegen den Rückblick an der nächsten
+  Rasterzeit ±8 min, mittlere und maximale Abweichung in Prozentpunkten), ob die aktuellen
+  rohen Modell-Margins innerhalb der eingefrorenen Kalibrierstützstellen liegen, die
+  Plausibilität der aktuellen Eingaben (Bt, Bz, vx, Dichte), die Aktivitäts-Terzile aus
+  `live_models.json` und den Status der AL-Prüfung. Eine vollständige Eingabe-Drift-Analyse ist
+  nicht möglich, weil der App Trainings-Quantile je Feature fehlen; die Genauigkeit selbst
+  liefert nur die AL-Prüfung. Tests: `tests/substorm-onset-archive.test.ts`.
 - **Quellen und SuperMAG:** Die Live-Eingaben kommen aus NOAA-SWPC-RTSW-1-Minuten-Rohdaten
   der aktiven Quelle (SOLAR-1 primär, ACE nur Backup; DSCOVR/IMAP nie, Quellen nie gemischt).
   Die Gewichte wurden mit SuperMAG-Onsetlisten trainiert; die SuperMAG-Nutzungsregeln sind zu
   beachten (siehe `public/models/substorm-onset/README.md`). SuperMAG liefert keine
-  Echtzeitdaten und wird zur Laufzeit nicht abgefragt.
+  Echtzeitdaten und wird zur Laufzeit nicht abgefragt. Weder das Archiv (`onset-log`) noch die
+  Prüfdatei (`public/data/onset-verification.json`) enthalten SuperMAG-Daten oder
+  SWPC-Rohdaten; die AL-Onsets der rollierenden Prüfung stammen aus OMNI 1-min.
