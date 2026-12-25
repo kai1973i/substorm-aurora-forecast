@@ -1042,17 +1042,59 @@ test("AL onset detection, coverage check and archive evaluation", () => {
   assert.equal(parseOnsetVerification({ ...verification, windows: {} }), null);
 });
 
-test("public onset verification placeholder is valid and truthful", () => {
-  const placeholder = JSON.parse(
+test("public onset verification file is valid and truthful", () => {
+  // The workflow updates public/data/onset-verification.json daily, so the status is
+  // not fixed. Check that the file is parseable and internally consistent.
+  const raw = JSON.parse(
     readFileSync(new URL("../public/data/onset-verification.json", import.meta.url), "utf8"),
   ) as unknown;
-  const parsed = parseOnsetVerification(placeholder);
+  const parsed = parseOnsetVerification(raw);
   assert.ok(parsed);
-  assert.equal(parsed!.status, "no_archive");
-  assert.equal(parsed!.counts.observedOnsets, 0);
-  assert.equal(parsed!.counts.evaluatedByHorizon[60], 0);
-  assert.equal(parsed!.archive.records, 0);
+  const verification = parsed!;
+  const horizonCounts = [15, 30, 60].map((h) =>
+    verification.counts.evaluatedByHorizon[h as 15 | 30 | 60],
+  );
+  if (verification.status === "no_archive") {
+    assert.equal(verification.archive.records, 0);
+    assert.equal(verification.archive.okRecords, 0);
+    assert.equal(verification.counts.observedOnsets, 0);
+  }
+  if (verification.status === "no_omni_coverage" || verification.status === "no_archive" || verification.status === "omni_unavailable") {
+    for (const count of horizonCounts) assert.equal(count, 0);
+  }
+  if (verification.status === "ok") {
+    for (const count of horizonCounts) assert.ok(count >= 24);
+  }
+  if (verification.status === "too_few_samples") {
+    assert.ok(horizonCounts.some((count) => count > 0));
+    assert.ok(horizonCounts.some((count) => count < 24));
+  }
+  assert.ok(verification.archive.okRecords <= verification.archive.records);
+  assert.ok(verification.archive.records <= ONSET_ARCHIVE_MAX_RECORDS);
+  if (verification.archive.records > 0) {
+    assert.ok(
+      verification.archive.firstIssue !== null &&
+        Number.isFinite(Date.parse(verification.archive.firstIssue)),
+    );
+    assert.ok(
+      verification.archive.lastIssue !== null &&
+        Number.isFinite(Date.parse(verification.archive.lastIssue)),
+    );
+  } else {
+    assert.equal(verification.archive.firstIssue, null);
+    assert.equal(verification.archive.lastIssue, null);
+  }
+  assert.equal(verification.counts.observedOnsets, verification.observedOnsets.length);
+  for (const iso of verification.observedOnsets) {
+    assert.ok(Number.isFinite(Date.parse(iso)));
+  }
+  for (const name of ["7d", "30d", "all"] as const) {
+    for (const count of horizonCounts) {
+      assert.ok(Number.isFinite(count));
+    }
+    assert.ok(verification.windows[name]);
+  }
   // No raw data, secrets or SuperMAG rows in the public file.
-  const text = JSON.stringify(placeholder);
+  const text = JSON.stringify(raw);
   assert.doesNotMatch(text, /SuperMAG|superma|AL_INDEX|token/i);
 });

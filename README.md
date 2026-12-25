@@ -45,8 +45,8 @@ URLs per `NEXT_PUBLIC_ONSET_ARCHIVE_URL` und `NEXT_PUBLIC_ONSET_VERIFICATION_URL
 
 ## Was die App zeigt
 
-Die Themen sind in Tabs geordnet: Live-Vorhersage, Live-Magnetometer, GEM-Reproduktion 2000,
-Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
+Die Themen sind in Tabs geordnet: Live-Vorhersage, Beispiele, Live-Magnetometer, GEM-Reproduktion
+2000, Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
 
 1. **Live-Vorhersage** (clientseitig, NOAA SWPC): NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE (L1).
    - Klarer **Substurm-Ausblick** mit Wahrscheinlichkeit für das 60-Minuten-Fenster nach Ankunft
@@ -87,7 +87,16 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
      (Starkov 1994a; Sigernes et al. 2011), für die erwartete Erdezeit (L1-Laufzeit berücksichtigt).
    - Diagramm Bz und Modell-AL der letzten ~7 h. Für den WINDMI-Vorlauf werden bis zu
      48 h Solarwinddaten verwendet; bei weniger als 48 h Vorgeschichte erscheint eine Warnung.
-2. **Live-Magnetometer** (clientseitig, drei Netze plus Boden-Erkennung):
+2. **Beispiele (Demo)** (neuer Tab): zwei echte Stürme aus dem Sturmarchiv
+   (`public/data/storms/2024-10-06.json` als G3 und `public/data/storms/2024-10-10.json` als G4),
+   Schritt für Schritt gelesen: Sonnenwind (Bz, Geschwindigkeit), 60-Minuten-Onset-Wahrscheinlichkeit
+   mit Schwelle 50 % (Modell 3.0.0), WINDMI-Modell-AL gegen beobachtetes AL und die Onset-Bilanz
+   (Trefferquote, Basisrate, Alarmdauer). Fokus jeweils auf einen bestätigten Onset; Diagramme
+   und Kennzahlen werden zur Laufzeit aus den Archivdateien abgeleitet (keine neuen Modelle,
+   keine Interpolation). Dazu eine Karte „So nutzt du die Demo für die Live-Ansicht“ und ein
+   Klappbereich „Kennzahlen einfach erklärt“. Die 60-Minuten-Wahrscheinlichkeit der Demo ist
+   nicht mit der Phase-4-Onset-Kachel (15/30/60 min) zu verwechseln.
+3. **Live-Magnetometer** (clientseitig, drei Netze plus Boden-Erkennung):
    - **Substurmerkennung vom Boden** mit einem Ring aus sieben INTERMAGNET-Stationen auf einem
      Breitengrad-Gürtel bei 63–69° geomagnetischer Breite (College, Yellowknife, Fort Churchill,
      Narsarsuaq, Abisko, Lycksele, Sodankylä; BGS GIN/HAPI, 1-Minuten-X). Index IL = untere
@@ -101,12 +110,12 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
      Hornsund; frei mit Quellenangabe): 2-Stunden-Kurven mit Stationsauswahl, ΔX gegen den Median
      der ersten 10 Minuten, automatische Aktualisierung alle 2 Minuten. Reine Anzeige; nicht Teil
      des Modells. Quellenprüfung in [VALIDATION.md](VALIDATION.md).
-3. **GEM-Reproduktion 3.–7. Oktober 2000** (clientseitig): WINDMI mit nominellen Parametern
+4. **GEM-Reproduktion 3.–7. Oktober 2000** (clientseitig): WINDMI mit nominellen Parametern
    (Mays et al. 2009) und gleichgerichteter v·Bs-Kopplung gegen beobachtetes AL (OMNI 5-min).
    Angepasst wurde nichts. Gemessen: ARV 0,484, Korrelation 0,764, RMSE 223,7 nT (gesamt);
    veröffentlichte Referenz für diesen Sturm: ARV 0,78 (Nominellwerte) bzw. 0,58 (optimiert),
    Horton et al. (2005). λ_AL = 3275 A/nT (Spencer et al. 2009).
-4. **Prüfung** (neuer Tab): zeigt die wichtigsten Validierungsergebnisse direkt in der App.
+5. **Prüfung** (neuer Tab): zeigt die wichtigsten Validierungsergebnisse direkt in der App.
    - Wahrscheinlichkeitsmodell Version 3.0.0: Training 2001–2019 (Sonnenzyklen 23 und 24),
      Validierung 2020–2021 nur zur Schwellenwahl, Test 2022–2024 außerhalb des Trainings. Bei
      Schwelle 0,5: ROC-AUC 0,802 (AL) bzw. 0,803 (SML), Brier-Score 0,0998 (AL), 27,1 % der
@@ -115,10 +124,10 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
      (Training 2001–2013) und Ergebnis je Testjahr. 2019–2024 stammen aus ACE-Echtzeitdaten und
      Kyoto-AL, weil CDAWeb nicht erreichbar war. Details in [VALIDATION.md](VALIDATION.md).
    - Polarlicht-Oval gegen IMAGE-FUV-WIC an allen 734 auswertbaren Tagen (2000–2002), siehe
-     Punkt 7.
+     Punkt 8.
    - Operative Prüfung im Live-Betrieb: Der Workflow protokolliert die Vorhersage und wertet sie
      täglich gegen AL-Onsets aus; Kennzahlen erscheinen nach genügend Vorhersagen.
-5. **Prüfung der Live-Vorhersage 2002–2004 (früheres Modell, Training 2001)**: Rücktest der
+6. **Prüfung der Live-Vorhersage 2002–2004 (früheres Modell, Training 2001)**: Rücktest der
    Wahrscheinlichkeitsvorhersage auf OMNI-5-min-Daten gegen AL-Onsets (Newell & Gjerloev-Kriterien)
    und die offizielle SML-Onset-Liste von SuperMAG. Bei Schwelle 0,5 (2002–2004): 34,0 % der
    AL-Onsets und 34,1 % der SML-Onsets mit mindestens einem Alarm in den 60 min davor erkannt;
@@ -127,14 +136,14 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
    Eine auf SML-Onsets trainierte Modellvariante hat dieselbe Rangordnungsgüte (AUC 0,818 gegen AL,
    0,803 gegen SML); bei gleichem Alarmvolumen sind beide Modelle praktisch gleich.
    Diese Zahlen gelten für das frühere Modell; das aktuelle Modell wurde auf 2022–2024 geprüft
-   (Punkt 4).
-6. **Abgleich des Polarlicht-Ovals mit NOAA OVATION** (siehe [VALIDATION.md](VALIDATION.md)):
+   (Punkt 5).
+7. **Abgleich des Polarlicht-Ovals mit NOAA OVATION** (siehe [VALIDATION.md](VALIDATION.md)):
    Live-Stichprobe am 18.12.2026 bei ruhiger Aktivität (|AL| 57 nT). Bei Schwelle 10 % liegt die
    äquatorwärtige OVATION-Grenze im Mittel 4,5° weiter äquatorwärts als das Modell, die polwärtige
    Grenze passt besser (mittlere Abweichung −0,9°); OVATION ist 3,6° breiter. Bei 20 % stimmen die Nachtgrenzen
    auf etwa 1° überein, bei 5 % ist OVATION 8,4° breiter. Das Ergebnis hängt stark von der
    Wahrscheinlichkeitsschwelle ab.
-7. **Abgleich des Polarlicht-Ovals mit Satellitengrenzen** (siehe [VALIDATION.md](VALIDATION.md)):
+8. **Abgleich des Polarlicht-Ovals mit Satellitengrenzen** (siehe [VALIDATION.md](VALIDATION.md)):
    alle 734 Tage mit gültigen IMAGE-FUV-WIC-Grenzen (Version 2) aus 2000–2002, 171 311 Zeitpunkte
    und 1 539 677 MLT-Sektoren. Satellit und Modell werden in CGM verglichen; die WIC-Grenzen
    werden von AACGM nach CGM umgerechnet (geprüfte Tabellen-Näherung, Fehler in der Breite
@@ -144,8 +153,8 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
    (Feldstein-Starkov, m = 2) sinkt die äquatorwärtige Abweichung auf −1,9° (MAE 2,9°). Die
    frühere Stichprobe von 7 Tagen (3 167 Zeitpunkte, 29 904 Sektoren) zeigt dieselbe Richtung:
    äquatorwärts −5,3°, polwärts +0,7°, Breite +6,0°, diffus −1,7°.
-8. **Methodik, Grenzen, Quellen** mit Links zu den Studien und Datensätzen.
-9. **Gegenprobe: geomagnetische Stürme G1 bis G5** (eigene Seiten `/sturm` und
+9. **Methodik, Grenzen, Quellen** mit Links zu den Studien und Datensätzen.
+10. **Gegenprobe: geomagnetische Stürme G1 bis G5** (eigene Seiten `/sturm` und
    `/sturm/<slug>`, verlinkt im Kopf der App und im Tab „Prüfung“): 179 Stürme seit 2023 mit
    Kp ≥ 5− (Stufen G1 bis G5; 106 G1, 43 G2, 18 G3, 11 G4, 1 G5), Auswertung nach Stufe. 4
    weitere G1-Stürme hatten zu wenige ACE-Daten und sind nicht enthalten. Für jeden Sturm:
@@ -256,7 +265,8 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
   sowie der 24-h-Verlauf (Kausalität, aktueller Punkt = Kachelwert, Lücken als `null`).
   `tests/substorm-onset-archive.test.ts` prüft Archivformat, Deduplizierung, Pruning, Serien,
   Lücken, Quellenwechsel, Kurzfassung, Trend, Monitoring und die AL-Auswertung (Onset-Regeln,
-  Abdeckung, Labels, Status, Parser, Platzhalterdatei).
+  Abdeckung, Labels, Status, Parser, Prüfdatei). `tests/storm-demo.test.ts` prüft die
+  Demo-Auswahl (G3/G4) und die abgeleiteten Werte gegen die Archivdateien.
   Aufruf: `node --experimental-strip-types --test tests/*.test.ts`.
 - `src/lib/magnetometer.ts`: holt FMI-WFS-, USGS- und INTERMAGNET-Daten (BGS GIN/HAPI) im
   Browser, bildet ΔX und die 10-Minuten-Änderung. Anzeige in
@@ -280,6 +290,11 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
   `public/data/storms/<slug>.json` beim Build; `generateStaticParams` erzeugt alle 179 Seiten.
   Die Übersicht zeigt eine Summentabelle je Stufe und je Stufe eine Tabelle (G1 und G2
   eingeklappt). Diagramme mit `LineChart` (AL beobachtet/Modell, Bz, v, Wahrscheinlichkeit).
+- `src/lib/storm-demo.ts` und `src/components/StormDemos.tsx`: Demo-Tab „Beispiele“; leitet aus
+  `public/data/storms/2024-10-06.json` (G3) und `2024-10-10.json` (G4) Fokus-Onset, Alarmbeginn,
+  Kennzahlen und Diagrammausschnitte ab und lädt die Archivdateien zur Laufzeit. `LineChart`
+  unterstützt optionale vertikale Markierungen (`markers`) und eine wählbare Zahl von
+  Zeitachsen-Intervallen (`xTicks`).
 - `scripts/build-storm-replay.mts`: wählt die Stürme ab Kp 5− (Stufe G1 bis G5) aus GFZ-Kp
   seit 2023, lädt ACE-1-min (MAG, SWEPAM; L1 → Erde mit `(1,5·10⁹ m − 10 R_E)/v`, 5-min-Mittel)
   und Kyoto-AL/Dst, rechnet WINDMI und das Wahrscheinlichkeitsmodell und schreibt

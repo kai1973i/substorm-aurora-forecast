@@ -8,6 +8,7 @@ import LiveMagnetometers from "@/components/LiveMagnetometers";
 import LocalVisibility from "@/components/LocalVisibility";
 import ValidationTab from "@/components/ValidationTab";
 import OnsetLiveSection from "@/components/OnsetLiveSection";
+import StormDemos from "@/components/StormDemos";
 import modelValidationRaw from "../../public/data/validation-model.json";
 import { getLiveForecast, type LiveForecast } from "@/lib/live";
 import { getGemReproduction, type GemResult } from "@/lib/gem";
@@ -76,6 +77,7 @@ function outlookText(p: number): string {
 
 const TABS = [
   { id: "live", label: "Live-Vorhersage" },
+  { id: "beispiele", label: "Beispiele" },
   { id: "magnetometer", label: "Live-Magnetometer" },
   { id: "gem", label: "GEM-Reproduktion 2000" },
   { id: "pruefung", label: "Prüfung" },
@@ -609,6 +611,18 @@ export default function Home() {
       </section>
       ) : null}
 
+      {/* ---------------- BEISPIELE ---------------- */}
+      {tab === "beispiele" ? (
+      <section id="beispiele" role="tabpanel" aria-labelledby="tab-beispiele">
+        <StormDemos
+          onOpenLive={() => {
+            setTab("live");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        />
+      </section>
+      ) : null}
+
       {tab === "magnetometer" ? <LiveMagnetometers /> : null}
 
       {/* ---------------- GEM ---------------- */}
@@ -1026,6 +1040,10 @@ export default function Home() {
           </ul>
           <p style={{ marginBottom: 0 }}>
             <Link href="/sturm">Zur Gegenprobe der Stürme G1 bis G5 →</Link>
+          </p>
+          <p className="muted" style={{ marginBottom: 0 }}>
+            Zwei Beispiel-Stürme (G3 und G4) werden im Tab „Beispiele“ Schritt für Schritt
+            gelesen.
           </p>
         </div>
 

@@ -10,6 +10,12 @@ export interface ChartSeries {
   axis?: "left" | "right";
 }
 
+export interface ChartMarker {
+  time: number;
+  label: string;
+  color?: string;
+}
+
 interface LineChartProps {
   times: number[];
   series: ChartSeries[];
@@ -17,6 +23,10 @@ interface LineChartProps {
   unit?: string;
   timeMode?: "hm" | "dm";
   ariaLabel?: string;
+  /** Optional vertical markers (for example an observed onset). */
+  markers?: ChartMarker[];
+  /** Number of intervals on the time axis (default 6). Lower values avoid label overlap. */
+  xTicks?: number;
 }
 
 const W = 920;
@@ -35,6 +45,8 @@ export default function LineChart({
   unit = "",
   timeMode = "hm",
   ariaLabel,
+  markers,
+  xTicks = 6,
 }: LineChartProps) {
   const finite = series.flatMap((s) => s.values.filter((v): v is number => v !== null && Number.isFinite(v)));
   if (times.length === 0 || finite.length === 0) {
@@ -44,7 +56,7 @@ export default function LineChart({
   const leftSeries = series.filter((s) => s.axis !== "right");
   const rightSeries = series.filter((s) => s.axis === "right");
   const hasRight = rightSeries.length > 0;
-  const ml = 58;
+  const ml = 82;
   const mr = hasRight ? 64 : 16;
   const mt = 14;
   const mb = 30;
@@ -77,7 +89,7 @@ export default function LineChart({
   const yOn = (v: number, sc: { min: number; max: number }) => mt + ((sc.max - v) / (sc.max - sc.min)) * plotH;
 
   const yTicks = 5;
-  const xTicks = 6;
+  const xIntervals = Math.max(1, Math.min(12, Math.round(xTicks)));
 
   return (
     <div className="chart-wrap">
@@ -152,8 +164,8 @@ export default function LineChart({
             opacity={0.55}
           />
         ) : null}
-        {Array.from({ length: xTicks + 1 }, (_, i) => {
-          const t = tMin + ((tMax - tMin) * i) / xTicks;
+        {Array.from({ length: xIntervals + 1 }, (_, i) => {
+          const t = tMin + ((tMax - tMin) * i) / xIntervals;
           const xx = x(t);
           return (
             <g key={`x${i}`}>
@@ -161,8 +173,8 @@ export default function LineChart({
               <text
                 x={xx}
                 y={height - 9}
-                textAnchor={i === 0 ? "start" : i === xTicks ? "end" : "middle"}
-                className="axis-label"
+                textAnchor={i === 0 ? "start" : i === xIntervals ? "end" : "middle"}
+                className="axis-label axis-x"
               >
                 {formatTick(t, timeMode)}
               </text>
@@ -194,6 +206,39 @@ export default function LineChart({
               strokeLinejoin="round"
               strokeLinecap="round"
             />
+          );
+        })}
+        {markers?.map((marker, index) => {
+          if (!Number.isFinite(marker.time) || marker.time < tMin || marker.time > tMax) {
+            return null;
+          }
+          const xx = x(marker.time);
+          // Conservative label width so the marker label stays inside the plot even with
+          // larger axis text on narrow screens.
+          const labelSpace = marker.label.length * 14 + 8;
+          const anchorEnd = xx + labelSpace > W - mr;
+          return (
+            <g key={`marker-${index}`}>
+              <line
+                x1={xx}
+                x2={xx}
+                y1={mt}
+                y2={height - mb}
+                stroke={marker.color ?? "var(--text)"}
+                strokeWidth={1}
+                strokeDasharray="4 4"
+                opacity={0.78}
+              />
+              <text
+                x={anchorEnd ? xx - 4 : xx + 4}
+                y={mt + 12}
+                textAnchor={anchorEnd ? "end" : "start"}
+                className="axis-label axis-marker"
+                style={{ fill: marker.color ?? "var(--text)" }}
+              >
+                {marker.label}
+              </text>
+            </g>
           );
         })}
       </svg>
