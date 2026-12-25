@@ -409,6 +409,17 @@ section {
   stroke-width: 2;
 }
 
+.oval-svg .site-point-halo {
+  fill: var(--warn);
+  opacity: 0.22;
+}
+
+.oval-svg .site-point {
+  fill: var(--warn);
+  stroke: #0e1528;
+  stroke-width: 2;
+}
+
 .oval-utc-now {
   display: inline-flex;
   flex-wrap: wrap;
@@ -2076,7 +2087,8 @@ html[data-night="true"] .oval-svg .spoke {
   stroke: #3b160c;
 }
 
-html[data-night="true"] .oval-svg .site-mlt-dot {
+html[data-night="true"] .oval-svg .site-mlt-dot,
+html[data-night="true"] .oval-svg .site-point {
   stroke: #050100;
 }
 

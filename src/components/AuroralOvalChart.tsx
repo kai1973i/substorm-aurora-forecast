@@ -8,7 +8,9 @@ interface AuroralOvalChartProps {
   ariaLabel?: string;
   /** Current MLT of the selected location in hours (0..24), if available. */
   siteMlt?: number | null;
-  /** Legend text for the location marker, e.g. "Standort-MLT (18,4 h)". */
+  /** Geomagnetic latitude of the selected location in degrees (dipole approximation). */
+  siteGmLat?: number | null;
+  /** Legend text for the location marker, e.g. "Standort (MLT 18,4 h, geomagn. Breite 62,1°)". */
   siteLabel?: string;
 }
 
@@ -68,14 +70,25 @@ export default function AuroralOvalChart({
   oval,
   ariaLabel = "Polarlicht-Oval in magnetischer Breite über magnetischer Ortszeit",
   siteMlt = null,
-  siteLabel = "Standort-MLT",
+  siteGmLat = null,
+  siteLabel = "Standort",
 }: AuroralOvalChartProps) {
   const mlt = oval.mlt;
   const site =
     typeof siteMlt === "number" && Number.isFinite(siteMlt)
       ? ((siteMlt % 24) + 24) % 24
       : null;
+  const siteLatRaw =
+    typeof siteGmLat === "number" && Number.isFinite(siteGmLat) ? siteGmLat : null;
+  const siteLatClamped =
+    siteLatRaw !== null ? Math.max(LAT_MIN, Math.min(LAT_MAX, siteLatRaw)) : null;
   const siteEnd = site !== null ? polar(site, LAT_MIN) : null;
+  const sitePoint =
+    site !== null && siteLatClamped !== null ? polar(site, siteLatClamped) : null;
+  const chartAriaLabel =
+    site !== null && siteLatRaw !== null
+      ? `${ariaLabel}; Standort bei MLT ${site.toFixed(1).replace(".", ",")} h und ${siteLatRaw.toFixed(1).replace(".", ",")}° geomagnetischer Breite`
+      : ariaLabel;
   const pole = pathFrom(mlt, oval.polewardLat);
   const equ = pathFrom(mlt, oval.equatorwardLat);
   const diffuse = pathFrom(mlt, oval.diffuseLat);
@@ -136,7 +149,7 @@ export default function AuroralOvalChart({
         viewBox={`0 0 ${W} ${H}`}
         className="oval-svg"
         role="img"
-        aria-label={ariaLabel}
+        aria-label={chartAriaLabel}
       >
         {/* latitude rings */}
         {[50, 60, 70, 80].map((lat) => (
@@ -175,20 +188,6 @@ export default function AuroralOvalChart({
         <path d={pole} fill="none" stroke="var(--violet)" strokeWidth={2} />
         <path d={equ} fill="none" stroke="var(--accent)" strokeWidth={2} />
 
-        {/* current MLT of the selected location */}
-        {site !== null && siteEnd !== null ? (
-          <g data-oval-site-marker>
-            <line
-              x1={CX}
-              y1={CY}
-              x2={siteEnd[0]}
-              y2={siteEnd[1]}
-              className="site-mlt-line"
-            />
-            <circle cx={siteEnd[0]} cy={siteEnd[1]} r={5.5} className="site-mlt-dot" />
-          </g>
-        ) : null}
-
         {/* latitude labels on the 22.5 MLT diagonal */}
         {[50, 60, 70, 80].map((lat) => {
           const [x, y] = polar(22.5, lat);
@@ -198,6 +197,31 @@ export default function AuroralOvalChart({
             </text>
           );
         })}
+
+        {/* current MLT and site point (MLT, geomagnetic latitude) of the location */}
+        {site !== null && siteEnd !== null ? (
+          <g data-oval-site-marker>
+            <line
+              x1={CX}
+              y1={CY}
+              x2={siteEnd[0]}
+              y2={siteEnd[1]}
+              className="site-mlt-line"
+            />
+            <circle cx={siteEnd[0]} cy={siteEnd[1]} r={4.5} className="site-mlt-dot" />
+            {sitePoint !== null ? (
+              <g data-oval-site-point>
+                <circle
+                  cx={sitePoint[0]}
+                  cy={sitePoint[1]}
+                  r={10}
+                  className="site-point-halo"
+                />
+                <circle cx={sitePoint[0]} cy={sitePoint[1]} r={5.5} className="site-point" />
+              </g>
+            ) : null}
+          </g>
+        ) : null}
 
         {/* MLT labels */}
         {Object.entries(MLT_MAIN).map(([key, label]) => {
