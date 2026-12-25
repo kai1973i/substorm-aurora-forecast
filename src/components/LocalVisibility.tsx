@@ -7,10 +7,13 @@ import { PLACES_MAX, PLACE_NAME_MAX_LENGTH } from "@/lib/places";
 import OvalDirection from "@/components/OvalDirection";
 
 function fmt(x: number, digits = 1): string {
-  return x.toLocaleString("de-DE", {
+  const rounded = Number(x.toFixed(digits));
+  const sign = rounded < 0 ? "−" : "";
+  const text = Math.abs(rounded).toLocaleString("de-DE", {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
+  return `${sign}${text}`;
 }
 
 function fmtPlaceCoords(lat: number, lon: number): string {
@@ -21,8 +24,9 @@ function fmtPlaceCoords(lat: number, lon: number): string {
 
 function fmtSine(value: number | null, unit: string, digits = 0): string {
   if (value === null || !Number.isFinite(value)) return "–";
-  const sign = value < 0 ? "−" : value > 0 ? "+" : "";
-  return `${sign}${fmt(Math.abs(value), digits)} ${unit}`;
+  const rounded = Number(value.toFixed(digits));
+  const sign = rounded < 0 ? "−" : rounded > 0 ? "+" : "";
+  return `${sign}${fmt(Math.abs(rounded), digits)} ${unit}`;
 }
 
 export default function LocalVisibility({ conditions }: { conditions: LocalConditionsState }) {

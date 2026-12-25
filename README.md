@@ -94,7 +94,8 @@ Schnellstatus nicht weit nach unten rutscht.
      **Hauptmodell** für draußen (60-Minuten-Modell 3.0.0).
    - **Substurm-Onset-Prognose** (eigenes, eingefrorenes Phase-4-Modell, LightGBM + XGBoost,
      64 Features; steht als **zweites Modell** in einem eingeklappten `<details>` unter „Daten
-     & Modelle“ und wird erst beim Öffnen geladen, die Gewichte umfassen ca. 16,8 MB):
+     & Modelle“ und wird erst beim Öffnen geladen; die Gewichte umfassen ca. 16,8 MB und
+     werden einmal abgerufen, auch für den Verlauf im Web Worker):
      kalibrierte Wahrscheinlichkeiten für die nächsten 15, 30 und 60 Minuten aus
      1-Minuten-Rohdaten der aktiven SWPC-Quelle (SOLAR-1 primär, ACE nur als Backup; DSCOVR/IMAP
      nie, Quellen nie gemischt). Die L1-Werte werden kausal auf Erdzeit verschoben
@@ -118,8 +119,8 @@ Schnellstatus nicht weit nach unten rutscht.
      Abdeckung, Revisionen, Kalibrierbereich, Eingaben und AL-Prüfung. Das Archiv bleibt bei
      veralteten Live-Daten mit Warnhinweis sichtbar, der Rückblick dann nicht. Die Live-Ansicht
      aktualisiert automatisch alle 5 Minuten (Pause bei verstecktem Tab), mit Countdown und
-     Knopf „Jetzt aktualisieren“; die Verlaufsberechnung läuft in einem Web Worker (mit
-     Main-Thread-Fallback).
+     Knopf „Jetzt aktualisieren“; die Verlaufsberechnung läuft in einem Web Worker, der die
+     bereits geladenen Modelle übernimmt (mit Main-Thread-Fallback).
    - Wählbare **Schwelle** (0,2–0,6) mit den gemessenen Folgen im Test 2022–2024: erkannte Onsets
      und Fehlalarm-Episoden pro Tag (Daten aus `public/data/validation-model.json`).
    - **Lokale Sichtbarkeit** (Näherung, Untertab „Vor Ort“): geomagnetische Breite und
@@ -285,7 +286,8 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
 - `src/components/OnsetLiveSection.tsx`: koordiniert Onset-Kachel und Verlaufskachel im
   eingeklappten Detailbereich „Zweites Modell“ unter „Daten & Modelle“ (wird erst beim Öffnen
   gemountet): Modellladen (Cache, Wiederholen), Status, Verlaufsberechnung im Web Worker
-  (`src/workers/onset-history.worker.ts`, Fallback im Main Thread) und Archiv- sowie
+  (`src/workers/onset-history.worker.ts`, erhält die geparsten Modelle aus dem Main Thread und
+  lädt die Gewichte nicht erneut; Fallback im Main Thread) und Archiv- sowie
   Prüfdatei-Abruf. Die Aktualisierungsleiste der Live-Ansicht liegt separat in
   `src/components/LiveRefreshBar.tsx` (Stand, Datenalter, Countdown, „Jetzt aktualisieren“).
 - `src/components/OnsetCard.tsx`: Kachel „Substurm-Onset-Prognose“ in Outdoor-Ansicht (Lage,

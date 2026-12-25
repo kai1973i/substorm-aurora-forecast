@@ -14,16 +14,20 @@ import {
 
 function fmtNum(value: number | null, digits = 0): string {
   if (value === null || !Number.isFinite(value)) return "–";
-  return value.toLocaleString("de-DE", {
+  const rounded = Number(value.toFixed(digits));
+  const sign = rounded < 0 ? "−" : "";
+  const text = Math.abs(rounded).toLocaleString("de-DE", {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
+  return `${sign}${text}`;
 }
 
 function fmtSigned(value: number | null, digits = 0): string {
   if (value === null || !Number.isFinite(value)) return "–";
-  const sign = value < 0 ? "−" : value > 0 ? "+" : "";
-  return `${sign}${fmtNum(Math.abs(value), digits)}°`;
+  const rounded = Number(value.toFixed(digits));
+  const sign = rounded < 0 ? "−" : rounded > 0 ? "+" : "";
+  return `${sign}${fmtNum(Math.abs(rounded), digits)}°`;
 }
 
 function pad2(value: number): string {

@@ -170,12 +170,7 @@ export default function OnsetLiveSection({ live, fetchedAtIso, nowMs }: OnsetLiv
           workerRef.current = null;
           if (!cancelled && fallbackCleanup === null) fallbackCleanup = computeMainThread();
         };
-        const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-        const modelsUrl = new URL(
-          `${basePath}/models/substorm-onset/`,
-          window.location.origin,
-        ).href;
-        const request: OnsetHistoryWorkerRequest = { id: requestId, data, modelsUrl };
+        const request: OnsetHistoryWorkerRequest = { id: requestId, data, models };
         worker.postMessage(request);
         usedWorker = true;
       } catch {

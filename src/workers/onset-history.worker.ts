@@ -1,5 +1,4 @@
 import { buildOnsetHistory } from "@/lib/substorm-onset-history";
-import { loadSubstormOnsetModels, type OnsetModelSet } from "@/lib/substorm-onset-models";
 import type {
   OnsetHistoryWorkerRequest,
   OnsetHistoryWorkerResponse,
@@ -10,28 +9,28 @@ const scope = globalThis as unknown as {
   postMessage: (message: OnsetHistoryWorkerResponse) => void;
 };
 
-let modelsPromise: Promise<OnsetModelSet> | null = null;
-
 scope.onmessage = (event) => {
   const message = event.data;
-  if (!message || typeof message.id !== "number" || !message.data || !message.modelsUrl) return;
-  const { id, data, modelsUrl } = message;
-  if (!modelsPromise) {
-    modelsPromise = loadSubstormOnsetModels(modelsUrl).catch((error: unknown) => {
-      modelsPromise = null;
-      throw error;
+  if (
+    !message ||
+    typeof message.id !== "number" ||
+    !message.data ||
+    !message.models ||
+    !message.models.lightgbm ||
+    !message.models.xgboost
+  ) {
+    return;
+  }
+  try {
+    // Models come from the main thread (loaded once for the Onset card), so the
+    // worker performs no network requests and the 16.8 MB bundle is fetched once.
+    const history = buildOnsetHistory({ data: message.data, models: message.models });
+    scope.postMessage({ id: message.id, ok: true, history });
+  } catch (error) {
+    scope.postMessage({
+      id: message.id,
+      ok: false,
+      error: error instanceof Error ? error.message : "Verlauf im Worker fehlgeschlagen.",
     });
   }
-  modelsPromise
-    .then((models) => {
-      const history = buildOnsetHistory({ data, models });
-      scope.postMessage({ id, ok: true, history });
-    })
-    .catch((error: unknown) => {
-      scope.postMessage({
-        id,
-        ok: false,
-        error: error instanceof Error ? error.message : "Verlauf im Worker fehlgeschlagen.",
-      });
-    });
 };
