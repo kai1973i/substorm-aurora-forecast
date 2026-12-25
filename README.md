@@ -138,7 +138,8 @@ Schnellstatus nicht weit nach unten rutscht.
    - Polarlicht-Oval (Breite MLAT und MLT) im Untertab „Übersicht“, aus dem Modell-AL mit dem
      Feldstein-Starkov-Modell (Starkov 1994a; Sigernes et al. 2011), für die erwartete Erdezeit
      (L1-Laufzeit berücksichtigt). Die Anzeige nennt zusätzlich zur magnetischen Ortszeit die
-     aktuelle UTC-Zeit und die erwartete Erdezeit.
+     aktuelle UTC-Zeit, die erwartete Erdezeit und die aktuelle MLT des gewählten Standorts
+     (Dipol-Näherung, im Diagramm markiert).
    - Diagramm Bz und Modell-AL der letzten ~7 h. Für den WINDMI-Vorlauf werden bis zu
      48 h Solarwinddaten verwendet; bei weniger als 48 h Vorgeschichte erscheint eine Warnung.
 2. **Beispiele (Demo)** (neuer Tab): zwei echte Stürme aus dem Sturmarchiv

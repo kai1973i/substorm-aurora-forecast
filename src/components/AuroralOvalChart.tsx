@@ -6,6 +6,10 @@ import type { AuroralOval } from "@/lib/auroral-oval";
 interface AuroralOvalChartProps {
   oval: AuroralOval;
   ariaLabel?: string;
+  /** Current MLT of the selected location in hours (0..24), if available. */
+  siteMlt?: number | null;
+  /** Legend text for the location marker, e.g. "Standort-MLT (18,4 h)". */
+  siteLabel?: string;
 }
 
 const W = 460;
@@ -63,8 +67,15 @@ const MLT_MINOR = [3, 9, 15, 21];
 export default function AuroralOvalChart({
   oval,
   ariaLabel = "Polarlicht-Oval in magnetischer Breite über magnetischer Ortszeit",
+  siteMlt = null,
+  siteLabel = "Standort-MLT",
 }: AuroralOvalChartProps) {
   const mlt = oval.mlt;
+  const site =
+    typeof siteMlt === "number" && Number.isFinite(siteMlt)
+      ? ((siteMlt % 24) + 24) % 24
+      : null;
+  const siteEnd = site !== null ? polar(site, LAT_MIN) : null;
   const pole = pathFrom(mlt, oval.polewardLat);
   const equ = pathFrom(mlt, oval.equatorwardLat);
   const diffuse = pathFrom(mlt, oval.diffuseLat);
@@ -111,6 +122,15 @@ export default function AuroralOvalChart({
           />
           Diffuses Polarlicht
         </span>
+        {site !== null ? (
+          <span className="legend-item" data-oval-site-legend>
+            <span
+              className="legend-swatch"
+              style={{ borderTop: "2px dashed var(--warn)", background: "transparent" }}
+            />
+            {siteLabel}
+          </span>
+        ) : null}
       </div>
       <svg
         viewBox={`0 0 ${W} ${H}`}
@@ -154,6 +174,20 @@ export default function AuroralOvalChart({
         <path d={diffuse} fill="none" stroke="var(--muted)" strokeWidth={1.4} strokeDasharray="5 4" />
         <path d={pole} fill="none" stroke="var(--violet)" strokeWidth={2} />
         <path d={equ} fill="none" stroke="var(--accent)" strokeWidth={2} />
+
+        {/* current MLT of the selected location */}
+        {site !== null && siteEnd !== null ? (
+          <g data-oval-site-marker>
+            <line
+              x1={CX}
+              y1={CY}
+              x2={siteEnd[0]}
+              y2={siteEnd[1]}
+              className="site-mlt-line"
+            />
+            <circle cx={siteEnd[0]} cy={siteEnd[1]} r={5.5} className="site-mlt-dot" />
+          </g>
+        ) : null}
 
         {/* latitude labels on the 22.5 MLT diagonal */}
         {[50, 60, 70, 80].map((lat) => {

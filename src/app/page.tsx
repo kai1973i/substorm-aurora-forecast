@@ -51,6 +51,12 @@ function fmtNum(x: number, digits = 1): string {
   });
 }
 
+function fmtLatLon(lat: number, lon: number): string {
+  const ns = lat >= 0 ? "N" : "S";
+  const ew = lon >= 0 ? "O" : "W";
+  return `${fmtNum(Math.abs(lat), 2)}° ${ns}, ${fmtNum(Math.abs(lon), 2)}° ${ew}`;
+}
+
 function probCategory(p: number): { label: string; color: string } {
   if (p < 0.15) return { label: "niedrig", color: "var(--good)" };
   if (p < 0.35) return { label: "erhöht", color: "var(--warn)" };
@@ -307,26 +313,45 @@ export default function Home() {
   const oval = live?.oval ?? null;
   const ovalDelayMinutes = live?.delayMinutes ?? null;
   const utcNowIso = new Date(nowMs).toISOString();
+  const siteMlt = localConditions.result?.mlt ?? null;
+  const siteMltLabel = siteMlt !== null ? `Standort-MLT (${fmtNum(siteMlt, 1)} h)` : undefined;
   const ovalSection = oval ? (
     <div className="two-col" style={{ marginTop: 14 }} data-oval-section>
       <div className="card">
-        <div className="section-head" style={{ marginBottom: 4 }}>
-          <div>
-            <h3>Polarlicht-Oval (Breite und MLT)</h3>
-            <p className="oval-utc-now" data-oval-utc-now>
-              Aktuelle UTC-Zeit: <strong>{fmtTime(utcNowIso)}</strong>
-            </p>
-          </div>
+        <div className="section-head" style={{ marginBottom: 2 }}>
+          <h3>Polarlicht-Oval (Breite und MLT)</h3>
           <span className="muted">
             |AL| = {fmtNum(Math.abs(oval.inputAl), 0)} nT (WINDMI-Modell)
           </span>
         </div>
-        <AuroralOvalChart oval={oval} />
+        <p className="oval-utc-now" data-oval-utc-now>
+          Aktuelle UTC-Zeit: <strong>{fmtTime(utcNowIso)}</strong>
+        </p>
+        <p className="oval-site-now" data-oval-site-mlt>
+          {siteMlt !== null ? (
+            <>
+              Standort-MLT: <strong>{fmtNum(siteMlt, 1)} h</strong>{" "}
+              <span className="oval-site-coords">
+                ({fmtLatLon(localConditions.lat, localConditions.lon)})
+              </span>{" "}
+              <button type="button" className="linklike" onClick={openLocationEditor}>
+                Ort ändern
+              </button>
+            </>
+          ) : (
+            <>
+              Standort-MLT: <strong>–</strong>{" "}
+              <span className="oval-site-coords">(kein gültiger Ort)</span>
+            </>
+          )}
+        </p>
+        <AuroralOvalChart oval={oval} siteMlt={siteMlt} siteLabel={siteMltLabel} />
         <p className="muted" style={{ marginTop: 8 }}>
           Statistisches Oval nach Feldstein-Starkov für die aktuelle Modell-Aktivität.
           Nordhalbkugel, korrigierte geomagnetische Breite (MLAT) über magnetischer Ortszeit
           (MLT, 0 = Mitternacht). MLT ist eine magnetische Ortszeit und keine UTC-Zeit; die
-          aktuelle UTC-Zeit steht oben. Die Südhalbkugel ist das Spiegelbild.
+          aktuelle UTC-Zeit steht oben. Die Standort-MLT wird mit einer Dipol-Näherung aus Ort
+          und aktueller Zeit berechnet. Die Südhalbkugel ist das Spiegelbild.
         </p>
       </div>
       <div className="card">

@@ -395,6 +395,20 @@ section {
   font-size: 12px;
 }
 
+.oval-svg .site-mlt-line {
+  stroke: var(--warn);
+  stroke-width: 1.8;
+  stroke-dasharray: 5 4;
+  stroke-linecap: round;
+  opacity: 0.95;
+}
+
+.oval-svg .site-mlt-dot {
+  fill: var(--warn);
+  stroke: #0e1528;
+  stroke-width: 2;
+}
+
 .oval-utc-now {
   display: inline-flex;
   flex-wrap: wrap;
@@ -408,6 +422,35 @@ section {
 
 .oval-utc-now strong {
   font-weight: 700;
+}
+
+.oval-site-now {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: baseline;
+  margin: 2px 0 4px;
+  color: var(--warn);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.oval-site-now strong {
+  font-weight: 700;
+}
+
+.oval-site-coords {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.oval-site-now .linklike {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.oval-site-now .linklike:hover {
+  color: var(--text);
 }
 
 @media (max-width: 640px) {
@@ -2031,6 +2074,10 @@ html[data-night="true"] .oval-svg .oval-edge {
 
 html[data-night="true"] .oval-svg .spoke {
   stroke: #3b160c;
+}
+
+html[data-night="true"] .oval-svg .site-mlt-dot {
+  stroke: #050100;
 }
 
 /* Dimmer: black overlay above the page. Pointer events pass through so controls stay usable. */
