@@ -3,6 +3,7 @@
  * Pure geometry only: clearly an approximation for photo framing, not a visibility forecast.
  */
 import { geomagneticPoleBearingDeg } from "./local-sky.ts";
+import { CGM_POLE_LAT_DEG, CGM_POLE_LON_DEG } from "./cgm.ts";
 
 const DEG = Math.PI / 180;
 const EARTH_RADIUS_KM = 6371;
@@ -143,7 +144,8 @@ export function computeOvalView(input: OvalViewInput): OvalViewGuide {
     );
   }
 
-  const poleBearing = geomagneticPoleBearingDeg(lat, lon);
+  // The oval is defined in CGM; use the CGM pole for the viewing direction.
+  const poleBearing = geomagneticPoleBearingDeg(lat, lon, CGM_POLE_LAT_DEG, CGM_POLE_LON_DEG);
   if (poleBearing === null) {
     return unavailable("Keine Richtungsangabe verfügbar.", "Bitte gültige Koordinaten eingeben.");
   }

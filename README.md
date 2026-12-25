@@ -66,14 +66,19 @@ Schnellstatus nicht weit nach unten rutscht.
      80 % verdeckt) und Datenalter. Er nutzt den gewählten Ort (gespeicherte Orte oder Standort
      aus „Lokale Sichtbarkeit“); „Meinen Standort verwenden“ fragt den Browser-Standort ab,
      „Standort ändern“ wechselt zu „Vor Ort“. Fehlende Werte, ungültige Koordinaten oder
-     Solarwind-Daten älter als 15 Minuten ergeben nie „Jetzt beobachten“. Kein neues Modell,
+     Solarwind-Daten älter als 15 Minuten ergeben nie „Jetzt beobachten“. Zusätzlich zeigt er
+     die Lage des Standorts zum Oval als Klartext (Hauptoval, Übergang, außerhalb,
+     polwärts, Südhalbkugel ohne Aussage) und die nächste klare, dunkle Lücke der nächsten
+     48 h aus den vorhandenen Open-Meteo-Stundenwerten (Sonne unter −18°, Wolken ≤ 50 %,
+     trocken; „lädt“, „keine Lücke“, „nicht dunkel“ oder „nicht verfügbar“). Kein neues Modell,
      kein Warndienst.
    - **Gespeicherte Orte, Himmelsrichtung und Kompass** (Untertab „Vor Ort“, Ortswechsel auch
      als Chips im Schnellstatus): bis zu 5 benannte Orte mit Koordinaten, Duplikate nach Name
      oder Koordinaten werden mit Meldung abgelehnt. Orte und zuletzt gültige Koordinaten liegen
      nur lokal im Browser (`localStorage`, Schlüssel `substorm-places-v1`). Die Himmelsrichtung
-     zum Polarlicht-Oval ist eine Näherung (geomagnetischer Pol 80,85° N, 72,76° W, gerade
-     Peilung, Ovalgrenze nach Feldstein-Starkov in 120 km Höhe): Peilung, Himmelsrichtungswort
+     zum Polarlicht-Oval ist eine Näherung (CGM-Pol 83,71° N, 276,51° O, Bezugsjahr 2025,
+     110 km, gerade Peilung, Ovalgrenze nach Feldstein-Starkov in 120 km Höhe): Peilung,
+     Himmelsrichtungswort
      und Höhe über dem Horizont; innerhalb des Ovals „Blick nach … oder über den Kopf“, auf der
      Südhalbkugel ohne Oval keine Richtungsangabe. Die Kompasshilfe nutzt
      `webkitCompassHeading` oder den absoluten Geräteausrichtungswinkel, fragt die Berechtigung
@@ -89,9 +94,12 @@ Schnellstatus nicht weit nach unten rutscht.
      (Sonne −18° bis −6°) in 5-Minuten-Schritten. Der Schnellstatus nutzt weiter −6°, die
      Fenster −18°. Keine Sichtgarantie.
    - **Beobachtungsalarm** im Schnellstatus: scharfschalten, dann einmal pro
-     „Jetzt beobachten“-Phase ein Ton (Web Audio, 880/1175 Hz) und Vibration. Erst ein anderes
-     Verdikt setzt die Phase zurück. Bei verstecktem Tab wird nicht ausgelöst und nach dem
-     Sichtbarwerden nachgeholt. Nicht gespeichert, kein Push, kein Warndienst.
+     „Jetzt beobachten“-Phase ein Ton (Web Audio, 880/1175 Hz) und Vibration. „Alarm testen“
+     spielt beides sofort. Optional zeigt ein Systemhinweis (Notification API) den Alarm an;
+     der Schalter fragt die Browser-Freigabe erst per Knopfdruck ab, gilt nur für die offene
+     Seite und wird nicht gespeichert. Erst ein anderes Verdikt setzt die Phase zurück. Bei
+     verstecktem Tab wird nicht ausgelöst und nach dem Sichtbarwerden nachgeholt. Nicht
+     gespeichert, kein Push, kein Warndienst.
    - Klarer **Substurm-Ausblick** mit Wahrscheinlichkeit für das 60-Minuten-Fenster nach Ankunft
      des aktuellen Sonnenwinds an der Erde, Ankunftszeit und Prognosefenster in UTC. Er ist das
      **Hauptmodell** für draußen (60-Minuten-Modell 3.0.0).
@@ -126,8 +134,10 @@ Schnellstatus nicht weit nach unten rutscht.
      bereits geladenen Modelle übernimmt (mit Main-Thread-Fallback).
    - Wählbare **Schwelle** (0,2–0,6) mit den gemessenen Folgen im Test 2022–2024: erkannte Onsets
      und Fehlalarm-Episoden pro Tag (Daten aus `public/data/validation-model.json`).
-   - **Lokale Sichtbarkeit** (Näherung, Untertab „Vor Ort“): geomagnetische Breite und
-     magnetische Ortszeit des Standorts im Vergleich zum Oval, Sonnenhöhe (Dunkelheit),
+   - **Lokale Sichtbarkeit** (Näherung, Untertab „Vor Ort“): korrigierte geomagnetische
+     Breite (CGM) und magnetische Ortszeit des Standorts im Vergleich zum Oval (statische
+     Tabelle, Bezugsjahr 2025, 110 km; unter 20° N und auf der Südhalbkugel Dipol-Fallback),
+     Sonnenhöhe (Dunkelheit),
      aktuelle Bewölkung, gefühlte Temperatur, Wind und Regen von Open-Meteo, Himmelsrichtung
      zum Oval mit Kompasshilfe sowie Ortsverwaltung. Standort per Ortssuche, Eingabe oder
      Browser-Freigabe (Standard 60,17° N, 24,94° O); dieselben Angaben nutzt der Schnellstatus.
@@ -138,8 +148,10 @@ Schnellstatus nicht weit nach unten rutscht.
    - Polarlicht-Oval (Breite MLAT und MLT) im Untertab „Übersicht“, aus dem Modell-AL mit dem
      Feldstein-Starkov-Modell (Starkov 1994a; Sigernes et al. 2011), für die erwartete Erdezeit
      (L1-Laufzeit berücksichtigt). Die Anzeige nennt zusätzlich zur magnetischen Ortszeit die
-     aktuelle UTC-Zeit, die erwartete Erdezeit sowie MLT und geomagnetische Breite des gewählten
-     Standorts (Dipol-Näherung). MLT-Strahl und Standortpunkt sind im Diagramm markiert.
+     aktuelle UTC-Zeit, die erwartete Erdezeit sowie MLT und CGM-Breite des gewählten
+     Standorts (Bezugsjahr 2025, 110 km; unter 20° N und auf der Südhalbkugel
+     Dipol-Näherung). MLT-Strahl, Standortpunkt und die Lage zum Oval sind im Diagramm
+     markiert bzw. darunter genannt.
    - Diagramm Bz und Modell-AL der letzten ~7 h. Für den WINDMI-Vorlauf werden bis zu
      48 h Solarwinddaten verwendet; bei weniger als 48 h Vorgeschichte erscheint eine Warnung.
 2. **Beispiele (Demo)** (neuer Tab): zwei echte Stürme aus dem Sturmarchiv
@@ -352,7 +364,9 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   `tests/outdoor-photo.test.ts` prüft Mondphase und -höhe, Dämmerung, Himmelsrichtung und
   Kompasspunkt, gespeicherte Orte (Prüfung, Limit 5, Auswahl, Löschen, Parsen), die
   Nachtfenster (Kriterien, Grenzwerte, Lücken, laufendes Fenster, Polartag/-nacht) und den
-  Beobachtungsalarm (einmal pro Phase, versteckter Tab, Reset).
+  Beobachtungsalarm (einmal pro Phase, versteckter Tab, Reset). `tests/cgm-oval.test.ts` prüft
+  die CGM-Näherung (Breite, MLT, Dipol-Fallback), die Oval-Lage und die Formatierung der
+  nächsten klaren, dunklen Lücke.
   `tests/place-search.test.ts` prüft die Textfaltung, die Indexprüfung und das Ranking der
   Ortssuche (exakter Name, Präfix, Wortanfang, Teilstring, Alternativnamen) sowie Smoke-Tests
   gegen die echte `public/data/places.json` (Wien/Vienna, München/Munich, Kopenhagen,
@@ -370,12 +384,16 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   angezeigt im Tab „Prüfung“.
 - `src/components/LocalVisibility.tsx`, `src/components/useLocalConditions.ts` und
   `src/lib/local-sky.ts`: gemeinsamer Standort- und Wetterzustand für „Lokale Sichtbarkeit“
-  und Schnellstatus. Geomagnetische Breite und MLT als Dipol-Näherung (Pol 80,85° N,
-  72,76° W), Sonnenhöhe, Dämmerung in 5-Minuten-Schritten, Mondphase/-höhe/-beleuchtung
-  (Schlyter-Näherung), Peilung zum geomagnetischen Pol, Vergleich mit den Ovalgrenzen sowie
-  aktuelle und stündliche Open-Meteo-Werte (Bewölkung, Regen, Regenrisiko, gefühlte
-  Temperatur, Wind; CORS, ohne Schlüssel). Standort per Ortssuche, Eingabe oder
-  Browser-Freigabe, Standard 60,17° N, 24,94° O.
+  und Schnellstatus. Korrigierte geomagnetische Breite (CGM) und MLT aus der statischen
+  Tabelle `src/lib/cgm-grid.ts` (NASA OMNIWeb, IGRF-14, Bezugsjahr 2025, 110 km; `src/lib/cgm.ts`
+  interpoliert bilinear; unter 20° N und auf der Südhalbkugel Dipol-Fallback mit Pol 80,85° N,
+  72,76° W). Die MLT nutzt die vorzeichenrichtige Vektorformel um den CGM-Pol (frühere
+  Dipol-MLT hatte ein umgekehrtes Vorzeichen). Dazu Sonnenhöhe, Dämmerung in
+  5-Minuten-Schritten, Mondphase/-höhe/-beleuchtung (Schlyter-Näherung), Peilung zum CGM-Pol,
+  Vergleich mit den Ovalgrenzen (`src/lib/oval-position.ts`) sowie aktuelle und stündliche
+  Open-Meteo-Werte (Bewölkung, Regen, Regenrisiko, gefühlte Temperatur, Wind; CORS, ohne
+  Schlüssel). Standort per Ortssuche, Eingabe oder Browser-Freigabe, Standard 60,17° N,
+  24,94° O.
 - `src/lib/place-search.ts` und `src/components/PlaceSearch.tsx`: lokale Ortssuche über
   `public/data/places.json`. Faltet Groß-/Kleinschreibung und Diakritika (z. B. ø→o, ß→ss,
   æ→ae), rankt exakten Namen, Präfix, Wortanfang und Teilstring; Alternativnamen (Deutsch,
@@ -392,7 +410,8 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   stündlichen Wetterwerten mit den Kriterien Sonne < −18°, Wolken ≤ 50 %, Regen ≤ 0,1 mm,
   Regenrisiko ≤ 50 %; Lücken zählen nie als klar.
 - `src/lib/observer-alert.ts`, `src/components/useObserverAlert.ts`: Beobachtungsalarm (einmal
-  pro „observe“-Phase, Ton + Vibration, nur sichtbarer Tab, nicht gespeichert).
+  pro „observe“-Phase, Ton + Vibration, Testknopf, optionaler lokaler Systemhinweis nach
+  Browser-Freigabe, nur sichtbarer Tab, nicht gespeichert).
 - `src/lib/outdoor-status.ts` und `src/components/QuickStatus.tsx`: Schnellstatus „Jetzt
   beobachten?“; reine Regel `deriveQuickStatus` (Alarm, Dunkelheit unter −6°, Bewölkung ab
   80 %, erhöhte Wahrscheinlichkeit ab 15 %, Datenalter über 15 Minuten ohne Aussage).
@@ -432,6 +451,11 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   `[Name, Breite, Länge, Land, Admin1-Code, Einwohner, Alternativnamen]` mit Metadaten;
   73.832 Orte, ca. 3,85 MB (ca. 1,57 MB gzip). Cache/Downloads unter `GEONAMES_CACHE`
   (Standard `/tmp/geonames`); Aufruf: `npm run places:build` (benötigt Node 18+ und `unzip`).
+- `scripts/build-cgm-grid.mts`: lädt die CGM-Breitentabelle (GEO → CGM, IGRF-14, Bezugsjahr
+  2025, 110 km, Nord- und Südhalbkugel ab ±20° Breite, 2,5°-Raster) von NASA OMNIWeb und
+  schreibt die statische Tabelle `src/lib/cgm-grid.ts`. Die App fragt zur Laufzeit kein
+  OMNIWeb ab; Aufruf: `npm run cgm:build` (Cache unter `/tmp/cgm-grid-cache-2025.json`, nur
+  für die Erzeugung).
 - `scripts/train-probabilistic.mjs`: bisheriges Trainingsskript (Training 2001, Test 2002).
   Das Skript bleibt zur Reproduktion der früheren Zahlen erhalten.
 - `scripts/train-probabilistic-long.mjs`: mehrjähriges Training (2001–2019), Validierung
@@ -715,12 +739,13 @@ unverändert unter `public/models/substorm-onset/` (Herkunft, Feature-Vertrag un
   von AACGM nach CGM nutzt für den vollen Datensatz eine geprüfte Tabellen-Näherung (Fehler in
   der Breite höchstens 0,08°). Südhalbkugel und Zeit nach Oktober 2002 fehlen. Das Oval sagt
   nichts über lokale Sichtbarkeit (Wolken, Tageslicht, Helligkeit).
-- Die lokale Sichtbarkeit ist eine Näherung: geomagnetische Breite über einen Dipolpol (nicht
-  die korrigierte Breite des Ovals), Sonnenhöhe als einfache Rechnung, Bewölkung als Momentwert
-  von Open-Meteo. Sie ist keine Vorhersage für einen Ort und ersetzt keine Wettervorhersage.
-  Die Ortssuche nutzt einen GeoNames-Snapshot (Stand 25.12.2026); Namen und Koordinaten sind
-  ohne Gewähr und werden nicht live abgefragt.
-- Himmelsrichtung, Kompass und Fotografie-Fenster sind Näherungen: gerade Peilung zum Dipolpol
+- Die lokale Sichtbarkeit ist eine Näherung: CGM-Breite und MLT werden aus einer statischen
+  Tabelle (Bezugsjahr 2025, 110 km) interpoliert; unter 20° N und auf der Südhalbkugel gilt ein
+  Dipol-Fallback. Das ist keine vollständige Feldberechnung. Sonnenhöhe ist eine einfache
+  Rechnung, Bewölkung ein Momentwert von Open-Meteo. Sie ist keine Vorhersage für einen Ort und
+  ersetzt keine Wettervorhersage. Die Ortssuche nutzt einen GeoNames-Snapshot (Stand
+  25.12.2026); Namen und Koordinaten sind ohne Gewähr und werden nicht live abgefragt.
+- Himmelsrichtung, Kompass und Fotografie-Fenster sind Näherungen: gerade Peilung zum CGM-Pol
   statt Ausbreitung entlang der Feldlinien, Höhe aus der Ovalentfernung in 120 km Höhe (keine
   Sichtvorhersage), Kompasswerte hängen vom Gerät und seiner Kalibrierung ab. Die Fenster
   nutzen stündliche Open-Meteo-Werte und eine Astronomie-Näherung für Sonne und Mond; sie sind
@@ -729,8 +754,10 @@ unverändert unter `public/models/substorm-onset/` (Herkunft, Feature-Vertrag un
   markiert. Gespeicherte Orte (max. 5) und Einstellungen liegen nur lokal im Browser.
 - Der Beobachtungsalarm ist eine lokale Hilfe ohne Speicherung und ohne Push: Er löst nur im
   geöffneten, sichtbaren Tab aus, höchstens einmal pro zusammenhängender „Jetzt beobachten“-
-  Phase, und verpasste Phasen werden nicht nachgemeldet. Ton (Web Audio) und Vibration hängen
-  von Browser, Gerät und Freigaben ab. Die Live-Untertabs ordnen nur vorhandene Karten; das
+  Phase, und verpasste Phasen werden nicht nachgemeldet. Der optionale Systemhinweis nutzt die
+  Notification API, fragt die Freigabe erst per Knopfdruck ab und wird nur lokal angezeigt,
+  solange die Seite offen ist. Ton (Web Audio), Vibration und Systemhinweis hängen von Browser,
+  Gerät und Freigaben ab. Die Live-Untertabs ordnen nur vorhandene Karten; das
   zweite Modell (Phase 4) bleibt ein zusätzliches, eingefrorenes Modell und ersetzt nicht das
   Hauptmodell 60-Minuten-Modell 3.0.0.
 - Der Schnellstatus ist nur eine Zusammenfassung vorhandener Werte und keine neue Vorhersage.

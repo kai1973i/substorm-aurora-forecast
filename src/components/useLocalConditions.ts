@@ -7,7 +7,12 @@ import {
   isValidCoordinates,
   type LocalSkyResult,
 } from "@/lib/local-sky";
-import type { HourlyWeatherPoint } from "@/lib/night-windows";
+import {
+  computeNightWindows,
+  type HourlyWeatherPoint,
+  type NightWindowsResult,
+} from "@/lib/night-windows";
+import { classifyOvalPosition, type OvalPosition } from "@/lib/oval-position";
 import {
   PLACES_STORAGE_KEY,
   addPlace as addPlacePure,
@@ -44,6 +49,10 @@ export interface LocalConditionsState {
   weatherHourly: HourlyWeatherPoint[];
   nowMs: number;
   result: LocalSkyResult | null;
+  /** Plain-language position of the location relative to the northern oval. */
+  ovalPosition: OvalPosition | null;
+  /** Clear, astronomically dark photography windows for the next 48 h. */
+  nightWindows: NightWindowsResult | null;
   oval: OvalWithTime | null;
   /** Saved places (max 5) and quick switching; stored only in localStorage. */
   places: SavedPlace[];
@@ -322,6 +331,25 @@ export function useLocalConditions(oval: OvalWithTime | null): LocalConditionsSt
     [valid, lat, lon, nowMs, oval],
   );
 
+  const ovalPosition = useMemo(
+    () =>
+      result
+        ? classifyOvalPosition({
+            lat,
+            gmLat: result.gmLat,
+            mainBoundary: result.mainBoundary,
+            polewardBoundary: result.polewardBoundary,
+            diffuseBoundary: result.diffuseBoundary,
+          })
+        : null,
+    [result, lat],
+  );
+
+  const nightWindows = useMemo(
+    () => (valid ? computeNightWindows({ lat, lon, nowMs, hourly: weatherHourly }) : null),
+    [valid, lat, lon, nowMs, weatherHourly],
+  );
+
   return {
     latText,
     lonText,
@@ -342,6 +370,8 @@ export function useLocalConditions(oval: OvalWithTime | null): LocalConditionsSt
     weatherHourly,
     nowMs,
     result,
+    ovalPosition,
+    nightWindows,
     oval,
     places: placesState.places,
     activePlaceId: placesState.activeId,

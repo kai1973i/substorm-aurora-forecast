@@ -54,6 +54,7 @@ export default function LocalVisibility({ conditions }: { conditions: LocalCondi
     windKmh,
     precipMm,
     result,
+    ovalPosition,
     oval,
     places,
     activePlaceId,
@@ -99,16 +100,10 @@ export default function LocalVisibility({ conditions }: { conditions: LocalCondi
         "° unter oder über dem Horizont. Polarlicht ist nur bei Dunkelheit sichtbar (Sonnenhöhe unter −6°).";
     } else if (cloudy) {
       assessment = `Es ist dunkel, aber stark bewölkt (${fmt(cloud ?? 0, 0)} %). Der Himmel ist voraussichtlich verdeckt.`;
-    } else if (result.mainBoundary === null) {
-      assessment = "Es ist dunkel. Das Oval ist derzeit nicht verfügbar.";
-    } else if (result.gmLat < result.mainBoundary) {
-      assessment =
-        "Es ist dunkel. Ihr Ort liegt äquatorwärts der Hauptgrenze des Ovals (" +
-        fmt(result.mainBoundary, 1) +
-        "°). Sichtbar ist Polarlicht eher bei höherer Aktivität; der Ort liegt aber noch innerhalb des erweiterten Bereichs bis zur diffusen Grenze.";
+    } else if (!ovalPosition || ovalPosition.zone === "unavailable") {
+      assessment = `Es ist dunkel. ${ovalPosition?.detail ?? "Das Oval ist derzeit nicht verfügbar."}`;
     } else {
-      assessment =
-        "Es ist dunkel, und Ihr Ort liegt im Bereich des Ovals oder polwärts davon. Bei klarem Himmel sind Polarlichtbögen möglich.";
+      assessment = `Es ist dunkel. ${ovalPosition.detail}`;
     }
   }
 
@@ -121,9 +116,9 @@ export default function LocalVisibility({ conditions }: { conditions: LocalCondi
       <p className="muted">
         Das Oval beschreibt die Aktivität über dem Polarlichtgürtel, nicht die Sichtbarkeit an
         einem Ort. Hier werden Ihr Standort, die Dunkelheit und die aktuelle Bewölkung mit dem
-        Oval verglichen. Geomagnetische Breite ist eine Dipol-Näherung (geomagnetischer Pol
-        80,85° N, 72,76° W), nicht die korrigierte Breite des Ovals. Die Angaben sind ein
-        Anhaltspunkt.
+        Oval verglichen. Geomagnetische Breite und MLT werden als CGM-Näherung (Bezugsjahr 2025,
+        110 km) passend zum Oval berechnet; unter 20° N und auf der Südhalbkugel gilt eine
+        Dipol-Näherung. Die Angaben sind ein Anhaltspunkt.
       </p>
       <PlaceSearch onSelect={handlePlaceFromSearch} />
       <div className="controls">
@@ -254,10 +249,24 @@ export default function LocalVisibility({ conditions }: { conditions: LocalCondi
       {result ? (
         <>
           <dl className="kv" style={{ marginTop: 10 }}>
-            <dt>Geomagnetische Breite (Näherung)</dt>
+            <dt>
+              {result.coordSystem === "cgm"
+                ? "Korrigierte geomagnetische Breite (CGM, Näherung)"
+                : "Geomagnetische Breite (Dipol-Näherung)"}
+            </dt>
             <dd>{fmt(result.gmLat, 1)}°</dd>
-            <dt>Magnetische Ortszeit (MLT)</dt>
+            <dt>
+              {result.coordSystem === "cgm"
+                ? "Magnetische Ortszeit (MLT, CGM)"
+                : "Magnetische Ortszeit (MLT, Dipol)"}
+            </dt>
             <dd>{fmt(result.mlt, 1)} h {result.mlt < 6 || result.mlt >= 18 ? "(Nacht/Abend)" : result.mlt < 12 ? "(Morgen)" : "(Tag)"}</dd>
+            {ovalPosition ? (
+              <>
+                <dt>Lage zum Oval</dt>
+                <dd>{ovalPosition.headline}</dd>
+              </>
+            ) : null}
             <dt>Sonnenhöhe</dt>
             <dd>{fmt(result.sunAlt, 1)}°</dd>
             <dt>Bewölkung (Open-Meteo)</dt>

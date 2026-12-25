@@ -8,6 +8,7 @@ import {
   moonPhaseName,
   solarAltitudeDeg,
 } from "../src/lib/local-sky.ts";
+import { CGM_POLE_LAT_DEG, CGM_POLE_LON_DEG } from "../src/lib/cgm.ts";
 import {
   compassPoint,
   computeOvalView,
@@ -151,7 +152,7 @@ test("oval viewing guide gives bearing, compass point, elevation and honest limi
   });
   assert.equal(view.relation, "equatorward");
   assert.match(view.headline, /^Blick nach Norden \(\d+°\), etwa \d+° über dem Horizont\.$/);
-  assert.equal(view.compassPoint, "NNW");
+  assert.equal(view.compassPoint, "N");
   assert.ok(view.elevationDeg !== null && view.elevationDeg > 0 && view.elevationDeg < 60);
   assert.match(view.detail, /Näherung/);
   assert.match(view.detail, /120 km/);
@@ -180,7 +181,7 @@ test("oval viewing guide gives bearing, compass point, elevation and honest limi
   assert.match(inside.headline, /über den Kopf/);
 
   // North of the oval: look equatorward, opposite the pole bearing.
-  const pole78 = geomagneticPoleBearingDeg(78, 15)!;
+  const pole78 = geomagneticPoleBearingDeg(78, 15, CGM_POLE_LAT_DEG, CGM_POLE_LON_DEG)!;
   const poleward = computeOvalView({
     lat: 78,
     lon: 15,

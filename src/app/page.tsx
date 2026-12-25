@@ -315,10 +315,12 @@ export default function Home() {
   const utcNowIso = new Date(nowMs).toISOString();
   const siteMlt = localConditions.result?.mlt ?? null;
   const siteGmLat = localConditions.result?.gmLat ?? null;
+  const siteCoordSystem = localConditions.result?.coordSystem ?? null;
+  const sitePosition = localConditions.ovalPosition;
   const siteMltLabel =
     siteMlt !== null
       ? siteGmLat !== null
-        ? `Standort (MLT ${fmtNum(siteMlt, 1)} h, geomagn. Breite ${fmtNum(siteGmLat, 1)}°)`
+        ? `Standort (MLT ${fmtNum(siteMlt, 1)} h, geomagn. Breite ${fmtNum(siteGmLat, 1)}°${siteCoordSystem === "dipole" ? ", Dipol" : ""})`
         : `Standort-MLT (${fmtNum(siteMlt, 1)} h)`
       : undefined;
   const ovalSection = oval ? (
@@ -341,6 +343,7 @@ export default function Home() {
                 {siteGmLat !== null ? (
                   <>
                     {" "}· geomagn. Breite: <strong>{fmtNum(siteGmLat, 1)}°</strong>
+                    {siteCoordSystem === "dipole" ? " (Dipol)" : ""}
                   </>
                 ) : null}
               </span>{" "}
@@ -358,6 +361,15 @@ export default function Home() {
             </>
           )}
         </p>
+        {sitePosition ? (
+          <p
+            className={`oval-site-pos oval-site-pos-${sitePosition.zone}`}
+            data-oval-site-position={sitePosition.zone}
+          >
+            <strong>{sitePosition.headline}</strong>{" "}
+            <span className="oval-site-pos-detail">{sitePosition.detail}</span>
+          </p>
+        ) : null}
         <AuroralOvalChart
           oval={oval}
           siteMlt={siteMlt}
@@ -368,9 +380,9 @@ export default function Home() {
           Statistisches Oval nach Feldstein-Starkov für die aktuelle Modell-Aktivität.
           Nordhalbkugel, korrigierte geomagnetische Breite (MLAT) über magnetischer Ortszeit
           (MLT, 0 = Mitternacht). MLT ist eine magnetische Ortszeit und keine UTC-Zeit; die
-          aktuelle UTC-Zeit steht oben. Standort-MLT und Standortpunkt werden mit einer
-          Dipol-Näherung aus Ort und aktueller Zeit berechnet; die geomagnetische Breite ist
-          nicht die korrigierte Breite (MLAT) des Ovals. Die Südhalbkugel ist das Spiegelbild.
+          aktuelle UTC-Zeit steht oben. Standort-MLT und Standortpunkt nutzen eine
+          CGM-Näherung (Bezugsjahr 2025, 110 km) passend zum Oval; unter 20° N und auf der
+          Südhalbkugel gilt eine Dipol-Näherung. Die Südhalbkugel ist das Spiegelbild.
         </p>
       </div>
       <div className="card">
@@ -517,8 +529,7 @@ export default function Home() {
                   status={quickStatus}
                   nowMs={nowMs}
                   local={localConditions}
-                  alertState={observerAlert.state}
-                  onToggleAlert={observerAlert.toggle}
+                  alert={observerAlert}
                   onEditLocation={openLocationEditor}
                 />
                 <div className="card forecast-hero">
@@ -1147,8 +1158,9 @@ export default function Home() {
               Koordinaten, Duplikate werden abgelehnt) werden nur lokal im Browser gespeichert
               (localStorage, Schlüssel <code>substorm-places-v1</code>) und lassen sich im
               Schnellstatus oder unter „Vor Ort“ wechseln und löschen. Die Himmelsrichtung zum
-              Polarlicht-Oval ist eine Näherung: geomagnetischer Pol 80,85° N, 72,76° W, gerade
-              Peilung zum Pol, Ovalgrenze aus der Feldstein-Starkov-Näherung in 120 km Höhe.
+              Polarlicht-Oval ist eine Näherung: CGM-Pol 83,71° N, 276,51° O (Bezugsjahr 2025,
+              110 km), gerade Peilung zum Pol, Ovalgrenze aus der Feldstein-Starkov-Näherung in
+              120 km Höhe.
               Daraus folgen eine Peilung, ein Himmelsrichtungswort und eine Höhenangabe über dem
               Horizont; liegt der Ort im Oval, lautet der Hinweis „Blick nach … oder über den
               Kopf“. Die Kompasshilfe nutzt den Browser-Kompass (webkitCompassHeading oder
@@ -1174,11 +1186,13 @@ export default function Home() {
               Beobachtungsalarm: Eine lokale Hilfe, die nur bei geöffnetem, sichtbarem Tab
               arbeitet. Nach dem Einschalten löst sie einmal pro zusammenhängender „Jetzt
               beobachten“-Phase (Alarm aktiv, dunkel, Wolken unter 80 %, frische Solarwind-Daten)
-              einen Ton (Web Audio, 880/1175 Hz) und Vibration aus. Bleibt das Verdikt gleich,
-              wird nicht erneut erinnert; erst ein anderes Verdikt setzt die Phase zurück. Bei
-              verstecktem Tab wird nicht ausgelöst und nach dem Sichtbarwerden nachgeholt. Der
-              Alarm wird nicht gespeichert, sendet keine Mitteilungen und ist kein Warndienst;
-              Ton und Vibration hängen vom Browser und den Geräteeinstellungen ab.
+              einen Ton (Web Audio, 880/1175 Hz) und Vibration aus. „Alarm testen“ spielt Ton und
+              Vibration sofort; ein optionaler Systemhinweis wird nur nach ausdrücklicher Freigabe
+              und nur bei eingeschaltetem Schalter angezeigt (Test hinzufügen). Bleibt das Verdikt
+              gleich, wird nicht erneut erinnert; erst ein anderes Verdikt setzt die Phase zurück.
+              Bei verstecktem Tab wird nicht ausgelöst und nach dem Sichtbarwerden nachgeholt. Der
+              Alarm wird nicht gespeichert, nutzt keinen Push-Dienst und ist kein Warndienst;
+              Ton, Vibration und Systemhinweis hängen vom Browser und den Geräteeinstellungen ab.
             </li>
             <li>
               Outdoor-Bedienung: Eine feste Leiste unten bietet Nachtmodus (Rot-/Bernsteinpalette
@@ -1383,8 +1397,10 @@ export default function Home() {
               alle verfügbaren Tage 2000–2002) des UK Polar Data Centre.
             </li>
             <li>
-              Lokale Sichtbarkeit und Fotografie-Fenster: Geomagnetische Breite als
-              Dipol-Näherung (IGRF-14), Sonnenhöhe, Dämmerung, Mondphase, Mondhöhe und
+              Lokale Sichtbarkeit und Fotografie-Fenster: Korrigierte geomagnetische Breite
+              (CGM) und MLT als Näherung aus einer statischen Tabelle (NASA OMNIWeb, IGRF-14,
+              Bezugsjahr 2025, 110 km; unter 20° N und auf der Südhalbkugel Dipol-Fallback, Pol
+              80,85° N, 72,76° W), Sonnenhöhe, Dämmerung, Mondphase, Mondhöhe und
               Mondbeleuchtung aus einer Astronomie-Näherung (nach Schlyter, keine Ephemeride).
               Aktuelle Bewölkung, gefühlte Temperatur, Wind und Regen sowie stündliche Werte
               (Bewölkung, Regen, Regenrisiko, gefühlte Temperatur, Wind) für 3 Tage von
@@ -1531,8 +1547,10 @@ export default function Home() {
             </li>
             <li>
               <strong>Lokale Sichtbarkeit ist eine Näherung.</strong> Die geomagnetische Breite
-              wird über einen Dipolpol berechnet, nicht als korrigierte Breite des Ovals. Die
-              Bewölkung ist ein Momentwert von Open-Meteo für den eingegebenen Punkt. Dunkelheit,
+              und MLT werden aus einer statischen CGM-Tabelle (Bezugsjahr 2025, 110 km)
+              interpoliert; unter 20° N und auf der Südhalbkugel gilt eine Dipol-Näherung. Das
+              ist eine Näherung, keine vollständige Feldberechnung. Die Bewölkung ist ein
+              Momentwert von Open-Meteo für den eingegebenen Punkt. Dunkelheit,
               Wolken und die Lage im Oval sagen nichts über die tatsächliche Stärke eines
               Substurms oder über lokale Polarlichthelligkeit aus. Die Ortssuche nutzt einen
               GeoNames-Snapshot (Stand 25.12.2026); Namen und Koordinaten sind ohne Gewähr und
@@ -1540,8 +1558,8 @@ export default function Home() {
             </li>
             <li>
               <strong>Richtung, Kompass und Fotografie-Fenster sind Näherungen.</strong> Die
-              Himmelsrichtung nutzt einen Dipolpol und eine gerade Peilung, keine Ausbreitung
-              entlang der Feldlinien; die Höhenangabe über dem Horizont ist aus der
+              Himmelsrichtung nutzt den CGM-Pol und eine gerade Peilung, keine Ausbreitung entlang
+              der Feldlinien; die Höhenangabe über dem Horizont ist aus der
               Ovalentfernung in 120 km Höhe abgeleitet und keine Sichtvorhersage. Der Kompasswert
               hängt vom Gerät ab und kann durch Magnetstörungen oder fehlende Kalibrierung
               abweichen; ohne Freigabe oder Sensor bleibt nur die Zahlenpeilung. Die
@@ -1549,9 +1567,10 @@ export default function Home() {
               Astronomie-Näherung für Sonne und Mond; sie sind keine Minute-für-Minute-Vorhersage
               und keine Garantie für freie Sicht. Fehlende Stundenwerte werden nicht gefüllt und
               unterbrechen ein Fenster. Der Beobachtungsalarm läuft nur im geöffneten, sichtbaren
-              Tab, speichert nichts und sendet keine Push-Mitteilung; verpasste Phasen werden
-              nicht nachgemeldet. Wo Web Audio, Vibration oder der Kompass fehlen, zeigt die App
-              das an.
+              Tab, speichert nichts und sendet keine Push-Mitteilung; der optionale Systemhinweis
+              erscheint nur nach Browser-Freigabe und solange die Seite offen ist. Verpasste
+              Phasen werden nicht nachgemeldet. Wo Web Audio, Vibration, Systemhinweise oder der
+              Kompass fehlen, zeigt die App das an.
             </li>
             <li>
               <strong>Datenlücken.</strong> SWPC-Daten können fehlen, veraltete Werte enthalten

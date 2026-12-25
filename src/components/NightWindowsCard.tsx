@@ -1,14 +1,15 @@
 "use client";
 
-import { useMemo } from "react";
 import type { LocalConditionsState } from "@/components/useLocalConditions";
 import {
   NIGHT_WINDOW_CLOUD_MAX_PCT,
   NIGHT_WINDOW_HORIZON_HOURS,
   NIGHT_WINDOW_PRECIP_MAX_MM,
   NIGHT_WINDOW_PRECIP_PROB_MAX_PCT,
-  computeNightWindows,
-  type NightWindow,
+  formatNightMoment as fmtMoment,
+  formatNightWindowRange as fmtWindowRange,
+  formatUtcClock as utcClock,
+  formatWindowHours as fmtHours,
   type TwilightSummary,
 } from "@/lib/night-windows";
 
@@ -28,51 +29,6 @@ function fmtSigned(value: number | null, digits = 0): string {
   const rounded = Number(value.toFixed(digits));
   const sign = rounded < 0 ? "−" : rounded > 0 ? "+" : "";
   return `${sign}${fmtNum(Math.abs(rounded), digits)}°`;
-}
-
-function pad2(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
-function utcClock(ms: number): string {
-  const d = new Date(ms);
-  return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
-}
-
-function utcDayStart(ms: number): number {
-  return Math.floor(ms / 86_400_000) * 86_400_000;
-}
-
-function dayLabel(ms: number, nowMs: number): string {
-  const diffDays = Math.round((utcDayStart(ms) - utcDayStart(nowMs)) / 86_400_000);
-  if (diffDays === 0) return "Heute";
-  if (diffDays === 1) return "Morgen";
-  const d = new Date(ms);
-  return `${pad2(d.getUTCDate())}.${pad2(d.getUTCMonth() + 1)}.`;
-}
-
-function fmtMoment(ms: number, nowMs: number): string {
-  return `${dayLabel(ms, nowMs)} ${utcClock(ms)} UTC`;
-}
-
-function fmtWindowRange(window: NightWindow, nowMs: number): string {
-  const startLabel = dayLabel(window.startMs, nowMs);
-  const endLabel = dayLabel(window.endMs - 60_000, nowMs);
-  if (window.startsNow) {
-    return endLabel === startLabel
-      ? `Jetzt bis ${utcClock(window.endMs)} UTC`
-      : `Jetzt bis ${endLabel} ${utcClock(window.endMs)} UTC`;
-  }
-  if (startLabel === endLabel) {
-    return `${startLabel} ${utcClock(window.startMs)}–${utcClock(window.endMs)} UTC`;
-  }
-  return `${startLabel} ${utcClock(window.startMs)} – ${endLabel} ${utcClock(window.endMs)} UTC`;
-}
-
-function fmtHours(hours: number): string {
-  const rounded = Math.round(hours * 10) / 10;
-  const digits = Number.isInteger(rounded) ? 0 : 1;
-  return `${fmtNum(rounded, digits)} h`;
 }
 
 function twilightLines(twilight: TwilightSummary, nowMs: number): { title: string; lines: string[] } {
@@ -117,11 +73,7 @@ function twilightLines(twilight: TwilightSummary, nowMs: number): { title: strin
  * wind and rain. Pure approximation; missing hourly data never counts as clear.
  */
 export default function NightWindowsCard({ conditions }: { conditions: LocalConditionsState }) {
-  const { lat, lon, valid, nowMs, weatherHourly, cloudError, cloudLoading, cloud } = conditions;
-  const result = useMemo(
-    () => (valid ? computeNightWindows({ lat, lon, nowMs, hourly: weatherHourly }) : null),
-    [valid, lat, lon, nowMs, weatherHourly],
-  );
+  const { valid, nowMs, cloudError, cloudLoading, cloud, weatherHourly, nightWindows: result } = conditions;
 
   const moon = result?.moon ?? null;
   const twilight = result?.twilight ?? null;

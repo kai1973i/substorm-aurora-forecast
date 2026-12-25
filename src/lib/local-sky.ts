@@ -1,10 +1,20 @@
 /**
  * Local sky geometry for the "Lokale Sichtbarkeit" card, the outdoor quick status
  * and the photography windows. Pure functions only: no React, no fetch.
- * Geomagnetic latitude uses the same dipole approximation as the OVATION comparison
- * (pole 80.85° N, 72.76° W). Sun and Moon positions are standard low-precision
- * approximations (clearly labelled as such in the UI).
+ * Geomagnetic latitude and MLT use corrected geomagnetic coordinates (CGM,
+ * epoch 2025, 110 km; see cgm.ts) for the northern hemisphere from 20° N, so
+ * they match the CGM oval. Outside that range a dipole approximation is used
+ * (pole 80.85° N, 72.76° W) and the result says so (coordSystem). Sun and Moon
+ * positions are standard low-precision approximations.
  */
+import {
+  CGM_ALTITUDE_KM,
+  CGM_POLE_LAT_DEG,
+  CGM_POLE_LON_DEG,
+  cgmLatitudeDeg,
+  geodeticToGeocentric,
+  mltHoursAtPoint,
+} from "./cgm.ts";
 
 const DEG = Math.PI / 180;
 export const GEOMAG_POLE_LAT_DEG = 80.85;
@@ -30,8 +40,12 @@ export interface SkyOval {
 }
 
 export interface LocalSkyResult {
+  /** Geomagnetic latitude in degrees north (CGM for coordSystem "cgm", dipole otherwise). */
   gmLat: number;
+  /** Magnetic local time in hours (0..24), same coordinate system as gmLat. */
   mlt: number;
+  /** Coordinate system used for gmLat, mlt and the oval comparison. */
+  coordSystem: "cgm" | "dipole";
   sunAlt: number;
   mainBoundary: number | null;
   diffuseBoundary: number | null;
@@ -92,10 +106,34 @@ function geomagCoords(latDeg: number, lonDeg: number): { lat: number; relLon: nu
   return { lat: latM / DEG, relLon };
 }
 
-function solarPosition(latDeg: number, lonDeg: number, date: Date): { alt: number; decl: number } {
+function dayOfYear(date: Date): number {
   const start = Date.UTC(date.getUTCFullYear(), 0, 0);
-  const dayOfYear = (date.getTime() - start) / 86_400_000;
-  const decl = -23.44 * DEG * Math.cos((2 * Math.PI * (dayOfYear + 10)) / 365.25);
+  return (date.getTime() - start) / 86_400_000;
+}
+
+function solarDeclinationRad(date: Date): number {
+  return -23.44 * DEG * Math.cos((2 * Math.PI * (dayOfYear(date) + 10)) / 365.25);
+}
+
+/**
+ * Equation of time in minutes (apparent solar time minus mean solar time),
+ * low-precision approximation (about ±0.5 min). Used only for magnetic local time.
+ */
+export function equationOfTimeMinutes(nowMs: number): number {
+  if (!Number.isFinite(nowMs)) return 0;
+  const date = new Date(nowMs);
+  const b = (2 * Math.PI * (dayOfYear(date) - 81)) / 364;
+  return 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
+}
+
+/** Solar declination in degrees, same approximation as the solar altitude. */
+export function solarDeclinationDeg(nowMs: number): number {
+  if (!Number.isFinite(nowMs)) return 0;
+  return solarDeclinationRad(new Date(nowMs)) / DEG;
+}
+
+function solarPosition(latDeg: number, lonDeg: number, date: Date): { alt: number; decl: number } {
+  const decl = solarDeclinationRad(date);
   const hours = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600;
   const hourAngle = (hours + lonDeg / 15 - 12) * 15 * DEG;
   const lat = latDeg * DEG;
@@ -113,11 +151,23 @@ export function solarAltitudeDeg(latDeg: number, lonDeg: number, nowMs: number):
  * Initial great-circle bearing from a location to the geomagnetic (dipole) north pole,
  * in degrees clockwise from true north (0..360). Used as a coarse compass target.
  */
-export function geomagneticPoleBearingDeg(latDeg: number, lonDeg: number): number | null {
-  if (!isValidCoordinates(latDeg, lonDeg)) return null;
+export function geomagneticPoleBearingDeg(
+  latDeg: number,
+  lonDeg: number,
+  poleLatDeg = GEOMAG_POLE_LAT_DEG,
+  poleLonDeg = GEOMAG_POLE_LON_DEG,
+): number | null {
+  if (
+    !isValidCoordinates(latDeg, lonDeg) ||
+    !Number.isFinite(poleLatDeg) ||
+    !Number.isFinite(poleLonDeg) ||
+    Math.abs(poleLatDeg) > 90
+  ) {
+    return null;
+  }
   const lat1 = latDeg * DEG;
-  const lat2 = POLE_LAT;
-  const dLon = POLE_LON - lonDeg * DEG;
+  const lat2 = poleLatDeg * DEG;
+  const dLon = poleLonDeg * DEG - lonDeg * DEG;
   const y = Math.sin(dLon) * Math.cos(lat2);
   const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
   return norm360(Math.atan2(y, x) / DEG);
@@ -270,6 +320,37 @@ function boundaryAtMlt(
   return null;
 }
 
+/** Subsolar geographic longitude for a time in ms UTC (apparent Sun, mean solar time + equation of time). */
+function subsolarLongitudeDeg(nowMs: number, eotMinutes: number): number {
+  const dayMs = ((nowMs % 86_400_000) + 86_400_000) % 86_400_000;
+  const utHours = dayMs / 3_600_000;
+  return 180 - 15 * (utHours + eotMinutes / 60);
+}
+
+/** Dipole approximation (pole 80.85° N, 72.76° W), used outside the CGM range. */
+function dipoleLocalSky(
+  latDeg: number,
+  lonDeg: number,
+  point: { x: number; y: number; z: number } | null,
+  declDeg: number,
+  subsolarLonDeg: number,
+): { gmLat: number; mlt: number; coordSystem: "dipole" } {
+  const gmPoint = geomagCoords(latDeg, lonDeg);
+  const gmSun = geomagCoords(declDeg, subsolarLonDeg);
+  // relLon increases with time; MLT is measured from the subsolar meridian.
+  const relMlt = (((12 + (gmSun.relLon - gmPoint.relLon) / DEG / 15) % 24) + 24) % 24;
+  const vectorMlt = point
+    ? mltHoursAtPoint(
+        point,
+        GEOMAG_POLE_LAT_DEG,
+        GEOMAG_POLE_LON_DEG,
+        declDeg,
+        subsolarLonDeg,
+      )
+    : null;
+  return { gmLat: gmPoint.lat, mlt: vectorMlt ?? relMlt, coordSystem: "dipole" };
+}
+
 /** Geomagnetic latitude, MLT, solar altitude and oval boundaries for one location and time. */
 export function computeLocalSky(
   latDeg: number,
@@ -279,16 +360,39 @@ export function computeLocalSky(
 ): LocalSkyResult | null {
   if (!isValidCoordinates(latDeg, lonDeg) || !Number.isFinite(nowMs)) return null;
   const now = new Date(nowMs);
-  const gmPoint = geomagCoords(latDeg, lonDeg);
   const sun = solarPosition(latDeg, lonDeg, now);
-  const gmSun = geomagCoords(
-    sun.decl / DEG,
-    -15 * (now.getUTCHours() + now.getUTCMinutes() / 60 - 12),
-  );
-  const mlt = (((12 + (gmPoint.relLon - gmSun.relLon) / DEG / 15) % 24) + 24) % 24;
+  const declDeg = solarDeclinationRad(now) / DEG;
+  const eotMinutes = equationOfTimeMinutes(nowMs);
+  const subsolarLonDeg = subsolarLongitudeDeg(nowMs, eotMinutes);
+  const geoc = geodeticToGeocentric(latDeg, lonDeg, CGM_ALTITUDE_KM);
+
+  let gmLat: number | null = null;
+  let mlt: number | null = null;
+  let coordSystem: "cgm" | "dipole" = "dipole";
+  if (latDeg >= 0 && geoc) {
+    gmLat = cgmLatitudeDeg(latDeg, lonDeg);
+    if (gmLat !== null && gmLat > 0) {
+      mlt = mltHoursAtPoint(
+        geoc.vector,
+        CGM_POLE_LAT_DEG,
+        CGM_POLE_LON_DEG,
+        declDeg,
+        subsolarLonDeg,
+      );
+      if (mlt !== null) coordSystem = "cgm";
+    }
+  }
+  if (coordSystem !== "cgm" || gmLat === null || mlt === null) {
+    const fallback = dipoleLocalSky(latDeg, lonDeg, geoc ? geoc.vector : null, declDeg, subsolarLonDeg);
+    gmLat = fallback.gmLat;
+    mlt = fallback.mlt;
+    coordSystem = fallback.coordSystem;
+  }
+
   return {
-    gmLat: gmPoint.lat,
+    gmLat,
     mlt,
+    coordSystem,
     sunAlt: sun.alt,
     mainBoundary: oval ? boundaryAtMlt(oval.sectors, mlt, "equatorwardLat") : null,
     diffuseBoundary: oval ? boundaryAtMlt(oval.sectors, mlt, "diffuseLat") : null,

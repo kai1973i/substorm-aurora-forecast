@@ -87,6 +87,68 @@ export interface NightWindowsInput {
   hourly: HourlyWeatherPoint[];
 }
 
+export type NextClearGapState = "now" | "upcoming" | "none" | "never_dark" | "no_data";
+
+export interface NextClearGap {
+  state: NextClearGapState;
+  window: NightWindow | null;
+}
+
+/** First (possibly running) clear, astronomically dark window for compact summaries. */
+export function firstClearDarkGap(result: NightWindowsResult | null): NextClearGap {
+  if (!result || !result.hasHourlyData) return { state: "no_data", window: null };
+  const first = result.windows[0] ?? null;
+  if (first) {
+    return { state: first.startsNow ? "now" : "upcoming", window: first };
+  }
+  if (result.twilight.state === "never_dark") return { state: "never_dark", window: null };
+  return { state: "none", window: null };
+}
+
+export function formatUtcClock(ms: number): string {
+  const d = new Date(ms);
+  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+function utcDayStart(ms: number): number {
+  return Math.floor(ms / 86_400_000) * 86_400_000;
+}
+
+export function formatNightDayLabel(ms: number, nowMs: number): string {
+  const diffDays = Math.round((utcDayStart(ms) - utcDayStart(nowMs)) / 86_400_000);
+  if (diffDays === 0) return "Heute";
+  if (diffDays === 1) return "Morgen";
+  const d = new Date(ms);
+  return `${String(d.getUTCDate()).padStart(2, "0")}.${String(d.getUTCMonth() + 1).padStart(2, "0")}.`;
+}
+
+export function formatNightMoment(ms: number, nowMs: number): string {
+  return `${formatNightDayLabel(ms, nowMs)} ${formatUtcClock(ms)} UTC`;
+}
+
+export function formatNightWindowRange(window: NightWindow, nowMs: number): string {
+  const startLabel = formatNightDayLabel(window.startMs, nowMs);
+  const endLabel = formatNightDayLabel(window.endMs - 60_000, nowMs);
+  if (window.startsNow) {
+    return endLabel === startLabel
+      ? `Jetzt bis ${formatUtcClock(window.endMs)} UTC`
+      : `Jetzt bis ${endLabel} ${formatUtcClock(window.endMs)} UTC`;
+  }
+  if (startLabel === endLabel) {
+    return `${startLabel} ${formatUtcClock(window.startMs)}–${formatUtcClock(window.endMs)} UTC`;
+  }
+  return `${startLabel} ${formatUtcClock(window.startMs)} – ${endLabel} ${formatUtcClock(window.endMs)} UTC`;
+}
+
+export function formatWindowHours(hours: number): string {
+  const rounded = Math.round(hours * 10) / 10;
+  const digits = Number.isInteger(rounded) ? 0 : 1;
+  return `${rounded.toLocaleString("de-DE", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })} h`;
+}
+
 function finite(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }

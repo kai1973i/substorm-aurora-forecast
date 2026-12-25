@@ -58,7 +58,9 @@ export default function PrivacyNotice() {
             </li>
             <li>
               Kein Zugriff auf Kamera, Mikrofon oder Kontakte und keine Push-Nachrichten. Der
-              Beobachtungsalarm erzeugt Ton und Vibration nur lokal im geöffneten Tab.
+              Beobachtungsalarm erzeugt Ton und Vibration nur lokal im geöffneten Tab. Ein
+              optionaler Systemhinweis wird nur nach Browser-Freigabe und nur bei eingeschaltetem
+              Schalter lokal angezeigt; es werden keine Daten an einen Push-Dienst gesendet.
             </li>
           </ul>
         </div>
@@ -135,8 +137,10 @@ export default function PrivacyNotice() {
           </li>
           <li>
             <strong>Beobachtungsalarm:</strong> Der Alarm wird nur per Knopfdruck eingeschaltet.
-            Ton (Web Audio) und Vibration werden lokal erzeugt; es gibt keine Push-Mitteilung und
-            keine Speicherung. Der Zustand endet beim Neuladen oder Schließen der Seite.
+            Ton (Web Audio) und Vibration werden lokal erzeugt. Der optionale Systemhinweis wird
+            erst nach ausdrücklicher Browser-Freigabe per Knopfdruck aktiviert und nur lokal auf
+            dem Gerät angezeigt; es gibt keinen Push-Dienst und keine Speicherung. Der Zustand
+            endet beim Neuladen oder Schließen der Seite.
           </li>
           <li>
             <strong>Bildschirm wach halten:</strong> Nutzt die Wake-Lock-Funktion des Browsers.

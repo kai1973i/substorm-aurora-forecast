@@ -7,19 +7,23 @@ import {
   type QuickStatus as QuickStatusResult,
   type TrendDirection,
 } from "@/lib/outdoor-status";
-import {
-  observerAlertPhase,
-  type ObserverAlertState,
-} from "@/lib/observer-alert";
+import type { ObserverAlertApi } from "@/components/useObserverAlert";
 import type { LocalConditionsState } from "@/components/useLocalConditions";
+import {
+  NIGHT_WINDOW_HORIZON_HOURS,
+  firstClearDarkGap,
+  formatNightDayLabel,
+  formatNightWindowRange,
+  formatUtcClock,
+  formatWindowHours,
+} from "@/lib/night-windows";
 
 interface QuickStatusProps {
   live: LiveForecast;
   status: QuickStatusResult;
   nowMs: number;
   local: LocalConditionsState;
-  alertState: ObserverAlertState;
-  onToggleAlert: () => void;
+  alert: ObserverAlertApi;
   onEditLocation: () => void;
 }
 
@@ -78,8 +82,7 @@ export default function QuickStatus({
   status,
   nowMs,
   local,
-  alertState,
-  onToggleAlert,
+  alert,
   onEditLocation,
 }: QuickStatusProps) {
   const probability = live.probability?.probability ?? null;
@@ -90,7 +93,43 @@ export default function QuickStatus({
     : null;
   const cloudState = cloudStateFromWeather(local);
   const sunAlt = local.valid && local.result ? local.result.sunAlt : null;
-  const alertPhase = observerAlertPhase(alertState);
+  const alertPhase = alert.phase;
+  const ovalPosition = local.valid ? local.ovalPosition : null;
+  const nextGap = firstClearDarkGap(local.nightWindows);
+
+  let gapTitle = "–";
+  let gapDetail = "";
+  if (!local.valid) {
+    gapDetail = "Standort fehlt.";
+  } else if (nextGap.state === "no_data") {
+    if (local.cloudLoading) {
+      gapTitle = "lädt …";
+      gapDetail = "Stundendaten werden geladen.";
+    } else if (local.cloudError) {
+      gapTitle = "nicht verfügbar";
+      gapDetail = "Stundendaten von Open-Meteo fehlen.";
+    } else {
+      gapTitle = "nicht verfügbar";
+      gapDetail = "Keine Stundendaten vorhanden.";
+    }
+  } else if (nextGap.window) {
+    gapTitle = formatNightWindowRange(nextGap.window, nowMs);
+    gapDetail =
+      nextGap.state === "now"
+        ? `Noch ${formatWindowHours(nextGap.window.hours)} laut Stundenprognose.`
+        : `${formatWindowHours(nextGap.window.hours)} · Sonne unter −18°, Wolken ≤ 50 %, trocken (Prognose).`;
+  } else if (nextGap.state === "never_dark") {
+    gapTitle = "In 48 h nicht dunkel";
+    gapDetail = "Die Sonne bleibt über −18° (Sommernacht).";
+  } else {
+    gapTitle = "Keine klare Lücke in 48 h";
+    const twilight = local.nightWindows?.twilight;
+    if (twilight && !twilight.darkNow && twilight.nextDuskMs !== null) {
+      gapDetail = `Dunkel ab ${formatNightDayLabel(twilight.nextDuskMs, nowMs)} ${formatUtcClock(twilight.nextDuskMs)} UTC, aber keine klare Lücke.`;
+    } else {
+      gapDetail = "Wolken, Regen oder fehlende Daten verhindern eine klare Lücke.";
+    }
+  }
 
   const alarmSub =
     status.alarm === null
@@ -140,11 +179,21 @@ export default function QuickStatus({
     : "kein gültiger Standort";
   const age = ageText(dataAgeMinutes);
 
-  const alertOn = alertState.armed;
+  const alertOn = alert.state.armed;
   const triggeredIso =
-    alertState.lastTriggeredAtMs !== null
-      ? new Date(alertState.lastTriggeredAtMs).toISOString()
+    alert.state.lastTriggeredAtMs !== null
+      ? new Date(alert.state.lastTriggeredAtMs).toISOString()
       : null;
+  const notifyUnavailable =
+    alert.notifyPermission === "unsupported" || alert.notifyPermission === "denied";
+  const notifyLabel =
+    alert.notifyPermission === "unsupported"
+      ? "Systemhinweis nicht verfügbar"
+      : alert.notifyPermission === "denied"
+        ? "Systemhinweis blockiert"
+        : alert.notifyEnabled
+          ? "Systemhinweis an"
+          : "Systemhinweis";
 
   return (
     <section
@@ -225,6 +274,30 @@ export default function QuickStatus({
         </div>
       </dl>
 
+      <div className="quick-local">
+        <div
+          className={`quick-local-item quick-oval-${ovalPosition?.zone ?? "unavailable"}`}
+          data-quick-oval={ovalPosition?.zone ?? "unavailable"}
+        >
+          <span className="card-label">Lage zum Oval</span>
+          <strong className="quick-local-title" data-quick-oval-title>
+            {ovalPosition?.headline ?? "Keine Oval-Lage verfügbar"}
+          </strong>
+          <span className="quick-local-detail">
+            {ovalPosition?.detail ?? "Standort oder Ovalgrenzen fehlen gerade."}
+          </span>
+        </div>
+        <div className="quick-local-item" data-quick-next-gap={nextGap.state}>
+          <span className="card-label">
+            Nächste klare, dunkle Lücke ({NIGHT_WINDOW_HORIZON_HOURS} h)
+          </span>
+          <strong className="quick-local-title" data-quick-next-gap-title>
+            {gapTitle}
+          </strong>
+          <span className="quick-local-detail">{gapDetail}</span>
+        </div>
+      </div>
+
       <div className="quick-foot">
         {local.valid ? (
           <p className="quick-loc">
@@ -279,20 +352,54 @@ export default function QuickStatus({
         </div>
       ) : null}
 
-      <div className="quick-alert" data-observe-alert data-observe-alert-phase={alertPhase}>
-        <button
-          type="button"
-          className="quick-alert-btn"
-          aria-pressed={alertOn}
-          onClick={onToggleAlert}
-          data-observe-alert-toggle
-        >
-          <span className="outdoor-indicator" aria-hidden="true" />
-          <span className="quick-label-long">
-            {alertOn ? "Beobachtungsalarm ausschalten" : "Beobachtungsalarm einschalten"}
-          </span>
-          <span className="quick-label-short">{alertOn ? "Alarm aus" : "Alarm an"}</span>
-        </button>
+      <div
+        className="quick-alert"
+        data-observe-alert
+        data-observe-alert-phase={alertPhase}
+        data-observe-alert-system={alert.notifyEnabled ? "on" : "off"}
+      >
+        <div className="quick-alert-main">
+          <button
+            type="button"
+            className="quick-alert-btn"
+            aria-pressed={alertOn}
+            onClick={alert.toggle}
+            data-observe-alert-toggle
+          >
+            <span className="outdoor-indicator" aria-hidden="true" />
+            <span className="quick-label-long">
+              {alertOn ? "Beobachtungsalarm ausschalten" : "Beobachtungsalarm einschalten"}
+            </span>
+            <span className="quick-label-short">{alertOn ? "Alarm aus" : "Alarm an"}</span>
+          </button>
+          <div className="quick-alert-tools">
+            <button
+              type="button"
+              className="quick-alert-tool"
+              onClick={alert.test}
+              data-observe-alert-test
+            >
+              Alarm testen
+            </button>
+            <button
+              type="button"
+              className={`quick-alert-tool${alert.notifyEnabled ? " active" : ""}`}
+              aria-pressed={alert.notifyEnabled}
+              onClick={alert.toggleNotify}
+              disabled={notifyUnavailable}
+              title={
+                alert.notifyPermission === "denied"
+                  ? "Systemhinweise sind im Browser blockiert. Bitte in den Seiteneinstellungen erlauben."
+                  : alert.notifyPermission === "unsupported"
+                    ? "Dieser Browser unterstützt keine Systemhinweise."
+                    : "Zusätzlicher Hinweis des Systems, solange die Seite geöffnet ist"
+              }
+              data-observe-alert-notify
+            >
+              {notifyLabel}
+            </button>
+          </div>
+        </div>
         <div className="quick-alert-text">
           {alertPhase === "triggered" && triggeredIso !== null ? (
             <p className="quick-alert-msg quick-alert-msg-on" role="alert" data-observe-alert-message>
@@ -302,14 +409,26 @@ export default function QuickStatus({
           ) : alertPhase === "armed" ? (
             <p className="quick-alert-msg" data-observe-alert-message>
               Scharf: wartet auf Alarm, Dunkelheit und freie Sicht. Ton und Vibration, sobald alles
-              zusammenkommt. Gilt nur bei offenem Tab.
+              zusammenkommt. Gilt nur bei geöffnetem, sichtbarem Tab
+              {alert.notifyEnabled ? "; zusätzlich als Systemhinweis" : ""}.
             </p>
           ) : (
             <p className="quick-alert-msg muted" data-observe-alert-message>
               Optional: Ton und Vibration, sobald Alarm, Dunkelheit und freie Sicht zusammenkommen.
-              Gilt nur bei offenem Tab, nicht in der geschlossenen App.
+              Gilt nur bei geöffnetem, sichtbarem Tab, nicht in der geschlossenen App.
+              {alert.notifyEnabled ? " Systemhinweis ist eingeschaltet." : ""}
             </p>
           )}
+          {alert.testMessage ? (
+            <p className="quick-alert-msg" role="status" data-observe-alert-test-message>
+              {alert.testMessage}
+            </p>
+          ) : null}
+          {alert.notifyError ? (
+            <p className="quick-alert-msg quick-alert-msg-on" role="alert" data-observe-alert-notify-error>
+              {alert.notifyError}
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -321,7 +440,8 @@ export default function QuickStatus({
       <p className="quick-note">
         Nur ein Hinweis, kein Warndienst. Hauptmodell: 60-Minuten-Modell 3.0.0, Schwelle{" "}
         {fmtNum(status.effectiveThreshold * 100, 0)} %. Tendenz = Vergleich mit dem Modellwert
-        auf Daten von vor 60 Minuten. Wolken: Open-Meteo.
+        auf Daten von vor 60 Minuten. Wolken und Lücken: Open-Meteo. Oval-Lage: CGM-Näherung;
+        unter 20° N und auf der Südhalbkugel Dipol-Fallback (Südhalbkugel ohne Oval-Aussage).
       </p>
     </section>
   );

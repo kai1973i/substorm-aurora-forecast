@@ -1,0 +1,228 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  CGM_EPOCH_YEAR,
+  cgmLatitudeDeg,
+  geodeticToGeocentric,
+  mltHoursAtPoint,
+  sphericalUnitVector,
+} from "../src/lib/cgm.ts";
+import { computeLocalSky, isValidCoordinates } from "../src/lib/local-sky.ts";
+import { classifyOvalPosition } from "../src/lib/oval-position.ts";
+import {
+  firstClearDarkGap,
+  formatNightDayLabel,
+  formatNightWindowRange,
+  formatUtcClock,
+  formatWindowHours,
+  type NightWindow,
+  type NightWindowsResult,
+} from "../src/lib/night-windows.ts";
+
+test("CGM table interpolates epoch-2025 latitude and handles longitude wrap", () => {
+  assert.equal(CGM_EPOCH_YEAR, 2025);
+  const point = geodeticToGeocentric(60.17, 24.94);
+  assert.ok(point !== null);
+  assert.ok(point!.latDeg < 60.17 && point!.latDeg > 59.9);
+
+  const helsinki = cgmLatitudeDeg(60.17, 24.94);
+  assert.ok(helsinki !== null);
+  assert.ok(Math.abs(helsinki! - 56.91) < 0.15, `Helsinki CGM ${helsinki}`);
+  assert.ok(helsinki! < 57.5, "CGM differs from the old dipole latitude (~57.8)");
+
+  const tromso = cgmLatitudeDeg(69.65, 18.96);
+  assert.ok(tromso !== null && Math.abs(tromso - 67.04) < 0.4, `Tromso CGM ${tromso}`);
+  const munich = cgmLatitudeDeg(48.14, 11.58);
+  assert.ok(munich !== null && Math.abs(munich - 43.19) < 0.5, `Munich CGM ${munich}`);
+
+  const reykjavik = cgmLatitudeDeg(64.15, -21.94);
+  assert.ok(reykjavik !== null && reykjavik > 63 && reykjavik < 65, `Reykjavik CGM ${reykjavik}`);
+  assert.ok(cgmLatitudeDeg(60, -1) !== null, "negative longitude wraps into the 0..360 table");
+  assert.equal(cgmLatitudeDeg(60.17, 384.94), null, "longitude outside -180..180 is rejected");
+  assert.equal(cgmLatitudeDeg(10, 20), null, "below 20 deg N is outside the table");
+  assert.equal(cgmLatitudeDeg(Number.NaN, 20), null);
+  assert.equal(cgmLatitudeDeg(60, 20), cgmLatitudeDeg(60, 20));
+  assert.equal(geodeticToGeocentric(95, 0), null);
+});
+
+test("CGM MLT follows the sun: 12 facing the Sun, +1 h per UT hour, midnight near 22 UT Helsinki", () => {
+  const winter = Date.UTC(2025, 11, 21, 22, 0, 0);
+  const a = computeLocalSky(60.17, 24.94, winter, null);
+  assert.ok(a !== null);
+  assert.equal(a!.coordSystem, "cgm");
+  assert.ok(Math.abs(a!.gmLat - 56.91) < 0.15);
+  const toMidnight = Math.min(a!.mlt, 24 - a!.mlt);
+  assert.ok(toMidnight < 0.75, `MLT at 22 UT should be near midnight, got ${a!.mlt}`);
+
+  const b = computeLocalSky(60.17, 24.94, winter + 3_600_000, null);
+  assert.ok(b !== null);
+  // About 1 h per UT hour; the small offset comes from the Sun's declination change.
+  assert.ok(Math.abs(((a!.mlt + 1) % 24) - b!.mlt) < 0.05, "MLT advances ~1 h per UT hour");
+
+  const dec25 = computeLocalSky(60.17, 24.94, Date.UTC(2026, 11, 25, 20, 13, 0), null);
+  assert.ok(dec25 !== null);
+  assert.ok(Math.abs(dec25!.mlt - 22.395) < 0.15, `MLT at 20:13 UT: ${dec25!.mlt}`);
+
+  // Vector form directly: an equinox-like sun and a point on the same meridian as the pole.
+  const poleLat = 83.71;
+  const poleLon = 276.51;
+  const point = sphericalUnitVector(40, poleLon + 30);
+  const mlt = mltHoursAtPoint(point, poleLat, poleLon, 0, poleLon + 30);
+  assert.ok(mlt !== null);
+  assert.ok(mlt! >= 0 && mlt! < 24);
+  assert.equal(mltHoursAtPoint({ x: 0, y: 0, z: 1 }, 90, 0, 0, 0), null);
+});
+
+test("low and southern latitudes fall back to the dipole approximation", () => {
+  const winter = Date.UTC(2025, 11, 21, 22, 0, 0);
+  const low = computeLocalSky(10, 20, winter, null);
+  assert.ok(low !== null);
+  assert.equal(low!.coordSystem, "dipole");
+  assert.ok(Math.abs(low!.gmLat - 9.43) < 0.3, `low latitude dipole ${low!.gmLat}`);
+  assert.ok(low!.mlt >= 0 && low!.mlt < 24);
+
+  const south = computeLocalSky(-45, 170, winter, null);
+  assert.ok(south !== null);
+  assert.equal(south!.coordSystem, "dipole");
+  assert.ok(south!.gmLat < -40, `southern dipole gmLat ${south!.gmLat}`);
+  assert.ok(south!.mlt >= 0 && south!.mlt < 24);
+
+  assert.equal(isValidCoordinates(60.17, 24.94), true);
+  assert.equal(computeLocalSky(95, 0, winter, null), null);
+});
+
+test("oval position is classified in plain language, including outside and southern limits", () => {
+  const main = 67.09;
+  const diffuse = 64.96;
+  const poleward = 74;
+  const base = { lat: 60.17, mainBoundary: main, diffuseBoundary: diffuse, polewardBoundary: poleward };
+
+  const outside = classifyOvalPosition({ ...base, gmLat: 56.91 });
+  assert.equal(outside.zone, "outside");
+  assert.ok(outside.distanceDeg !== null && Math.abs(outside.distanceDeg - 8.05) < 0.01);
+  assert.match(outside.headline, /^8,0° äquatorwärts der diffusen Grenze$/);
+  assert.match(outside.detail, /außerhalb des Polarlicht-Ovals/);
+  assert.doesNotMatch(outside.detail, /Diffuses Polarlicht ist möglich/);
+
+  const diffuseZone = classifyOvalPosition({ ...base, gmLat: 65.5 });
+  assert.equal(diffuseZone.zone, "diffuse");
+  assert.match(diffuseZone.headline, /^Im diffusen Bereich$/);
+  assert.match(diffuseZone.detail, /1,6° äquatorwärts der Hauptgrenze/);
+
+  const inside = classifyOvalPosition({ ...base, gmLat: 67.5 });
+  assert.equal(inside.zone, "main");
+  assert.equal(inside.headline, "Im Hauptoval");
+  assert.equal(inside.distanceDeg, null);
+
+  const above = classifyOvalPosition({ ...base, gmLat: 75 });
+  assert.equal(above.zone, "poleward");
+  assert.ok(above.distanceDeg !== null && Math.abs(above.distanceDeg - 1) < 1e-9);
+  assert.equal(above.headline, "1,0° polwärts der polwärtigen Grenze");
+  assert.match(above.detail, /polwärts des Hauptovals/);
+
+  const noPoleward = classifyOvalPosition({ ...base, polewardBoundary: null, gmLat: 75 });
+  assert.equal(noPoleward.zone, "main");
+
+  const south = classifyOvalPosition({ ...base, lat: -45, gmLat: -48.55 });
+  assert.equal(south.zone, "unavailable");
+  assert.match(south.headline, /Südhalbkugel/);
+  assert.match(south.detail, /keine Aussage/);
+
+  const missingLat = classifyOvalPosition({ ...base, gmLat: Number.NaN });
+  assert.equal(missingLat.zone, "unavailable");
+
+  const missingBounds = classifyOvalPosition({
+    ...base,
+    gmLat: 65,
+    mainBoundary: null,
+    diffuseBoundary: null,
+  });
+  assert.equal(missingBounds.zone, "unavailable");
+  assert.match(missingBounds.detail, /Ovalgrenzen/);
+});
+
+function makeWindow(
+  startMs: number,
+  endMs: number,
+  startsNow: boolean,
+  hours: number,
+): NightWindow {
+  return {
+    startMs,
+    endMs,
+    hours,
+    startsNow,
+    minCloudPct: 10,
+    maxCloudPct: 40,
+    meanCloudPct: 25,
+    maxPrecipMm: 0,
+    maxPrecipProbPct: 10,
+    minApparentTempC: -5,
+    maxApparentTempC: -2,
+    maxWindKmh: 12,
+    moonAltMidDeg: 10,
+    moonIllumination: 20,
+    moonStirs: false,
+  };
+}
+
+test("next clear dark gap and its formatters cover now, upcoming, none and missing data", () => {
+  const nowMs = Date.UTC(2026, 0, 10, 18, 0);
+  const start = Date.UTC(2026, 0, 10, 22, 0);
+  const end = Date.UTC(2026, 0, 11, 1, 0);
+  const upcoming = makeWindow(start, end, false, 3);
+
+  assert.deepEqual(firstClearDarkGap(null), { state: "no_data", window: null });
+  const withoutHourly = {
+    windows: [],
+    totalWindows: 0,
+    hasHourlyData: false,
+    twilight: { state: "never_dark" },
+  } as unknown as NightWindowsResult;
+  assert.deepEqual(firstClearDarkGap(withoutHourly), { state: "no_data", window: null });
+  const none = {
+    windows: [],
+    totalWindows: 0,
+    hasHourlyData: true,
+    twilight: { state: "normal" },
+  } as unknown as NightWindowsResult;
+  assert.deepEqual(firstClearDarkGap(none), { state: "none", window: null });
+  const neverDark = {
+    windows: [],
+    totalWindows: 0,
+    hasHourlyData: true,
+    twilight: { state: "never_dark" },
+  } as unknown as NightWindowsResult;
+  assert.deepEqual(firstClearDarkGap(neverDark), { state: "never_dark", window: null });
+
+  const upcomingResult = {
+    windows: [upcoming],
+    hasHourlyData: true,
+    twilight: { state: "normal" },
+  } as unknown as NightWindowsResult;
+  assert.deepEqual(firstClearDarkGap(upcomingResult), { state: "upcoming", window: upcoming });
+
+  const running = makeWindow(nowMs - 3_600_000, nowMs + 2 * 3_600_000, true, 2);
+  const nowResult = {
+    windows: [running, upcoming],
+    hasHourlyData: true,
+    twilight: { state: "normal" },
+  } as unknown as NightWindowsResult;
+  assert.deepEqual(firstClearDarkGap(nowResult), { state: "now", window: running });
+
+  assert.equal(formatUtcClock(Date.UTC(2026, 0, 10, 22, 5)), "22:05");
+  assert.equal(formatNightDayLabel(Date.UTC(2026, 0, 10, 23, 0), nowMs), "Heute");
+  assert.equal(formatNightDayLabel(Date.UTC(2026, 0, 11, 0, 30), nowMs), "Morgen");
+  assert.equal(formatNightDayLabel(Date.UTC(2026, 0, 12, 0, 0), nowMs), "12.01.");
+  assert.equal(formatNightWindowRange(upcoming, nowMs), "Heute 22:00 – Morgen 01:00 UTC");
+  assert.equal(formatNightWindowRange(running, nowMs), "Jetzt bis 20:00 UTC");
+  const sameDay = makeWindow(
+    Date.UTC(2026, 0, 10, 20, 30),
+    Date.UTC(2026, 0, 10, 23, 30),
+    false,
+    3,
+  );
+  assert.equal(formatNightWindowRange(sameDay, nowMs), "Heute 20:30–23:30 UTC");
+  assert.equal(formatWindowHours(3), "3 h");
+  assert.equal(formatWindowHours(2.5), "2,5 h");
+});
