@@ -95,11 +95,14 @@ Schnellstatus nicht weit nach unten rutscht.
      Fenster −18°. Keine Sichtgarantie.
    - **Beobachtungsalarm** im Schnellstatus: scharfschalten, dann einmal pro
      „Jetzt beobachten“-Phase ein Ton (Web Audio, 880/1175 Hz) und Vibration. „Alarm testen“
-     spielt beides sofort. Optional zeigt ein Systemhinweis (Notification API) den Alarm an;
-     der Schalter fragt die Browser-Freigabe erst per Knopfdruck ab, gilt nur für die offene
-     Seite und wird nicht gespeichert. Erst ein anderes Verdikt setzt die Phase zurück. Bei
-     verstecktem Tab wird nicht ausgelöst und nach dem Sichtbarwerden nachgeholt. Nicht
-     gespeichert, kein Push, kein Warndienst.
+     spielt beides sofort. Optional zeigt ein Systemhinweis den Alarm an; der Schalter fragt
+     die Browser-Freigabe erst per Knopfdruck ab, gilt nur für die offene Seite und wird nicht
+     gespeichert. Dafür registriert die App bei Bedarf den Service Worker `public/sw.js`
+     (Scope der App) und nutzt `registration.showNotification`; das funktioniert auch auf
+     Android-Chrome, wo der `Notification`-Konstruktor der Seite nicht erlaubt ist. Der
+     Service Worker cached keine Seiten und speichert nichts. Erst ein anderes Verdikt setzt
+     die Phase zurück. Bei verstecktem Tab wird nicht ausgelöst und nach dem Sichtbarwerden
+     nachgeholt. Nicht gespeichert, kein Push, kein Warndienst.
    - Klarer **Substurm-Ausblick** mit Wahrscheinlichkeit für das 60-Minuten-Fenster nach Ankunft
      des aktuellen Sonnenwinds an der Erde, Ankunftszeit und Prognosefenster in UTC. Er ist das
      **Hauptmodell** für draußen (60-Minuten-Modell 3.0.0).
@@ -409,9 +412,11 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
 - `src/lib/night-windows.ts` und `src/components/NightWindowsCard.tsx`: Fotografie-Fenster aus
   stündlichen Wetterwerten mit den Kriterien Sonne < −18°, Wolken ≤ 50 %, Regen ≤ 0,1 mm,
   Regenrisiko ≤ 50 %; Lücken zählen nie als klar.
-- `src/lib/observer-alert.ts`, `src/components/useObserverAlert.ts`: Beobachtungsalarm (einmal
-  pro „observe“-Phase, Ton + Vibration, Testknopf, optionaler lokaler Systemhinweis nach
-  Browser-Freigabe, nur sichtbarer Tab, nicht gespeichert).
+- `src/lib/observer-alert.ts`, `src/components/useObserverAlert.ts`, `public/sw.js`:
+  Beobachtungsalarm (einmal pro „observe“-Phase, Ton + Vibration, Testknopf, optionaler
+  lokaler Systemhinweis nach Browser-Freigabe über `registration.showNotification`, nur
+  sichtbarer Tab, nicht gespeichert). Der Service Worker wird nur bei Bedarf für Hinweise
+  registriert, cached nichts und behandelt Klicks auf Hinweise (Tab fokussieren oder öffnen).
 - `src/lib/outdoor-status.ts` und `src/components/QuickStatus.tsx`: Schnellstatus „Jetzt
   beobachten?“; reine Regel `deriveQuickStatus` (Alarm, Dunkelheit unter −6°, Bewölkung ab
   80 %, erhöhte Wahrscheinlichkeit ab 15 %, Datenalter über 15 Minuten ohne Aussage).
@@ -755,9 +760,12 @@ unverändert unter `public/models/substorm-onset/` (Herkunft, Feature-Vertrag un
 - Der Beobachtungsalarm ist eine lokale Hilfe ohne Speicherung und ohne Push: Er löst nur im
   geöffneten, sichtbaren Tab aus, höchstens einmal pro zusammenhängender „Jetzt beobachten“-
   Phase, und verpasste Phasen werden nicht nachgemeldet. Der optionale Systemhinweis nutzt die
-  Notification API, fragt die Freigabe erst per Knopfdruck ab und wird nur lokal angezeigt,
-  solange die Seite offen ist. Ton (Web Audio), Vibration und Systemhinweis hängen von Browser,
-  Gerät und Freigaben ab. Die Live-Untertabs ordnen nur vorhandene Karten; das
+  Notification API über eine Service-Worker-Registrierung (`registration.showNotification`,
+  mit Konstruktor-Fallback auf Desktop-Browsern), fragt die Freigabe erst per Knopfdruck ab
+  und wird nur lokal angezeigt, solange die Seite offen ist. Der dafür bei Bedarf registrierte
+  Service Worker cached keine Seiten und speichert nichts. Ton (Web Audio), Vibration und
+  Systemhinweis hängen von Browser, Gerät und Freigaben ab. Die Live-Untertabs ordnen nur
+  vorhandene Karten; das
   zweite Modell (Phase 4) bleibt ein zusätzliches, eingefrorenes Modell und ersetzt nicht das
   Hauptmodell 60-Minuten-Modell 3.0.0.
 - Der Schnellstatus ist nur eine Zusammenfassung vorhandener Werte und keine neue Vorhersage.

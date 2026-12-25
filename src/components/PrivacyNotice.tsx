@@ -50,7 +50,7 @@ export default function PrivacyNotice() {
             <li>Keine Anmeldung, keine Benutzerprofile, keine Werbung und keine Analysewerkzeuge.</li>
             <li>
               Die App setzt keine Cookies, kein <code>sessionStorage</code>, kein IndexedDB und
-              keinen Service Worker.
+              keinen Service Worker für Caching oder Offline-Nutzung.
             </li>
             <li>
               Keine Social-Media-Plugins, keine externen Schriftarten, keine Zählpixel und keine
@@ -60,7 +60,8 @@ export default function PrivacyNotice() {
               Kein Zugriff auf Kamera, Mikrofon oder Kontakte und keine Push-Nachrichten. Der
               Beobachtungsalarm erzeugt Ton und Vibration nur lokal im geöffneten Tab. Ein
               optionaler Systemhinweis wird nur nach Browser-Freigabe und nur bei eingeschaltetem
-              Schalter lokal angezeigt; es werden keine Daten an einen Push-Dienst gesendet.
+              Schalter lokal angezeigt; dafür registriert die App einen kleinen Service Worker
+              nur zur Anzeige. Es werden keine Daten an einen Push-Dienst gesendet.
             </li>
           </ul>
         </div>
@@ -139,8 +140,10 @@ export default function PrivacyNotice() {
             <strong>Beobachtungsalarm:</strong> Der Alarm wird nur per Knopfdruck eingeschaltet.
             Ton (Web Audio) und Vibration werden lokal erzeugt. Der optionale Systemhinweis wird
             erst nach ausdrücklicher Browser-Freigabe per Knopfdruck aktiviert und nur lokal auf
-            dem Gerät angezeigt; es gibt keinen Push-Dienst und keine Speicherung. Der Zustand
-            endet beim Neuladen oder Schließen der Seite.
+            dem Gerät angezeigt. Dafür registriert die App nur bei Bedarf den Service Worker{" "}
+            <code>sw.js</code> (Scope der App). Er zeigt lokale Hinweise an und holt den Tab bei
+            einem Klick in den Vordergrund; er cached keine Seiten, speichert nichts und nutzt
+            keinen Push-Dienst. Der Zustand endet beim Neuladen oder Schließen der Seite.
           </li>
           <li>
             <strong>Bildschirm wach halten:</strong> Nutzt die Wake-Lock-Funktion des Browsers.

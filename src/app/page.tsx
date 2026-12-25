@@ -1188,7 +1188,9 @@ export default function Home() {
               beobachten“-Phase (Alarm aktiv, dunkel, Wolken unter 80 %, frische Solarwind-Daten)
               einen Ton (Web Audio, 880/1175 Hz) und Vibration aus. „Alarm testen“ spielt Ton und
               Vibration sofort; ein optionaler Systemhinweis wird nur nach ausdrücklicher Freigabe
-              und nur bei eingeschaltetem Schalter angezeigt (Test hinzufügen). Bleibt das Verdikt
+              und nur bei eingeschaltetem Schalter angezeigt (Test hinzufügen). Dafür registriert
+              die App nur bei Bedarf einen Service Worker, der lokale Hinweise anzeigt (nötig
+              für Android-Chrome) und keine Seiten cached. Bleibt das Verdikt
               gleich, wird nicht erneut erinnert; erst ein anderes Verdikt setzt die Phase zurück.
               Bei verstecktem Tab wird nicht ausgelöst und nach dem Sichtbarwerden nachgeholt. Der
               Alarm wird nicht gespeichert, nutzt keinen Push-Dienst und ist kein Warndienst;
@@ -1568,9 +1570,10 @@ export default function Home() {
               und keine Garantie für freie Sicht. Fehlende Stundenwerte werden nicht gefüllt und
               unterbrechen ein Fenster. Der Beobachtungsalarm läuft nur im geöffneten, sichtbaren
               Tab, speichert nichts und sendet keine Push-Mitteilung; der optionale Systemhinweis
-              erscheint nur nach Browser-Freigabe und solange die Seite offen ist. Verpasste
-              Phasen werden nicht nachgemeldet. Wo Web Audio, Vibration, Systemhinweise oder der
-              Kompass fehlen, zeigt die App das an.
+              erscheint nur nach Browser-Freigabe und solange die Seite offen ist. Er nutzt einen
+              kleinen Service Worker nur zur Anzeige und für Klicks (kein Caching, kein Push).
+              Verpasste Phasen werden nicht nachgemeldet. Wo Web Audio, Vibration, Systemhinweise
+              oder der Kompass fehlen, zeigt die App das an.
             </li>
             <li>
               <strong>Datenlücken.</strong> SWPC-Daten können fehlen, veraltete Werte enthalten

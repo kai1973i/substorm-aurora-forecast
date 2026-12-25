@@ -74,16 +74,82 @@ function vibrate(pattern: number | number[]) {
   }
 }
 
+const NOTIFY_TAG = "substorm-observe-alert";
+const NOTIFY_SW_READY_TIMEOUT_MS = 6000;
+
+type SystemNotificationResult = "service-worker" | "window" | "failed";
+
+function basePath(): string {
+  return (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/$/, "");
+}
+
+function notificationServiceWorkerUrl(): string {
+  return `${basePath()}/sw.js`;
+}
+
 function initialNotifyPermission(): ObserverNotifyPermission {
   if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
   return Notification.permission;
 }
 
-function showSystemNotification(title: string, body: string): boolean {
-  if (typeof window === "undefined" || !("Notification" in window)) return false;
-  if (Notification.permission !== "granted") return false;
+let notifyRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null = null;
+
+/**
+ * Register the notification-only service worker once per page load. The scope
+ * follows NEXT_PUBLIC_BASE_PATH so GitHub Pages (/substorm-aurora-forecast/)
+ * and the root build both work. Resolves null when registration is unavailable.
+ */
+function ensureNotifyRegistration(): Promise<ServiceWorkerRegistration | null> {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+    return Promise.resolve(null);
+  }
+  if (!notifyRegistrationPromise) {
+    notifyRegistrationPromise = (async () => {
+      try {
+        const path = basePath();
+        const registration = await navigator.serviceWorker.register(notificationServiceWorkerUrl(), {
+          scope: `${path}/`,
+        });
+        if (registration.active) return registration;
+        const ready = await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise<null>((resolve) => {
+            window.setTimeout(() => resolve(null), NOTIFY_SW_READY_TIMEOUT_MS);
+          }),
+        ]);
+        if (ready) return ready;
+        if (registration.active) return registration;
+        notifyRegistrationPromise = null;
+        return null;
+      } catch {
+        notifyRegistrationPromise = null;
+        return null;
+      }
+    })();
+  }
+  return notifyRegistrationPromise;
+}
+
+/**
+ * Show a local system notification. Prefer the service worker registration
+ * (required on Android Chrome, where the page Notification constructor throws
+ * "Illegal constructor"); fall back to the window constructor on browsers
+ * without a usable service worker.
+ */
+async function showSystemNotification(title: string, body: string): Promise<SystemNotificationResult> {
+  if (typeof window === "undefined" || !("Notification" in window)) return "failed";
+  if (Notification.permission !== "granted") return "failed";
+  const registration = await ensureNotifyRegistration();
+  if (registration) {
+    try {
+      await registration.showNotification(title, { body, tag: NOTIFY_TAG });
+      return "service-worker";
+    } catch {
+      // Fall through to the page constructor.
+    }
+  }
   try {
-    const notification = new Notification(title, { body, tag: "substorm-observe-alert" });
+    const notification = new Notification(title, { body, tag: NOTIFY_TAG });
     notification.onclick = () => {
       try {
         window.focus();
@@ -92,9 +158,9 @@ function showSystemNotification(title: string, body: string): boolean {
         // Focus is best effort.
       }
     };
-    return true;
+    return "window";
   } catch {
-    return false;
+    return "failed";
   }
 }
 
@@ -117,6 +183,7 @@ export function useObserverAlert(verdict: QuickVerdict | null): ObserverAlertApi
   const [notifyError, setNotifyError] = useState<string | null>(null);
   const [testMessage, setTestMessage] = useState<string | null>(null);
   const testTimerRef = useRef<number | null>(null);
+  const testSeqRef = useRef(0);
 
   const ensureAudio = useCallback(() => {
     try {
@@ -160,6 +227,7 @@ export function useObserverAlert(verdict: QuickVerdict | null): ObserverAlertApi
       setNotifyPermission(permission);
       setNotifyEnabled(permission === "granted");
       setNotifyError(permission === "granted" ? null : "Systemhinweis nicht erlaubt.");
+      if (permission === "granted") void ensureNotifyRegistration();
     };
     const current = Notification.permission;
     if (current === "granted") {
@@ -182,27 +250,43 @@ export function useObserverAlert(verdict: QuickVerdict | null): ObserverAlertApi
     }
   }, [notifyEnabled]);
 
-  const test = useCallback(() => {
+  const test = useCallback(async () => {
+    const seq = ++testSeqRef.current;
     const ctx = ensureAudio();
     playAlertTone(ctx);
     vibrate([160, 80, 160]);
     let note = "Test ausgelöst: Ton und Vibration.";
     if (notifyEnabled) {
-      if (Notification.permission !== "granted") {
+      if (typeof window === "undefined" || !("Notification" in window)) {
+        setNotifyPermission("unsupported");
+        setNotifyEnabled(false);
+        note += " Systemhinweis nicht verfügbar.";
+      } else if (Notification.permission !== "granted") {
         setNotifyPermission(Notification.permission);
         setNotifyEnabled(false);
         note += " Systemhinweis nicht erlaubt.";
-      } else if (
-        showSystemNotification(
+      } else {
+        const result = await showSystemNotification(
           "Polarlicht-Alarm: Test",
           "Der Systemhinweis funktioniert. Bei Alarm, Dunkelheit und freier Sicht erscheint dieser Hinweis.",
-        )
-      ) {
-        note += " Systemhinweis angezeigt.";
-      } else {
-        note += " Systemhinweis fehlgeschlagen.";
+        );
+        if (seq !== testSeqRef.current) return;
+        if (result === "failed") {
+          const permission = "Notification" in window ? Notification.permission : "unsupported";
+          if (permission !== "granted") {
+            setNotifyPermission(permission);
+            setNotifyEnabled(false);
+            note += " Systemhinweis nicht erlaubt.";
+          } else {
+            note += " Systemhinweis fehlgeschlagen.";
+          }
+        } else {
+          setNotifyError(null);
+          note += " Systemhinweis angezeigt.";
+        }
       }
     }
+    if (seq !== testSeqRef.current) return;
     setTestMessage(note);
     if (testTimerRef.current !== null) window.clearTimeout(testTimerRef.current);
     testTimerRef.current = window.setTimeout(() => {
@@ -241,10 +325,22 @@ export function useObserverAlert(verdict: QuickVerdict | null): ObserverAlertApi
           setNotifyPermission(Notification.permission);
           setNotifyEnabled(false);
         } else {
-          showSystemNotification(
+          void showSystemNotification(
             "Polarlicht: Jetzt beobachten",
             "Alarm aktiv, dunkel und nicht stark bewölkt. Jetzt lohnt ein Blick nach draußen.",
-          );
+          ).then((result) => {
+            if (result !== "failed") {
+              setNotifyError(null);
+              return;
+            }
+            if ("Notification" in window && Notification.permission !== "granted") {
+              setNotifyPermission(Notification.permission);
+              setNotifyEnabled(false);
+              setNotifyError("Systemhinweis nicht erlaubt.");
+            } else {
+              setNotifyError("Systemhinweis konnte nicht angezeigt werden.");
+            }
+          });
         }
       }
     }
