@@ -9,6 +9,9 @@ import LocalVisibility from "@/components/LocalVisibility";
 import ValidationTab from "@/components/ValidationTab";
 import OnsetLiveSection from "@/components/OnsetLiveSection";
 import StormDemos from "@/components/StormDemos";
+import OutdoorControls from "@/components/OutdoorControls";
+import QuickStatus from "@/components/QuickStatus";
+import { useLocalConditions } from "@/components/useLocalConditions";
 import modelValidationRaw from "../../public/data/validation-model.json";
 import { getLiveForecast, type LiveForecast } from "@/lib/live";
 import { getGemReproduction, type GemResult } from "@/lib/gem";
@@ -129,6 +132,9 @@ export default function Home() {
   const [nextRefreshAtMs, setNextRefreshAtMs] = useState<number | null>(null);
   const [gem, setGem] = useState<GemResult | null>(null);
   const [gemError, setGemError] = useState<string | null>(null);
+
+  // Shared by the quick status at the top and the "Lokale Sichtbarkeit" card below.
+  const localConditions = useLocalConditions(live?.oval ?? null);
 
   const loadLive = useCallback(async () => {
     setLiveLoading(true);
@@ -270,7 +276,16 @@ export default function Home() {
       {/* ---------------- LIVE ---------------- */}
       {tab === "live" ? (
       <section id="live" role="tabpanel" aria-labelledby="tab-live">
-        <div className="section-head">
+        {live ? (
+          <QuickStatus
+            live={live}
+            threshold={threshold}
+            nowMs={nowMs}
+            local={localConditions}
+          />
+        ) : null}
+
+        <div className="section-head live-section-head">
           <div>
             <h2>Live-Vorhersage</h2>
             <p className="muted">
@@ -530,7 +545,7 @@ export default function Home() {
               </div>
             ) : null}
 
-            {live.oval ? <LocalVisibility oval={live.oval} /> : null}
+            <LocalVisibility conditions={localConditions} />
 
             {live.windmi && liveChart ? (
               <div className="card" style={{ marginTop: 14 }}>
@@ -901,6 +916,28 @@ export default function Home() {
               „Jetzt aktualisieren“ lädt manuell; der Countdown zeigt das nächste Update. Schlägt
               ein Abruf fehl, bleiben die zuletzt geladenen Live-Daten sichtbar und es wird nach
               60 s erneut versucht.
+            </li>
+            <li>
+              Schnellstatus „Jetzt beobachten?“: fasst oben im Live-Tab vorhandene Werte zusammen,
+              ohne neue Vorhersage. Grundlage sind die 60-Minuten-Wahrscheinlichkeit des Modells
+              3.0.0 mit der gewählten Schwelle, die Tendenz (aktueller Modellwert gegen denselben
+              Modellwert auf Daten von vor 60 Minuten), die Sonnenhöhe (dunkel unter −6°) und die
+              aktuelle Bewölkung von Open-Meteo für den Standort aus „Lokale Sichtbarkeit“.
+              Bewölkung ab 80 % oder Helligkeit sperren das Fenster. Fehlen Wahrscheinlichkeit,
+              Standort oder Wolken oder sind die Solarwind-Daten älter als 15 Minuten, bleibt die
+              Aussage vorsichtig oder lautet „Keine Aussage“; fehlende Werte zählen nie als null.
+              Die Tendenz ist ein nachträglicher Vergleich, keine Prognose. Der Schnellstatus ist
+              ein Hinweis und kein Warndienst.
+            </li>
+            <li>
+              Outdoor-Bedienung: Eine feste Leiste unten bietet Nachtmodus (Rot-/Bernsteinpalette
+              auf Schwarz), Dimmer (0–80 % in 10-%-Schritten, dunkelt nur die Seite ab, nicht die
+              Systemhelligkeit) und „Bildschirm wach halten“ über die Browser-Funktion Screen Wake
+              Lock. Nachtmodus und Dimmer werden nur lokal im Browser gespeichert und vor dem
+              ersten Bild angewendet. Das Wachhalten gilt nur für die sichtbare Seite, wird vom
+              Browser beim Ausblenden des Tabs freigegeben und beim Zurückkehren erneut
+              angefordert; unterstützt der Browser es nicht oder lehnt er es ab, zeigt die Leiste
+              das an. Das Wachhalten belastet den Akku.
             </li>
             <li>
               Rückblickende Prüfung und Drift: Der Workflow wertet das Archiv einmal täglich gegen
@@ -1449,6 +1486,8 @@ export default function Home() {
           {live ? `Letzte Aktualisierung: ${fmtTime(live.fetchedAt)}.` : ""}
         </p>
       </footer>
+
+      <OutdoorControls />
     </main>
   );
 }

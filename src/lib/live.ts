@@ -11,6 +11,7 @@
  */
 import { simulateWindmi, detectOnsets5Min, RE, type SolarWindSample } from "./windmi.ts";
 import {
+  MIN_SERIES_LENGTH,
   predictOnsetProbability,
   newellRate,
   type FiveMinutePoint,
@@ -54,6 +55,11 @@ export interface LiveForecast {
   coupling: { newellNow: number; newellMean30: number } | null;
   probability: ProbabilityResult | null;
   probabilityError: string | null;
+  /**
+   * Trend of the 60-minute probability: current value compared with the same model on
+   * data ending 60 minutes earlier. Null if fewer than 4 h of earlier data exist.
+   */
+  probabilityTrend: { previousPercent: number; deltaPp: number } | null;
   windmi: {
     alNow: number;
     alMin: number;
@@ -218,6 +224,22 @@ export async function getLiveForecast(force = false): Promise<LiveForecast> {
     probabilityError = `Zu wenige Daten für das Wahrscheinlichkeitsmodell (${bins.length} von mindestens 49 5-Minuten-Werten).`;
   }
 
+  let probabilityTrend: LiveForecast["probabilityTrend"] = null;
+  if (probability && bins.length > 0) {
+    // Same frozen model, earlier data: no forecast is added, only a comparison.
+    const earlierCutoff = bins[bins.length - 1].t - 60 * 60_000;
+    const earlierBins = bins.filter((p) => p.t <= earlierCutoff);
+    if (earlierBins.length >= MIN_SERIES_LENGTH) {
+      const earlier = predictOnsetProbability(earlierBins, PROB_MODEL);
+      if (earlier) {
+        probabilityTrend = {
+          previousPercent: earlier.percent,
+          deltaPp: +((probability.probability - earlier.probability) * 100).toFixed(1),
+        };
+      }
+    }
+  }
+
   let coupling: LiveForecast["coupling"] = null;
   if (latestBin) {
     const last = newellRate(latestBin.by, latestBin.bz, latestBin.v);
@@ -290,6 +312,7 @@ export async function getLiveForecast(force = false): Promise<LiveForecast> {
     coupling,
     probability,
     probabilityError,
+    probabilityTrend,
     windmi,
     oval,
     seriesLength: bins.length,

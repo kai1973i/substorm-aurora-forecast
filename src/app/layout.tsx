@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { outdoorBootScript } from "@/lib/outdoor-settings";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,8 +12,12 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="de">
-      <body>{children}</body>
+    <html lang="de" suppressHydrationWarning>
+      <body>
+        {/* Applies saved night mode and dimmer before first paint (no bright flash outdoors). */}
+        <script dangerouslySetInnerHTML={{ __html: outdoorBootScript() }} />
+        {children}
+      </body>
     </html>
   );
 }

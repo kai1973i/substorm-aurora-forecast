@@ -67,3 +67,19 @@ test("short history still produces a forecast and warns about spin-up", async ()
   assert.equal(result.windmi?.al[0], 0);
   assert.ok(result.warnings.some((w) => w.includes("Vorgeschichte")));
 });
+
+test("probability trend compares the model value with data from 60 minutes earlier", async () => {
+  const { result } = await forecast(30);
+  assert.ok(result.probability);
+  assert.ok(result.probabilityTrend);
+  assert.ok(
+    result.probabilityTrend.previousPercent >= 0 && result.probabilityTrend.previousPercent <= 100,
+  );
+  assert.ok(Number.isFinite(result.probabilityTrend.deltaPp));
+
+  // 4.5 h yield 55 bins: enough for the current probability (49), but fewer than 49 bins
+  // remain 60 minutes earlier, so no trend is claimed.
+  const short = await forecast(4.5);
+  assert.ok(short.result.probability);
+  assert.equal(short.result.probabilityTrend, null);
+});

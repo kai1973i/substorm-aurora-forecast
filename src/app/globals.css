@@ -1904,3 +1904,630 @@ summary {
     margin-bottom: 8px;
   }
 }
+
+/* ========================================================================== */
+/* Outdoor: quick status, night mode, dimmer and wake-lock bar.                */
+/* ========================================================================== */
+
+:root {
+  --tint-accent: rgba(110, 168, 255, 0.14);
+  --tint-good: rgba(91, 214, 163, 0.1);
+  --tint-warn: rgba(255, 204, 102, 0.1);
+  --tint-bad: rgba(255, 123, 123, 0.1);
+  --overlay-shadow: rgba(0, 0, 0, 0.55);
+}
+
+/* Night mode: red/amber on black to protect night vision. Keeps contrast high. */
+html[data-night="true"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --panel: #0a0503;
+  --panel-2: #150a06;
+  --border: #5a2414;
+  --text: #ff7a52;
+  --muted: #de7050;
+  --accent: #ff9066;
+  --good: #ffad6b;
+  --warn: #ffc07a;
+  --bad: #ff6b5c;
+  --violet: #e07b5b;
+  --tint-accent: rgba(255, 122, 82, 0.18);
+  --tint-good: rgba(255, 173, 107, 0.14);
+  --tint-warn: rgba(255, 192, 122, 0.14);
+  --tint-bad: rgba(255, 107, 92, 0.16);
+  --overlay-shadow: rgba(0, 0, 0, 0.85);
+}
+
+html[data-night="true"] body {
+  background: #000000;
+}
+
+html[data-night="true"] .forecast-hero {
+  background: linear-gradient(135deg, var(--tint-accent), var(--panel) 55%);
+}
+
+html[data-night="true"] .tab.active,
+html[data-night="true"] .chip.active {
+  background: var(--tint-accent);
+}
+
+html[data-night="true"] .chip.ok {
+  background: var(--tint-good);
+}
+
+html[data-night="true"] .chip.warn,
+html[data-night="true"] .badge {
+  background: var(--tint-warn);
+}
+
+html[data-night="true"] .chip.bad {
+  background: var(--tint-bad);
+}
+
+html[data-night="true"] .alert,
+html[data-night="true"] .alert.error,
+html[data-night="true"] .alert.warn {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+html[data-night="true"] .alert.warn {
+  border-color: var(--warn);
+}
+
+html[data-night="true"] .alert.error {
+  border-color: var(--bad);
+}
+
+html[data-night="true"] .gauge {
+  background: #2a120a;
+}
+
+html[data-night="true"] .chart-svg,
+html[data-night="true"] .oval-svg {
+  background: #050100;
+}
+
+html[data-night="true"] .chart-svg .grid,
+html[data-night="true"] .oval-svg .grid {
+  stroke: #4a1c10;
+}
+
+html[data-night="true"] .chart-svg .zero-line {
+  stroke: #8f3b20;
+}
+
+html[data-night="true"] .oval-svg .oval-edge {
+  stroke: #6b2a18;
+}
+
+html[data-night="true"] .oval-svg .spoke {
+  stroke: #3b160c;
+}
+
+/* Dimmer: black overlay above the page. Pointer events pass through so controls stay usable. */
+html::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  background: #000000;
+  opacity: var(--dimmer-opacity, 0);
+  pointer-events: none;
+}
+
+/* Quick status */
+#lokale-sichtbarkeit {
+  scroll-margin-top: 10px;
+}
+
+.quick-status {
+  margin-bottom: 14px;
+  border-width: 2px;
+  background: linear-gradient(135deg, var(--tint-accent), var(--panel) 60%);
+}
+
+.quick-status-observe {
+  border-color: var(--good);
+  background: linear-gradient(135deg, var(--tint-good), var(--panel) 60%);
+}
+
+.quick-status-standby {
+  border-color: var(--warn);
+  background: linear-gradient(135deg, var(--tint-warn), var(--panel) 60%);
+}
+
+.quick-status-no_window {
+  border-color: var(--border);
+}
+
+.quick-status-unknown {
+  border-style: dashed;
+}
+
+.quick-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.quick-head .card-label {
+  margin-bottom: 2px;
+}
+
+.quick-head h2 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.quick-time {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.quick-age-warn {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.quick-verdict {
+  margin-top: 8px;
+}
+
+.quick-verdict-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+  font-size: clamp(1.7rem, 4.2vw, 2.35rem);
+  font-weight: 850;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.quick-status-observe .quick-verdict-title {
+  color: var(--good);
+}
+
+.quick-status-standby .quick-verdict-title {
+  color: var(--warn);
+}
+
+.quick-status-no_window .quick-verdict-title {
+  color: var(--muted);
+}
+
+.quick-dot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  box-shadow: 0 0 0 4px var(--tint-accent);
+}
+
+.quick-dot-observe {
+  background: var(--good);
+  box-shadow: 0 0 0 4px var(--tint-good);
+}
+
+.quick-dot-standby {
+  background: var(--warn);
+  box-shadow: 0 0 0 4px var(--tint-warn);
+}
+
+.quick-reason {
+  margin: 8px 0 0;
+  max-width: 82ch;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.quick-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 0;
+}
+
+.quick-fact {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.quick-fact dt {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.quick-fact dd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 0;
+}
+
+.quick-fact-value {
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.quick-fact-sub {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.quick-fact-alarm,
+.quick-fact-warn {
+  color: var(--warn);
+  font-weight: 650;
+}
+
+.quick-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.quick-loc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.quick-loc strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.quick-locate {
+  min-height: 44px;
+  padding: 8px 14px;
+  font-weight: 650;
+}
+
+.quick-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+  font-size: 0.88rem;
+  text-decoration: none;
+}
+
+.quick-edit:hover {
+  border-color: var(--accent);
+}
+
+.quick-label-short {
+  display: none;
+}
+
+.quick-geo-error {
+  margin: 8px 0 0;
+  color: var(--warn);
+  font-size: 0.86rem;
+}
+
+.quick-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+/* Fixed outdoor bar: reachable on every tab, large targets for gloves. */
+.page {
+  padding-bottom: 130px;
+}
+
+.outdoor-dock {
+  position: fixed;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 300;
+  transform: translateX(-50%);
+  width: min(1000px, calc(100vw - 16px));
+  display: grid;
+  grid-template-columns: auto minmax(260px, 1fr) auto;
+  grid-template-areas: "night dimmer wake";
+  align-items: center;
+  gap: 8px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: 0 10px 30px var(--overlay-shadow);
+  font-size: 0.88rem;
+}
+
+.outdoor-night {
+  grid-area: night;
+}
+
+.outdoor-wake {
+  grid-area: wake;
+}
+
+.outdoor-dimmer {
+  grid-area: dimmer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.outdoor-msg {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--warn);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.outdoor-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.outdoor-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--tint-accent);
+  color: var(--text);
+}
+
+.outdoor-toggle:disabled {
+  opacity: 0.6;
+}
+
+.outdoor-indicator {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  background: transparent;
+}
+
+.outdoor-toggle[aria-pressed="true"] .outdoor-indicator {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--tint-accent);
+}
+
+.outdoor-dimmer-label {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.outdoor-step {
+  flex: none;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.outdoor-dimmer input[type="range"] {
+  flex: 1 1 80px;
+  min-width: 60px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--accent);
+  cursor: pointer;
+  touch-action: pan-y;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.outdoor-dimmer input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.outdoor-dimmer input[type="range"]::-webkit-slider-thumb {
+  width: 30px;
+  height: 30px;
+  margin-top: -11px;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  background: var(--accent);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.outdoor-dimmer input[type="range"]::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.outdoor-dimmer input[type="range"]::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.outdoor-dimmer-value {
+  flex: none;
+  width: 48px;
+  color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.outdoor-label-short {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding-bottom: 190px;
+  }
+
+  .quick-facts {
+    grid-template-columns: minmax(0, 1.27fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .outdoor-dock {
+    left: 6px;
+    right: 6px;
+    bottom: max(6px, env(safe-area-inset-bottom));
+    width: auto;
+    transform: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "night wake"
+      "dimmer dimmer"
+      "msg msg";
+    gap: 8px;
+    padding: 8px;
+    border-radius: 14px;
+  }
+
+  .outdoor-toggle {
+    width: 100%;
+    padding: 8px 6px;
+  }
+
+  .outdoor-label-long {
+    display: none;
+  }
+
+  .outdoor-label-short {
+    display: inline;
+  }
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding-top: 12px;
+  }
+
+  /* On the phone the quick status comes first; the long header text is not needed for it. */
+  .topbar .subtitle {
+    display: none;
+  }
+
+  .topbar {
+    gap: 8px;
+    margin-bottom: 2px;
+  }
+
+  nav.tabs {
+    margin: 10px 0 12px;
+  }
+
+  .quick-status {
+    padding: 14px 12px;
+  }
+
+  .quick-verdict-title {
+    font-size: 1.85rem;
+  }
+
+  .quick-actions {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+
+  .quick-locate,
+  .quick-edit {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-left: 8px;
+    padding-right: 8px;
+    white-space: nowrap;
+  }
+
+  .quick-label-long {
+    display: none;
+  }
+
+  .quick-label-short {
+    display: inline;
+  }
+}
+
+@media (max-width: 420px) {
+  .quick-time {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 350px) {
+  .quick-fact {
+    padding: 9px 8px;
+  }
+
+  .quick-fact dt {
+    font-size: 0.62rem;
+    letter-spacing: 0.02em;
+  }
+
+  .outdoor-dimmer {
+    gap: 4px;
+  }
+
+  .outdoor-dimmer-value {
+    width: 42px;
+    font-size: 0.9rem;
+  }
+}

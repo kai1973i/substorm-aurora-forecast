@@ -49,6 +49,15 @@ Die Themen sind in Tabs geordnet: Live-Vorhersage, Beispiele, Live-Magnetometer,
 2000, Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
 
 1. **Live-Vorhersage** (clientseitig, NOAA SWPC): NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE (L1).
+   - **Schnellstatus „Jetzt beobachten?“** ganz oben im Tab: große Antwort („Jetzt beobachten“,
+     „Bereit halten“, „Kein gutes Fenster“, „Keine Aussage“), 60-Minuten-Wahrscheinlichkeit des
+     Modells 3.0.0 mit Alarmstatus gegen die gewählte Schwelle, Tendenz (aktueller Modellwert
+     gegen denselben Modellwert auf Daten von vor 60 Minuten; ±2 %-Punkte gelten als stabil),
+     Dunkelheit (Sonne unter −6°), aktuelle Bewölkung von Open-Meteo (ab 80 % verdeckt) und
+     Datenalter. Er nutzt denselben Standort wie „Lokale Sichtbarkeit“; „Meinen Standort
+     verwenden“ fragt den Browser-Standort ab. Fehlende Werte, ungültige Koordinaten oder
+     Solarwind-Daten älter als 15 Minuten ergeben nie „Jetzt beobachten“. Kein neues Modell,
+     kein Warndienst.
    - Klarer **Substurm-Ausblick** mit Wahrscheinlichkeit für das 60-Minuten-Fenster nach Ankunft
      des aktuellen Sonnenwinds an der Erde, Ankunftszeit und Prognosefenster in UTC.
    - **Substurm-Onset-Prognose** (eigenes, eingefrorenes Phase-4-Modell, LightGBM + XGBoost,
@@ -81,7 +90,8 @@ Die Themen sind in Tabs geordnet: Live-Vorhersage, Beispiele, Live-Magnetometer,
      und Fehlalarm-Episoden pro Tag (Daten aus `public/data/validation-model.json`).
    - **Lokale Sichtbarkeit** (Näherung): geomagnetische Breite und magnetische Ortszeit des
      Standorts im Vergleich zum Oval, Sonnenhöhe (Dunkelheit) und aktuelle Bewölkung von
-     Open-Meteo. Standort per Eingabe oder Browser-Freigabe.
+     Open-Meteo. Standort per Eingabe oder Browser-Freigabe (Standard 60,17° N, 24,94° O);
+     dieselben Angaben nutzt der Schnellstatus oben.
    - WINDMI-Modell-AL (Aktuell, Minimum, erkannte Onsets) und Laufzeit L1 → Erde.
    - Polarlicht-Oval (Breite MLAT und MLT) aus dem Modell-AL mit dem Feldstein-Starkov-Modell
      (Starkov 1994a; Sigernes et al. 2011), für die erwartete Erdezeit (L1-Laufzeit berücksichtigt).
@@ -175,6 +185,26 @@ Die Themen sind in Tabs geordnet: Live-Vorhersage, Beispiele, Live-Magnetometer,
    Zuordnung steht in `public/data/storms/index.json` unter `aliases` und auf `/sturm` unter
    „Frühere Adressen“. Details in [VALIDATION.md](VALIDATION.md).
 
+## Outdoor-Bedienung
+
+Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe ausgelegt
+(Schaltflächen mindestens 48 px hoch):
+
+- **Nachtmodus:** Rot-/Bernsteinpalette auf Schwarz (Text `#ff7a52` auf `#0a0503`/`#000`), um
+  die Nachtsicht zu schonen. Gilt für alle Tabs und Diagramme.
+- **Dimmer:** 0–80 % in 10-%-Schritten über −/+ (48 px) oder Schieberegler. Eine schwarze
+  Schicht über der Seite dunkelt nur die Anzeige ab, nicht die Systemhelligkeit; die Bedienung
+  bleibt möglich. Die Einstellung wird zusammen mit dem Nachtmodus nur lokal im Browser
+  gespeichert (`localStorage`, Schlüssel `substorm-outdoor-v1`) und vor dem ersten Bild
+  angewendet, damit nachts kein heller Bildschirm aufblitzt.
+- **Bildschirm wach halten:** nutzt die Browser-Funktion Screen Wake Lock
+  (`navigator.wakeLock.request("screen")`). Der Schalter zeigt „Bildschirm bleibt an“, wenn die
+  Sperre aktiv ist. Der Browser gibt sie beim Ausblenden des Tabs frei; beim Zurückkehren
+  fordert die Seite sie erneut an. Lehnt der Browser ab, erscheint „Erneut versuchen“;
+  unterstützt er die Funktion nicht, bleibt der Knopf deaktiviert („Nicht verfügbar“). Das
+  Wachhalten gilt nur für diese Seite und belastet den Akku.
+- Keine Netzabfragen und keine Speicherung außerhalb des Geräts.
+
 ## Rechenkern
 
 - `src/lib/windmi.ts`: 8 gekoppelte nichtlineare ODEs (Horton & Doxas 1996; Horton et al. 2018,
@@ -267,6 +297,9 @@ Die Themen sind in Tabs geordnet: Live-Vorhersage, Beispiele, Live-Magnetometer,
   Lücken, Quellenwechsel, Kurzfassung, Trend, Monitoring und die AL-Auswertung (Onset-Regeln,
   Abdeckung, Labels, Status, Parser, Prüfdatei). `tests/storm-demo.test.ts` prüft die
   Demo-Auswahl (G3/G4) und die abgeleiteten Werte gegen die Archivdateien.
+  `tests/outdoor-status.test.ts` prüft den Schnellstatus samt Grenzfällen (fehlende Werte,
+  Datenalter, Schwellen, Tag/Wolken), Dimmer- und Nachtmodus-Einstellungen mit Boot-Skript
+  sowie die lokale Himmelsgeometrie; `tests/live-windmi.test.ts` prüft die 60-Minuten-Tendenz.
   Aufruf: `node --experimental-strip-types --test tests/*.test.ts`.
 - `src/lib/magnetometer.ts`: holt FMI-WFS-, USGS- und INTERMAGNET-Daten (BGS GIN/HAPI) im
   Browser, bildet ΔX und die 10-Minuten-Änderung. Anzeige in
@@ -278,9 +311,21 @@ Die Themen sind in Tabs geordnet: Live-Vorhersage, Beispiele, Live-Magnetometer,
   Komponente `src/components/GroundSubstorm.tsx` (Live, Aktualisierung alle 2 Minuten); Prüfung
   in `scripts/validate-ground-substorm.mts` → `public/data/validation-ground-substorm.json`,
   angezeigt im Tab „Prüfung“.
-- `src/components/LocalVisibility.tsx`: geomagnetische Breite und MLT als Dipol-Näherung
-  (Pol 80,85° N, 72,76° W), Sonnenhöhe, Vergleich mit den Ovalgrenzen und aktuelle Bewölkung
-  von Open-Meteo (CORS, ohne Schlüssel).
+- `src/components/LocalVisibility.tsx`, `src/components/useLocalConditions.ts` und
+  `src/lib/local-sky.ts`: gemeinsamer Standort- und Wetterzustand für „Lokale Sichtbarkeit“
+  und Schnellstatus. Geomagnetische Breite und MLT als Dipol-Näherung (Pol 80,85° N,
+  72,76° W), Sonnenhöhe, Vergleich mit den Ovalgrenzen und aktuelle Bewölkung von Open-Meteo
+  (CORS, ohne Schlüssel). Standort per Eingabe oder Browser-Freigabe, Standard 60,17° N,
+  24,94° O.
+- `src/lib/outdoor-status.ts` und `src/components/QuickStatus.tsx`: Schnellstatus „Jetzt
+  beobachten?“; reine Regel `deriveQuickStatus` (Alarm, Dunkelheit unter −6°, Bewölkung ab
+  80 %, erhöhte Wahrscheinlichkeit ab 15 %, Datenalter über 15 Minuten ohne Aussage).
+  `src/lib/live.ts` liefert dafür `probabilityTrend` (Modellwert auf Daten von vor 60 Minuten,
+  gleiches Modell 3.0.0, keine neue Prognose).
+- `src/lib/outdoor-settings.ts` und `src/components/OutdoorControls.tsx`: Nachtmodus, Dimmer
+  (0–80 %, 10-%-Schritte, `localStorage`), Boot-Skript gegen helles Aufblitzen (in
+  `src/app/layout.tsx`) und Bildschirm-Wachhalten über Screen Wake Lock mit Wiederanforderung
+  nach Sichtbarkeitswechsel.
 - `src/components/ValidationTab.tsx`: liest `public/data/validation-model.json`,
   `validation-oval-satellite-all.json` und `validation-live-operational.json` und zeigt
   Schwellentabelle, Modellvergleich, Oval-Abgleich und operative Prüfung.
@@ -588,3 +633,14 @@ unverändert unter `public/models/substorm-onset/` (Herkunft, Feature-Vertrag un
 - Die lokale Sichtbarkeit ist eine Näherung: geomagnetische Breite über einen Dipolpol (nicht
   die korrigierte Breite des Ovals), Sonnenhöhe als einfache Rechnung, Bewölkung als Momentwert
   von Open-Meteo. Sie ist keine Vorhersage für einen Ort und ersetzt keine Wettervorhersage.
+- Der Schnellstatus ist nur eine Zusammenfassung vorhandener Werte und keine neue Vorhersage.
+  Er nutzt die 60-Minuten-Wahrscheinlichkeit des Modells 3.0.0 (nicht die Phase-4-Onset-Kachel),
+  die gewählte Schwelle, Sonnenhöhe und aktuelle Bewölkung am Standort aus „Lokale
+  Sichtbarkeit“ (Standard Helsinki, änderbar per Eingabe oder Browser-Standort). Wolken sind
+  ein Momentwert von Open-Meteo, keine Prognose; Bewölkung ab 80 % und Sonnenhöhe ab −6°
+  sperren das Fenster. Fehlende Werte, ungültige Koordinaten oder Solarwind-Daten älter als
+  15 Minuten führen zu „Bereit halten“ oder „Keine Aussage“, nie zu „Jetzt beobachten“.
+  Nachtmodus und Dimmer ändern nur die Anzeige dieser Seite; der Dimmer dunkelt nicht die
+  Systemhelligkeit. „Bildschirm wach halten“ funktioniert nur bei sichtbarem Tab,
+  unterstütztem Browser und kann vom Browser oder Betriebssystem abgelehnt werden; es erhöht
+  den Akkuverbrauch.
