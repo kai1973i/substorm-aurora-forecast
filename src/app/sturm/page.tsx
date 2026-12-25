@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AppVersion from "@/components/AppVersion";
 import { readStormsIndex, type StormSummary } from "@/lib/storm-index";
 
 export const metadata = {
@@ -363,6 +364,7 @@ export default function StormsPage() {
           Substurm-Vorhersage · Gegenprobe G1–G5-Stürme · Zeiten in UTC · Kein operationeller
           Warndienst.
         </p>
+        <AppVersion />
       </footer>
     </main>
   );

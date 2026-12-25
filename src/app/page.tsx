@@ -10,6 +10,7 @@ import ValidationTab from "@/components/ValidationTab";
 import OnsetLiveSection from "@/components/OnsetLiveSection";
 import StormDemos from "@/components/StormDemos";
 import OutdoorControls from "@/components/OutdoorControls";
+import AppVersion from "@/components/AppVersion";
 import PrivacyNotice from "@/components/PrivacyNotice";
 import QuickStatus from "@/components/QuickStatus";
 import NightWindowsCard from "@/components/NightWindowsCard";
@@ -1868,6 +1869,7 @@ export default function Home() {
           Onset-Modelle). Kein operationeller Warndienst.{" "}
           {live ? `Letzte Aktualisierung: ${fmtTime(live.fetchedAt)}.` : ""}
         </p>
+        <AppVersion />
       </footer>
 
       <OutdoorControls />

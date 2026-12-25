@@ -11,6 +11,7 @@ test("web app manifest has installable fields and existing PNG icons", () => {
   assert.equal(m.name, "Substurm-Vorhersage · Polarlicht");
   assert.equal(m.short_name, "Polarlicht");
   assert.equal(m.display, "standalone");
+  assert.equal(m.id, "/");
   assert.equal(m.start_url, "/");
   assert.equal(m.scope, "/");
   assert.equal(m.theme_color, "#0b1020");

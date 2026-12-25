@@ -287,6 +287,16 @@ Hintergrundfarbe `#0b1020`) sowie Icons unter `public/icons/` (192 px, 512 px, m
 512 px, Apple-Touch-Icon 180 px, Favicon 32 px). Im Seitenkopf stehen Manifest-Link,
 Icon-Links und `<meta name="theme-color" content="#0b1020">`.
 
+Die PWA trägt eine SemVer-Version (aktuell 1.0.0). Sie steht in `package.json`; `next.config.ts`
+setzt sie zusammen mit der kurzen Commit-Kennung als Build-ID beim Build ein
+(`NEXT_PUBLIC_APP_VERSION`, `NEXT_PUBLIC_BUILD_ID`; in GitHub Actions aus `GITHUB_SHA`, lokal
+`lokal`). Die Fußzeile der App und der Gegenprobe-Seite zeigt „Version 1.0.0 · Build <Kürzel>“.
+Für eine neue Version `version` in `package.json` und `package-lock.json` erhöhen; die Build-ID
+folgt automatisch mit dem Commit. Das Manifest behält bewusst ein stabiles `id`
+(`/substorm-aurora-forecast/`) und kein Versionsfeld: Das Web-App-Manifest kennt kein
+Standard-Versionsfeld, und ein wechselndes `id` würde bei jedem Release eine neue Installation
+anlegen.
+
 Die Installation ist kein Offline-Modus: Es gibt weiterhin keinen Cache-Service-Worker, die
 Seite braucht Internet. Der bestehende `public/sw.js` wird nur bei Bedarf für den optionalen
 Systemhinweis registriert. Es gibt keinen Play-Store-Eintrag und keine TWA-Verknüpfungsdatei
@@ -418,7 +428,9 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   (NPF-/500-Regel, Crop, Pixelgröße, Lichtlage, Formatierung). `tests/cgm-oval.test.ts` prüft
   die CGM-Näherung (Breite, MLT, Dipol-Fallback), die Oval-Lage, die Oval-Schwelle (Rückwärtssuche,
   Monotonie-Grenzfälle, Südhalbkugel, Modellgrenze, Formatierung) und die Formatierung der
-  nächsten klaren, dunklen Lücke.
+  nächsten klaren, dunklen Lücke. `tests/app-version.test.ts` prüft Versions- und Build-Label,
+  die SemVer-Version in `package.json`/`package-lock.json` und die stabile Manifest-ID;
+  `tests/pwa-manifest.test.ts` prüft Manifest, Installierbarkeit und Icons.
   `tests/place-search.test.ts` prüft die Textfaltung, die Indexprüfung und das Ranking der
   Ortssuche (exakter Name, Präfix, Wortanfang, Teilstring, Alternativnamen) sowie Smoke-Tests
   gegen die echte `public/data/places.json` (Wien/Vienna, München/Munich, Kopenhagen,
@@ -487,6 +499,9 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   Bz-Vorwarnung, Systemhinweis, Alarmtest, Wahrscheinlichkeitsschwelle (geteilt mit
   `ValidationTab`) und Standortübersicht mit Wechsel zur Ortsverwaltung unter „Vor Ort“.
   Nachtmodus, Dimmer und Wachhalten bleiben bewusst in der festen Outdoor-Leiste.
+- `src/lib/app-version.ts`, `src/components/AppVersion.tsx` und `next.config.ts`: PWA-Version
+  aus `package.json` und Build-ID aus dem Commit; Anzeige in der Fußzeile von Hauptseite und
+  Gegenprobe. Das Manifest bleibt ohne Versionsfeld und mit stabilem `id`.
 - `src/lib/outdoor-settings.ts` und `src/components/OutdoorControls.tsx`: Nachtmodus, Dimmer
   (0–80 %, 10-%-Schritte, `localStorage`), Boot-Skript gegen helles Aufblitzen (in
   `src/app/layout.tsx`) und Bildschirm-Wachhalten über Screen Wake Lock mit Wiederanforderung
