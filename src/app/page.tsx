@@ -10,6 +10,7 @@ import ValidationTab from "@/components/ValidationTab";
 import OnsetLiveSection from "@/components/OnsetLiveSection";
 import StormDemos from "@/components/StormDemos";
 import OutdoorControls from "@/components/OutdoorControls";
+import PrivacyNotice from "@/components/PrivacyNotice";
 import QuickStatus from "@/components/QuickStatus";
 import NightWindowsCard from "@/components/NightWindowsCard";
 import LiveRefreshBar from "@/components/LiveRefreshBar";
@@ -91,6 +92,7 @@ const TABS = [
   { id: "methode", label: "Methodik" },
   { id: "grenzen", label: "Grenzen" },
   { id: "quellen", label: "Quellen" },
+  { id: "datenschutz", label: "Datenschutz" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -1710,6 +1712,14 @@ export default function Home() {
             </li>
           </ol>
         </div>
+      </section>
+      ) : null}
+
+      {/* ---------------- DATENSCHUTZ ---------------- */}
+      {tab === "datenschutz" ? (
+      <section id="datenschutz" role="tabpanel" aria-labelledby="tab-datenschutz">
+        <h2>Datenschutz</h2>
+        <PrivacyNotice />
       </section>
       ) : null}
 

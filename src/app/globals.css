@@ -3278,3 +3278,47 @@ html::after {
     padding: 10px 12px;
   }
 }
+
+/* Privacy notice tab: wide tables scroll horizontally on phones. */
+.privacy-grid {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.privacy-grid > *,
+.privacy-grid .two-col > * {
+  min-width: 0;
+}
+
+.privacy-grid .two-col {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+
+.privacy-grid .table-scroll {
+  width: 100%;
+  max-width: 100%;
+}
+
+.privacy-table {
+  min-width: 720px;
+}
+
+.privacy-table td {
+  font-size: 0.86rem;
+}
+
+.privacy-table-hint {
+  display: none;
+  margin: 4px 0 6px;
+}
+
+@media (max-width: 760px) {
+  .privacy-table-hint {
+    display: block;
+  }
+}
+
+.privacy-stand {
+  margin: 0;
+  line-height: 1.5;
+}

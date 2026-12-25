@@ -48,7 +48,7 @@ URLs per `NEXT_PUBLIC_ONSET_ARCHIVE_URL` und `NEXT_PUBLIC_ONSET_VERIFICATION_URL
 ## Was die App zeigt
 
 Die Themen sind in Tabs geordnet: Live-Vorhersage, Beispiele, Live-Magnetometer, GEM-Reproduktion
-2000, Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt. Die Live-Vorhersage
+2000, Prüfung, Methodik, Grenzen, Quellen, Datenschutz. Es wird immer nur ein Tab angezeigt. Die Live-Vorhersage
 ist noch einmal in drei Untertabs gegliedert, damit die wichtigsten Karten schnell sichtbar sind:
 **Übersicht** (Schnellstatus und Hauptmodell), **Vor Ort** (lokale Sichtbarkeit, gespeicherte Orte,
 Himmelsrichtung, Fotografie-Fenster) und **Daten & Modelle** (WINDMI, Solarwind, Oval, Diagramm,
@@ -204,7 +204,9 @@ Schnellstatus nicht weit nach unten rutscht.
    (Feldstein-Starkov, m = 2) sinkt die äquatorwärtige Abweichung auf −1,9° (MAE 2,9°). Die
    frühere Stichprobe von 7 Tagen (3 167 Zeitpunkte, 29 904 Sektoren) zeigt dieselbe Richtung:
    äquatorwärts −5,3°, polwärts +0,7°, Breite +6,0°, diffus −1,7°.
-9. **Methodik, Grenzen, Quellen** mit Links zu den Studien und Datensätzen.
+9. **Methodik, Grenzen, Quellen, Datenschutz** mit Links zu den Studien und Datensätzen sowie
+   Datenschutz-Hinweisen nach DSGVO (Verantwortlicher, lokale Speicherung, Standort/Kompass,
+   externe Datenabrufe mit Anbietern und Drittländern, Rechtsgrundlagen, Speicherdauer, Rechte).
 10. **Gegenprobe: geomagnetische Stürme G1 bis G5** (eigene Seiten `/sturm` und
    `/sturm/<slug>`, verlinkt im Kopf der App und im Tab „Prüfung“): 179 Stürme seit 2023 mit
    Kp ≥ 5− (Stufen G1 bis G5; 106 G1, 43 G2, 18 G3, 11 G4, 1 G5), Auswertung nach Stufe. 4
