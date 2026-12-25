@@ -1695,3 +1695,35 @@ SuperMAG-Onset-Dateien (2010–2018), deren Download in `README.md` beschrieben 
 
 Ausgabe: `public/data/validation-magnetometer-index.json`. Die Rohdaten (FMI-IMAGE-CSV je Jahr,
 USGS-HAPI-CSV je Station/Jahr, OMNI/AL/SuperMAG-Onsets) liegen lokal unter `/tmp/omni`.
+
+## Substurm-Onset-Prognose (Phase 4, eingefroren)
+
+Die Kachel „Substurm-Onset-Prognose“ im Tab Live-Vorhersage nutzt ein eigenes, eingefrorenes
+Modell aus dem Quellprojekt `substorm-onset-forecast`: LightGBM und XGBoost, je 300 Bäume,
+64 kausale Features, Horizonte 15/30/60 min. Die sechs Booster und das bereinigte Manifest
+liegen unverändert unter `public/models/substorm-onset/`; Dateigrößen und
+SHA-256-Prüfsummen stehen in `live_models.json["files"]` und werden von
+`tests/substorm-onset.test.ts` geprüft.
+
+- **Herkunft:** eingefrorener Phase-4-Lauf (`train-live-models`, Refit nur auf
+  Entwicklungsdaten). Labels: ausschließlich Newell & Gjerloev (2011), Training bis exklusiv
+  `2023-12-31T21:00:00Z`; Kalibrierung (`isotonic_linear`, 365 Tage) und Schwellen nutzen nur
+  Entwicklungsdaten. Der Holdout `2024-01-01` bis `2026-10-31T23:00:00Z` wurde in diesem
+  Repository nicht neu ausgewertet. Die eingefrorene Prüfung im Manifest stimmt mit dem
+  eingefrorenen Modell überein (`matches_frozen_final_model: true`, maximale
+  Schwellenabweichung 0.0).
+- **Port-Parität:** Die TypeScript-Pipeline (`src/lib/substorm-onset-features.ts`,
+  `src/lib/substorm-onset-models.ts`) ist gegen die Python-Referenz geprüft. Der Test
+  `tests/substorm-onset.test.ts` vergleicht L1-Shift, 64 Features, Qualitätswerte, rohe
+  Margins (Toleranz 5e-3 + 1e-5·|Margin|) und kalibrierte Wahrscheinlichkeiten (Toleranz
+  2e-4) mit `tests/fixtures/substormOnsetGolden.json`, einschließlich des Falls mit
+  tatsächlichem `proton_vx_gse` gegenüber dem `-speed`-Rückfall.
+- **Keine neuen Kennzahlen:** Trefferquote, Fehlalarme oder Kalibrierung werden für die
+  Kachel nicht neu bestimmt und nicht angezeigt; es ist kein operativer Schwellenwert
+  festgelegt. Unter 50 % Rohabdeckung im 120-Minuten-Fenster oder unter 50 % gültigen
+  IMF-/Plasma-Minuten erscheint keine Wahrscheinlichkeit.
+- **Quellen und SuperMAG:** Die Live-Eingaben kommen aus NOAA-SWPC-RTSW-1-Minuten-Rohdaten
+  der aktiven Quelle (SOLAR-1 primär, ACE nur Backup; DSCOVR/IMAP nie, Quellen nie gemischt).
+  Die Gewichte wurden mit SuperMAG-Onsetlisten trainiert; die SuperMAG-Nutzungsregeln sind zu
+  beachten (siehe `public/models/substorm-onset/README.md`). SuperMAG liefert keine
+  Echtzeitdaten und wird zur Laufzeit nicht abgefragt.

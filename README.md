@@ -1,7 +1,8 @@
 # Substurm-Vorhersage für Polarlicht
 
-Next.js-App mit einem deterministischen Physikmodell (WINDMI) und einem probabilistischen
-Modell (logistische Regression) für Substurm-Onsets aus Solarwind-Daten.
+Next.js-App mit einem deterministischen Physikmodell (WINDMI), einem probabilistischen
+Modell (logistische Regression) und einem eingefrorenen Phase-4-Modell (LightGBM + XGBoost)
+für Substurm-Onsets aus Solarwind-Daten.
 
 **Kein operationeller Warndienst.** Die App ist eine Forschungs- und Demonstrationsanwendung.
 
@@ -22,7 +23,9 @@ Der Workflow `.github/workflows/deploy.yml` baut die App bei jedem Push auf `mai
 statische Seite (`output: "export"`, `basePath` = Repository-Name) und veröffentlicht sie
 über GitHub Pages. Die Live-Daten holt der Browser direkt von NOAA SWPC, FMI, USGS, INTERMAGNET
 (BGS GIN) und Open-Meteo (alle mit CORS); die GEM-Reproduktion wird im Browser aus den
-mitgelieferten OMNI-Daten berechnet.
+mitgelieferten OMNI-Daten berechnet. Die sechs Booster und das Manifest der Onset-Kachel
+liegen unter `public/models/substorm-onset/` (zusammen etwa 16,8 MB) und werden zur Laufzeit
+aus demselben Verzeichnis geladen (Pfad inklusive `basePath`).
 
 Ein zweiter Workflow `.github/workflows/live-check.yml` protokolliert die Live-Vorhersage
 alle 15 Minuten auf dem Branch `live-log` und wertet sie täglich gegen AL-Onsets aus (siehe
@@ -36,6 +39,15 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
 1. **Live-Vorhersage** (clientseitig, NOAA SWPC): NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE (L1).
    - Klarer **Substurm-Ausblick** mit Wahrscheinlichkeit für das 60-Minuten-Fenster nach Ankunft
      des aktuellen Sonnenwinds an der Erde, Ankunftszeit und Prognosefenster in UTC.
+   - **Substurm-Onset-Prognose** (eigenes, eingefrorenes Phase-4-Modell, LightGBM + XGBoost,
+     64 Features): kalibrierte Wahrscheinlichkeiten für die nächsten 15, 30 und 60 Minuten aus
+     1-Minuten-Rohdaten der aktiven SWPC-Quelle (SOLAR-1 primär, ACE nur als Backup; DSCOVR/IMAP
+     nie, Quellen nie gemischt). Die L1-Werte werden kausal auf Erdzeit verschoben
+     (`floor_minute(obs + 1.410.000 km / speed)`, 150–2200 km/s, Lag ≤ 180 min).
+     Qualitäts-Chips zeigen Rohabdeckung, gültige IMF-/Plasma-Minuten und gefüllte kurze
+     Lücken; unter 50 % erscheint keine Zahl. Details in der Kachel: Schwellen
+     (5-%-Alarmbudget) und rohe Margins. Kein operativer Schwellenwert; der Holdout 2024–2026
+     wurde nicht neu ausgewertet.
    - Wählbare **Schwelle** (0,2–0,6) mit den gemessenen Folgen im Test 2022–2024: erkannte Onsets
      und Fehlalarm-Episoden pro Tag (Daten aus `public/data/validation-model.json`).
    - **Lokale Sichtbarkeit** (Näherung): geomagnetische Breite und magnetische Ortszeit des
@@ -145,7 +157,30 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
 - `src/lib/gem.ts`: liest `public/data/gem-2000-10.json` (statisch eingebunden) und berechnet
   die Reproduktion im Browser.
 - `src/lib/live.ts`: holt und verschmilzt die SWPC-Dateien im Browser, bildet 5-Minuten-Mittel,
-  führt WINDMI und das Wahrscheinlichkeitsmodell aus. Cache 45 s.
+  führt WINDMI und das Wahrscheinlichkeitsmodell aus. Cache 45 s. Aus denselben Rohdaten wählt
+  `buildOnsetLiveData` die 1-Minuten-Zeilen der aktiven Quelle für die Onset-Kachel; die
+  5-Minuten-Pipeline bleibt davon unverändert.
+- `src/lib/substorm-onset-features.ts`: kausale 64-Feature-Pipeline des eingefrorenen
+  Phase-4-Onset-Modells (L1-Shift auf Erdzeit, 120-Minuten-Statistik, Kopplungen, Geometrie).
+  Port der Python-Referenz; geschlossene Lücken ≤ 5 min werden vorwärts gefüllt und maskiert,
+  offene Randlücken nie; fehlende Werte bleiben NaN. `*_last` ist der ungefüllte Rohwert der
+  Minute t − 1.
+- `src/lib/substorm-onset-models.ts`: Parser und Auswertung der sechs eingefrorenen Booster
+  (LightGBM-Text und XGBoost-JSON, je 300 Bäume) und der stückweisen linearen Kalibrierung
+  (`isotonic_linear`). Lädt Manifest und Modelle aus `public/models/substorm-onset/`.
+- `src/lib/substorm-onset.ts`: Quellenpolitik für die 1-Minuten-Rohdaten (SOLAR-1 primär, ACE
+  nur als Backup, nie mischen, DSCOVR/IMAP nie), Rohzeilen zusammenführen, Kachelstatus
+  (Laden, Modellfehler, Datenfehler, unvollständige Eingaben, ok) und Modell-Cache pro
+  Seitenaufruf. Mindestqualität: ≥ 50 % Rohabdeckung im 120-Minuten-Fenster und ≥ 50 %
+  gültige IMF- und Plasma-Minuten.
+- `src/components/OnsetCard.tsx`: Kachel „Substurm-Onset-Prognose“ im Tab Live-Vorhersage
+  (Tabelle 2×3, Ausgabezeit/Erdzeit/Randlücke, Qualitäts-Chips, Details mit Schwellen und
+  Roh-Margins). Modell-README mit Feature-Vertrag und Prüfsummen:
+  `public/models/substorm-onset/README.md`.
+- `tests/substorm-onset.test.ts` und `tests/fixtures/substormOnsetGolden.json`: Paritätstest
+  gegen die Python-Referenz (L1-Shift, 64 Features, Qualität, rohe Margins und kalibrierte
+  Wahrscheinlichkeiten, `vx`-Rückfall), SHA-256-Prüfung der Booster, Quellenpolitik und
+  Zustände. Aufruf: `node --experimental-strip-types --test tests/*.test.ts`.
 - `src/lib/magnetometer.ts`: holt FMI-WFS-, USGS- und INTERMAGNET-Daten (BGS GIN/HAPI) im
   Browser, bildet ΔX und die 10-Minuten-Änderung. Anzeige in
   `src/components/LiveMagnetometers.tsx` (Aktualisierung alle 2 Minuten). Die Daten sind
@@ -357,6 +392,11 @@ Der Workflow braucht in den Repository-Einstellungen Schreibrechte für `GITHUB_
 und die Auswertungsdatei auf `main` aktualisieren kann. Ohne diese Rechte protokolliert er
 nichts. Das Protokoll wächst dauerhaft um etwa 18 MB pro Jahr.
 
+Die Gewichte der Onset-Kachel werden in diesem Repository nicht trainiert. Sie sind der
+eingefrorene Phase-4-Stand aus dem Quellprojekt `substorm-onset-forecast` und liegen
+unverändert unter `public/models/substorm-onset/` (Herkunft, Feature-Vertrag und Prüfsummen in
+[`public/models/substorm-onset/README.md`](public/models/substorm-onset/README.md)).
+
 ## Grenzen
 
 - Modelle sind probabilistisch bzw. stark vereinfacht; keine Garantie für einzelne Substürme.
@@ -379,6 +419,18 @@ nichts. Das Protokoll wächst dauerhaft um etwa 18 MB pro Jahr.
   SuperMAG-Magnetometerdaten (Phase 1 und 2) verbessert die AUC nur um 0,001–0,004 und senkt bei
   gleichem Alarmvolumen die Fehlalarm-Episoden pro Tag leicht. Er ist nicht in der Live-App
   aktiv; SuperMAG liefert keine Echtzeitdaten.
+- Die Onset-Kachel (Phase 4, eingefroren) ist ein eigenes Modell und kein Betriebspunkt. Sie
+  zeigt kalibrierte Wahrscheinlichkeiten für 15/30/60 min (LightGBM + XGBoost, 64 Features,
+  1-Minuten-Raster) und vergleicht nicht automatisch mit einer Alarmschwelle. Trainiert wurde
+  auf SuperMAG-Onsetlisten nach Newell & Gjerloev (2011), Entwicklungsdaten bis exklusiv
+  2023-12-31; der Holdout 2024–2026 wurde für diese App nicht neu ausgewertet. Die Kachel zeigt
+  keine Trefferquote. Unter 50 % Rohabdeckung im 120-Minuten-Fenster oder unter 50 % gültigen
+  IMF-/Plasma-Minuten erscheint keine Zahl; fehlen aktive SOLAR-1-/ACE-Zeilen, bleibt sie ohne
+  Aussage (DSCOVR/IMAP nie, Quellen nie gemischt). Die Verschiebung L1 → Erde ist ein flaches
+  Ballistikmodell (1,41 Mio. km, 150–2200 km/s, Lag ≤ 180 min) und keine OMNI-Korrektur;
+  mehrere Zeilen pro Erde-Minute werden gemittelt. Die Gewichte wurden mit SuperMAG-Labels
+  trainiert; die SuperMAG-Nutzungsregeln sind zu beachten (siehe
+  `public/models/substorm-onset/README.md`). SuperMAG liefert keine Echtzeitdaten.
 - Die operative Prüfung im Tab „Prüfung“ ist ein Protokoll der Live-Vorhersagen. GitHub-Zeitpläne
   können sich verzögern, und die Erdezeit wird aus der geschätzten L1-Laufzeit berechnet; OMNI
   ist auf die Magnetopause verschoben. Die Aussagekraft wächst erst mit vielen Wochen und

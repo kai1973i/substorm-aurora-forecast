@@ -7,6 +7,7 @@ import AuroralOvalChart from "@/components/AuroralOvalChart";
 import LiveMagnetometers from "@/components/LiveMagnetometers";
 import LocalVisibility from "@/components/LocalVisibility";
 import ValidationTab from "@/components/ValidationTab";
+import OnsetCard from "@/components/OnsetCard";
 import modelValidationRaw from "../../public/data/validation-model.json";
 import { getLiveForecast, type LiveForecast } from "@/lib/live";
 import { getGemReproduction, type GemResult } from "@/lib/gem";
@@ -190,8 +191,8 @@ export default function Home() {
           <h1>Substurm-Vorhersage für Polarlicht</h1>
           <p className="subtitle">
             Magnetische Rekonnexion im Sonnenwind lädt den Magnetschweif. Ein deterministisches
-            Physikmodell (WINDMI) und ein statistisches Modell schätzen daraus Substürme und
-            Polarlicht-Aktivität.
+            Physikmodell (WINDMI), ein statistisches Modell und ein eingefrorenes Onset-Modell
+            (LightGBM + XGBoost) schätzen daraus Substürme und Polarlicht-Aktivität.
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -230,7 +231,10 @@ export default function Home() {
             <p className="muted">
               NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE am L1-Punkt. Der Sonnenwind braucht bis zur
               Erde etwa 30–60 Minuten. Der Substurm-Ausblick nennt ein klares 60-Minuten-Fenster
-              nach Ankunft des aktuellen Sonnenwinds an der Erde.
+              nach Ankunft des aktuellen Sonnenwinds an der Erde. Die Kachel
+              „Substurm-Onset-Prognose“ nutzt daneben 1-Minuten-Rohdaten der aktiven SWPC-Quelle
+              (SOLAR-1 primär, ACE nur als Backup) und ein eingefrorenes LightGBM-/XGBoost-Modell
+              für 15/30/60 min.
             </p>
           </div>
           <div>
@@ -352,6 +356,8 @@ export default function Home() {
                 </div>
               </div>
             </div>
+
+            <OnsetCard live={live.onset} />
 
             <div className="grid grid-2" style={{ marginTop: 14 }}>
               <div className="card">
@@ -748,6 +754,64 @@ export default function Home() {
         </div>
 
         <div className="card" style={{ marginTop: 14 }}>
+          <h3>Substurm-Onset-Prognose: LightGBM und XGBoost (Phase 4, eingefroren)</h3>
+          <p className="muted">
+            Eigenes, eingefrorenes Modell für die Wahrscheinlichkeit eines Substurm-Onsets in den
+            nächsten 15, 30 oder 60 Minuten. Es ist unabhängig von der logistischen Regression
+            (60 min) und nutzt 1-Minuten-Rohdaten der aktiven SWPC-Quelle. Die Gewichte liegen
+            unverändert unter <code>public/models/substorm-onset/</code> und werden im Browser
+            ausgewertet.
+          </p>
+          <ul className="tight">
+            <li>
+              Zwei Modellfamilien (LightGBM, XGBoost) × drei Horizonte (15, 30, 60 min), je 300
+              Bäume. 64 kausale Features: Statistik (Mittel, Streuung mit ddof = 1, Minimum,
+              Maximum, letzter Wert) über 120 Minuten für Bt, Bx/By/Bz (GSM), vx (GSE), Dichte,
+              Temperatur und Druck; Newell-, Epsilon- und VBs-Kopplungen über 30/60/120 min;
+              Dipolneigung sowie UT- und Jahreszeit-Terme.
+            </li>
+            <li>
+              Erdzeit kausal aus L1:{" "}
+              <code>earth_time = floor_minute(observation_time + 1.410.000 km / speed)</code>;
+              Zeilen mit speed außerhalb 150–2200 km/s oder Lag &gt; 180 min entfallen, mehrere
+              Zeilen derselben Erde-Minute werden gemittelt. Nur Erde-Minuten vor der Ausgabezeit
+              werden verwendet. Geschlossene Lücken ≤ 5 min werden vorwärts gefüllt und maskiert,
+              offene Randlücken nie; <code>*_last</code> ist der ungefüllte Rohwert der Minute
+              t − 1.
+            </li>
+            <li>
+              Quellenpolitik: SOLAR-1 primär, ACE nur als Backup, Quellen werden nie gemischt;
+              DSCOVR und IMAP werden nie verwendet. Nur Zeilen mit <code>active: true</code> der
+              gewählten Quelle werden gelesen. <code>vx</code> ist <code>proton_vx_gse</code>;
+              nur bei fehlendem Wert gilt <code>−speed</code>. Druck ={" "}
+              <code>2e-6 · Dichte · speed²</code>.
+            </li>
+            <li>
+              Kalibrierung: <code>isotonic_linear</code> (365 Tage), stückweise lineare
+              Interpolation der gespeicherten Stützstellen. Die Kachel zeigt zusätzlich rohe
+              Margins und die Schwellen (<code>tss_optimal</code>,{" "}
+              <code>alarm_budget_1pct</code>, <code>alarm_budget_5pct</code>). Es ist kein
+              operativer Betriebspunkt festgelegt.
+            </li>
+            <li>
+              Labels: ausschließlich Newell &amp; Gjerloev (2011), Onsetliste von SuperMAG.
+              Training auf Entwicklungsdaten bis exklusiv 2023-12-31T21:00:00Z; Kalibrierung und
+              Schwellen nutzen nur Entwicklungsdaten. Der Holdout 2024-01-01 bis 2026-10-31 wurde
+              für diese App nicht neu ausgewertet; die eingefrorene Prüfung im Quellprojekt stimmt
+              mit dem eingefrorenen Modell überein.
+            </li>
+            <li>
+              Mindestqualität: Eine Wahrscheinlichkeit erscheint nur bei mindestens 50 %
+              Rohabdeckung im 120-Minuten-Fenster und mindestens 50 % gültigen IMF- und
+              Plasma-Minuten; sonst zeigt die Kachel „Keine Aussage – Eingaben unvollständig“ mit
+              den Abdeckungswerten. Fehlt eine aktive SOLAR-1-/ACE-Quelle, bleibt die Kachel ohne
+              Aussage. Feature-Vertrag, Herkunft und Prüfsummen:{" "}
+              <code>public/models/substorm-onset/README.md</code>.
+            </li>
+          </ul>
+        </div>
+
+        <div className="card" style={{ marginTop: 14 }}>
           <h3>Polarlicht-Oval: Feldstein-Starkov</h3>
           <p className="muted">
             Die Breite und MLT des Polarlicht-Ovals werden aus dem Betrag des WINDMI-Modell-AL mit
@@ -870,6 +934,15 @@ export default function Home() {
               zusammengefasst.
             </li>
             <li>
+              Onset-Kachel (Phase 4, eingefroren): NOAA-SWPC-RTSW-1-Minuten-Rohdaten (Magnetfeld
+              Bt, Bx/By/Bz GSM; Plasma Geschwindigkeit, vx GSE, Dichte, Temperatur) der als aktiv
+              markierten Quelle (SOLAR-1 primär, ACE nur Backup; DSCOVR/IMAP nie). Label-Quelle der
+              eingefrorenen Modelle: SuperMAG-Onsetliste nach Newell &amp; Gjerloev (2011).
+              Gewichte, Kalibratoren, Schwellen und Prüfsummen unter{" "}
+              <code>public/models/substorm-onset/</code>, beschrieben in{" "}
+              <code>public/models/substorm-onset/README.md</code>.
+            </li>
+            <li>
               Live-Magnetometer: FMI Open Data WFS (finnische Stationen, 1-Minuten-X-Werte,
               CC BY 4.0), USGS Geomagnetism Web Service (Alaska: Barrow, Deadhorse, College,
               Sitka, Shumagin; 1-Minuten-Variation, Public Domain) und INTERMAGNET über den
@@ -962,6 +1035,22 @@ export default function Home() {
               statt OMNI (CDAWeb war nicht erreichbar); das ist eine Näherung. Die frühere
               Prüfung 2002–2004 mit Training nur auf 2001 ergab 34 % erkannte Onsets bei 0,31
               Fehlalarm-Episoden pro Tag (Validierung des früheren Modells, VALIDATION.md).
+            </li>
+            <li>
+              <strong>Onset-Kachel (Phase 4, eingefroren): keine operationelle Warnung.</strong> Die
+              Wahrscheinlichkeiten für 15/30/60 min stammen aus eingefrorenen LightGBM-/XGBoost-
+              Modellen (64 Features, 1-Minuten-Raster), die mit der SuperMAG-Onsetliste nach Newell
+              &amp; Gjerloev (2011) trainiert wurden. Der Holdout 2024–2026 wurde für diese App nicht
+              neu ausgewertet; Kennzahlen zu Trefferquote oder Kalibrierung zeigt die Kachel nicht.
+              Es ist kein Schwellenwert als Betriebspunkt festgelegt. Bei weniger als 50 %
+              Rohabdeckung im 120-Minuten-Fenster oder weniger als 50 % gültigen IMF-/Plasma-
+              Minuten erscheint keine Zahl. Die L1-Verschiebung ist ein flaches Ballistikmodell
+              (1,41 Mio. km, 150–2200 km/s, Lag ≤ 180 min) und keine OMNI-Korrektur. Fehlen aktive
+              SOLAR-1- oder ACE-Zeilen, bleibt die Kachel ohne Aussage (DSCOVR/IMAP werden nie
+              verwendet, Quellen nie gemischt). Intern ausgelöste Substürme kann auch dieses Modell
+              nicht vorhersagen. Die Gewichte wurden mit SuperMAG-Labels trainiert; die
+              SuperMAG-Nutzungsregeln sind zu beachten (siehe{" "}
+              <code>public/models/substorm-onset/README.md</code>).
             </li>
             <li>
               <strong>Das Polarlicht-Oval ist statistisch.</strong> Breite (MLAT) und MLT werden mit
@@ -1129,6 +1218,14 @@ export default function Home() {
               <a href="https://doi.org/10.1029/2012JA017683" target="_blank" rel="noreferrer">doi</a>
             </li>
             <li>
+              SuperMAG (Newell &amp; Gjerloev, 2011): Onsetliste (Listentyp <code>newell</code>),
+              Labels der eingefrorenen Onset-Modelle.{" "}
+              <a href="https://supermag.jhuapl.edu/" target="_blank" rel="noreferrer">
+                supermag.jhuapl.edu
+              </a>
+              .
+            </li>
+            <li>
               INTERMAGNET: International Real-time Magnetic Observatory Network.{" "}
               <a href="https://intermagnet.org" target="_blank" rel="noreferrer">intermagnet.org</a>
               ; Daten über den BGS-Dienst GIN/HAPI:{" "}
@@ -1208,9 +1305,10 @@ export default function Home() {
 
       <footer>
         <p>
-          Substurm-Vorhersage-Demo · WINDMI-Physikmodell und logistische Regression · Zeiten in
-          UTC · Datenquellen NASA OMNI, NOAA SWPC, FMI, USGS, INTERMAGNET, Open-Meteo und UK Polar
-          Data Centre (IMAGE). Kein operationeller Warndienst.{" "}
+          Substurm-Vorhersage-Demo · WINDMI-Physikmodell, logistische Regression und eingefrorenes
+          Phase-4-Onset-Modell (LightGBM/XGBoost) · Zeiten in UTC · Datenquellen NASA OMNI, NOAA
+          SWPC, FMI, USGS, INTERMAGNET, Open-Meteo, UK Polar Data Centre (IMAGE) und SuperMAG
+          (Labels der Onset-Modelle). Kein operationeller Warndienst.{" "}
           {live ? `Letzte Aktualisierung: ${fmtTime(live.fetchedAt)}.` : ""}
         </p>
       </footer>

@@ -179,6 +179,18 @@ section {
   background: rgba(110, 168, 255, 0.12);
 }
 
+.chip.ok {
+  border-color: rgba(91, 214, 163, 0.5);
+  color: var(--good);
+  background: rgba(91, 214, 163, 0.08);
+}
+
+.chip.warn {
+  border-color: rgba(255, 204, 102, 0.5);
+  color: var(--warn);
+  background: rgba(255, 204, 102, 0.08);
+}
+
 .station-head {
   font-size: 0.9rem;
   margin-top: 2px;
@@ -526,6 +538,128 @@ ul.tight li {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 14px;
+}
+
+.onset-card {
+  margin-top: 14px;
+  border-left: 3px solid var(--border);
+}
+
+.onset-card.onset-status-ok {
+  border-left-color: var(--accent);
+}
+
+.onset-card.onset-status-model_error,
+.onset-card.onset-status-data_error {
+  border-left-color: var(--warn);
+}
+
+.onset-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.onset-head h3 {
+  margin: 0;
+}
+
+.onset-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.onset-body p {
+  margin: 0;
+}
+
+.onset-headline {
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.onset-table-wrap {
+  max-width: 560px;
+}
+
+.onset-table {
+  margin-top: 0;
+}
+
+.onset-table th,
+.onset-table td {
+  padding: 7px 10px;
+  vertical-align: middle;
+}
+
+.onset-table thead th {
+  text-align: right;
+}
+
+.onset-table thead th:first-child,
+.onset-table tbody th {
+  text-align: left;
+}
+
+.onset-table tbody th {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.9rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.onset-table td {
+  font-weight: 650;
+  color: var(--text);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.onset-table tbody tr:last-child th,
+.onset-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.onset-issue {
+  font-variant-numeric: tabular-nums;
+}
+
+.onset-chips {
+  margin: 0;
+}
+
+.onset-card details {
+  margin-top: 2px;
+  background: var(--panel-2);
+}
+
+.onset-card details summary {
+  font-size: 0.86rem;
+}
+
+.onset-details p {
+  margin-top: 6px;
+}
+
+.onset-retry {
+  align-self: flex-start;
+}
+
+.onset-note {
+  line-height: 1.5;
+}
+
+.onset-method {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
 }
 
 footer {

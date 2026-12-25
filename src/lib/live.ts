@@ -18,6 +18,7 @@ import {
 } from "./probabilistic.ts";
 import { PROB_MODEL } from "./probabilistic.ts";
 import { predictAuroralOval, type AuroralOval } from "./auroral-oval.ts";
+import { buildOnsetLiveData, type OnsetLiveDataResult } from "./substorm-onset.ts";
 
 const MAG_URL = "https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json";
 const WIND_URL = "https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json";
@@ -68,6 +69,8 @@ export interface LiveForecast {
   oval: (AuroralOval & { earthTime: string }) | null;
   seriesLength: number;
   warnings: string[];
+  /** Frozen Phase-4 onset tile: active SOLAR-1/ACE 1-min raw rows or the source-policy error. */
+  onset: OnsetLiveDataResult;
 }
 
 let cache: { at: number; data: LiveForecast } | null = null;
@@ -156,6 +159,10 @@ export async function getLiveForecast(force = false): Promise<LiveForecast> {
   const warnings: string[] = [];
   if (!Array.isArray(mag) || mag.length === 0) throw new Error("Keine Magnetfelddaten von NOAA SWPC");
   if (!Array.isArray(wind) || wind.length === 0) throw new Error("Keine Plasmadaten von NOAA SWPC");
+
+  // Onset tile: separate 1-minute source-policy selection from the same raw payloads.
+  // The 5-minute models above keep their existing pipeline; nothing is mixed into it.
+  const onset = buildOnsetLiveData(mag, wind);
 
   const windByMinute = new Map<number, SwpcWindRow>();
   for (const r of wind) {
@@ -287,6 +294,7 @@ export async function getLiveForecast(force = false): Promise<LiveForecast> {
     oval,
     seriesLength: bins.length,
     warnings,
+    onset,
   };
   cache = { at: Date.now(), data };
   return data;
