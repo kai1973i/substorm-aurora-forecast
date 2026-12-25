@@ -110,6 +110,12 @@ Die exakte Spaltenreihenfolge steht in `live_models.json["feature_columns"]`
   mehr als 15 Minuten vor der Abruf-/Anzeigezeit liegt (Status `stale`, „Keine
   Aussage – SWPC-Daten veraltet“; Grenze wie `max_data_age_minutes = 15` im
   Python-Live-Pfad).
+- **Verlauf 24 h:** `src/lib/substorm-onset-history.ts` bewertet die letzten 24 h im
+  15-Minuten-Raster (97 Punkte) rückblickend aus den aktuellen SWPC-Rohdaten: kausaler
+  Shift, 64 Features je Ausgabezeit, gleiche Mindestgrenzen und eingefrorene Kalibratoren.
+  Fehlende Fenster bleiben `null` (nie 0, keine Interpolation); der letzte Punkt entspricht
+  der Kachel. Keine archivierte Live-Historie und keine neue Eichung; SWPC liefert etwa
+  24 h der aktiven Quelle, daher fehlen am Fensteranfang meist die ersten ~2 h.
 
 ## Ausgabe und Kalibrierung
 

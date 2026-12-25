@@ -52,6 +52,10 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
      Holdout- und Kalibrierkennzahlen 2024–2026 (TSS, PR-AUC, Brier, ECE). Ausführliche Kennzahlen
      und Betriebspunkte stehen im Tab „Prüfung“. Kein operativer Schwellenwert; die
      Holdout-Kennzahlen sind eingefroren übernommen und wurden für diese App nicht neu berechnet.
+     Unter der Kachel zeigt eine **24-h-Verlaufskachel** die sechs kalibrierten
+     Wahrscheinlichkeiten im 15-Minuten-Raster, rückblickend aus den aktuellen SWPC-Rohdaten
+     berechnet (gleiche Mindestgrenzen, Lücken bleiben leer, keine Interpolation); bei
+     veralteten Daten zeigt auch sie keine Historie.
    - Wählbare **Schwelle** (0,2–0,6) mit den gemessenen Folgen im Test 2022–2024: erkannte Onsets
      und Fehlalarm-Episoden pro Tag (Daten aus `public/data/validation-model.json`).
    - **Lokale Sichtbarkeit** (Näherung): geomagnetische Breite und magnetische Ortszeit des
@@ -189,11 +193,21 @@ Prüfung, Methodik, Grenzen, Quellen. Es wird immer nur ein Tab angezeigt.
   veralteten Daten keine Wahrscheinlichkeit). Kennzahlen zusätzlich im Tab „Prüfung“
   (`src/components/ValidationTab.tsx`). Modell-README mit Feature-Vertrag und Prüfsummen:
   `public/models/substorm-onset/README.md`.
+- `src/lib/substorm-onset-history.ts`: baut den rückblickenden 24-h-Verlauf der
+  Onset-Wahrscheinlichkeiten (15-Minuten-Raster, 97 Punkte) aus den aktiven SWPC-Rohdaten:
+  kausaler L1-Shift, 64 Features je Ausgabezeit, gleiche Mindestgrenzen (≥ 50 %
+  Rohabdeckung/IMF/Plasma, Randlücke ≤ 15 min) und dieselben eingefrorenen Modelle; fehlende
+  Fenster bleiben `null` (nie 0, keine Interpolation).
+- `src/components/OnsetHistoryCard.tsx` und `src/components/OnsetHistoryChart.tsx`:
+  Diagramm-Kachel „Onset-Wahrscheinlichkeiten · Verlauf 24 h“ unter der Prognose (Inline-SVG,
+  LightGBM durchgezogen, XGBoost gestrichelt, Farbe je Horizont). Teilt den Modell-Cache mit
+  `OnsetCard` und zeigt bei veralteten Daten (> 15 min) keine Historie.
 - `tests/substorm-onset.test.ts` und `tests/fixtures/substormOnsetGolden.json`: Paritätstest
   gegen die Python-Referenz (L1-Shift, 64 Features, Qualität, rohe Margins und kalibrierte
   Wahrscheinlichkeiten, `vx`-Rückfall), SHA-256-Prüfung der Booster, Quellenpolitik, Zustände
-  einschließlich veralteter Daten (> 15 min) sowie Konsistenz der Holdout-Kennzahlen
-  (`public/data/onset-holdout.json`) mit den Manifest-Schwellen und den Reliabilitäts-Bins.
+  einschließlich veralteter Daten (> 15 min), Konsistenz der Holdout-Kennzahlen
+  (`public/data/onset-holdout.json`) mit den Manifest-Schwellen und den Reliabilitäts-Bins
+  sowie der 24-h-Verlauf (Kausalität, aktueller Punkt = Kachelwert, Lücken als `null`).
   Aufruf: `node --experimental-strip-types --test tests/*.test.ts`.
 - `src/lib/magnetometer.ts`: holt FMI-WFS-, USGS- und INTERMAGNET-Daten (BGS GIN/HAPI) im
   Browser, bildet ΔX und die 10-Minuten-Änderung. Anzeige in

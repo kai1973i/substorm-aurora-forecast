@@ -1772,6 +1772,16 @@ SHA-256-Prüfsummen stehen in `live_models.json["files"]` und werden von
   Wahrscheinlichkeiten oder Qualitätswerte. Die Grenze entspricht `max_data_age_minutes = 15`
   des Python-Live-Pfads; genau 15 Minuten gelten noch als frisch, ab 15 Minuten und 1 ms nicht
   mehr. Modell-Lade- und -fehlerzustände haben Vorrang.
+- **24-h-Verlauf (Anzeige, keine neue Eichung):** Die Kachel „Onset-Wahrscheinlichkeiten ·
+  Verlauf 24 h“ berechnet die letzten 24 h im 15-Minuten-Raster (97 Punkte) rückblickend aus den
+  aktuellen SWPC-Rohdaten der aktiven Quelle: kausaler L1-Shift, 64 Features je Ausgabezeit,
+  dieselben eingefrorenen Modelle und Kalibratoren sowie dieselben Mindestgrenzen wie die
+  Kachel (≥ 50 % Rohabdeckung, ≥ 50 % gültige IMF-/Plasma-Minuten, Randlücke ≤ 15 min). Der
+  letzte Punkt entspricht der aktuellen Kachel (`tests/substorm-onset.test.ts`). Fehlende
+  Fenster bleiben `null` und werden nicht interpoliert; bei Datenalter > 15 min zeigt auch die
+  Verlaufskachel keine Historie. Es ist keine archivierte Live-Historie und keine neue
+  Holdout- oder Kalibrierauswertung. SWPC liefert für die aktive Quelle etwa 24 h; dadurch
+  fehlen am Anfang des 24-h-Fensters meist die ersten ~2 h (120-Minuten-Vorgeschichte).
 - **Quellen und SuperMAG:** Die Live-Eingaben kommen aus NOAA-SWPC-RTSW-1-Minuten-Rohdaten
   der aktiven Quelle (SOLAR-1 primär, ACE nur Backup; DSCOVR/IMAP nie, Quellen nie gemischt).
   Die Gewichte wurden mit SuperMAG-Onsetlisten trainiert; die SuperMAG-Nutzungsregeln sind zu

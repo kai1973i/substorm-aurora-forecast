@@ -8,6 +8,7 @@ import LiveMagnetometers from "@/components/LiveMagnetometers";
 import LocalVisibility from "@/components/LocalVisibility";
 import ValidationTab from "@/components/ValidationTab";
 import OnsetCard from "@/components/OnsetCard";
+import OnsetHistoryCard from "@/components/OnsetHistoryCard";
 import modelValidationRaw from "../../public/data/validation-model.json";
 import { getLiveForecast, type LiveForecast } from "@/lib/live";
 import { getGemReproduction, type GemResult } from "@/lib/gem";
@@ -358,6 +359,7 @@ export default function Home() {
             </div>
 
             <OnsetCard live={live.onset} />
+            <OnsetHistoryCard live={live.onset} />
 
             <div className="grid grid-2" style={{ marginTop: 14 }}>
               <div className="card">
@@ -804,6 +806,17 @@ export default function Home() {
               stimmt mit dem eingefrorenen Modell überein.
             </li>
             <li>
+              Verlauf 24 h: Die Diagramm-Kachel unter der Prognose zeigt die letzten 24 Stunden der
+              kalibrierten Wahrscheinlichkeiten im 15-Minuten-Raster (LightGBM durchgezogen,
+              XGBoost gestrichelt, Farbe je Horizont). Sie wird rückblickend mit denselben
+              eingefrorenen Modellen, derselben kausalen Feature-Pipeline und denselben
+              Mindestgrenzen (≥ 50 % Rohabdeckung, ≥ 50 % gültige IMF-/Plasma-Minuten, Randlücke ≤
+              15 min) aus den aktuellen SWPC-Rohdaten berechnet. Fehlende Fenster bleiben Lücken
+              (keine Interpolation, keine 0); bei Datenalter &gt; 15 min zeigt auch die
+              Verlaufskachel keine Historie. Es ist keine archivierte Live-Historie; SWPC liefert
+              für die aktive Quelle etwa 24 h.
+            </li>
+            <li>
               Mindestqualität und Datenalter: Eine Wahrscheinlichkeit erscheint nur bei mindestens
               50 % Rohabdeckung im 120-Minuten-Fenster und mindestens 50 % gültigen IMF- und
               Plasma-Minuten; sonst zeigt die Kachel „Keine Aussage – Eingaben unvollständig“ mit
@@ -1054,7 +1067,10 @@ export default function Home() {
               festgelegt. Bei weniger als 50 % Rohabdeckung im 120-Minuten-Fenster oder weniger als
               50 % gültigen IMF-/Plasma-Minuten erscheint keine Zahl; das gilt auch, wenn die
               jüngste aktive SWPC-Beobachtung älter als 15 Minuten ist („Keine Aussage – SWPC-Daten
-              veraltet“). Die L1-Verschiebung ist ein flaches Ballistikmodell
+              veraltet“). Die 24-h-Verlaufskachel wird rückblickend aus den aktuellen
+              SWPC-Rohdaten berechnet und ist kein archiviertes Live-Log; SWPC liefert etwa 24 h,
+              daher fehlen am Anfang des Fensters meist die ersten ~2 h Vorgeschichte. Die
+              L1-Verschiebung ist ein flaches Ballistikmodell
               (1,41 Mio. km, 150–2200 km/s, Lag ≤ 180 min) und keine OMNI-Korrektur. Fehlen aktive
               SOLAR-1- oder ACE-Zeilen, bleibt die Kachel ohne Aussage (DSCOVR/IMAP werden nie
               verwendet, Quellen nie gemischt). Intern ausgelöste Substürme kann auch dieses Modell

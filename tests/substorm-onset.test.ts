@@ -24,6 +24,12 @@ import {
   type OnsetLiveData,
   type SubstormOnsetQuality,
 } from "../src/lib/substorm-onset.ts";
+import {
+  ONSET_HISTORY_HOURS,
+  ONSET_HISTORY_POINTS,
+  ONSET_HISTORY_STEP_MINUTES,
+  buildOnsetHistory,
+} from "../src/lib/substorm-onset-history.ts";
 
 interface GoldenPrediction {
   raw: Record<string, Record<string, number>>;
@@ -676,4 +682,121 @@ test("SWPC source policy: SOLAR-1 primary, ACE backup, DSCOVR/IMAP never used", 
   const empty = buildOnsetLiveData([], [windRow(0, "SOLAR1", true)]);
   assert.equal(empty.data, null);
   assert.match(empty.error ?? "", /keine vollständigen 1-Minuten-Rohdaten/);
+});
+
+test("24 h onset probability history is causal, aligned and keeps missing windows null", () => {
+  const c = fixture.liveCase;
+  const data = liveData(c.rawRows, c.rangeEndMs);
+  const base = { data, models };
+
+  const result = buildOnsetHistory(base);
+  assert.equal(ONSET_HISTORY_HOURS, 24);
+  assert.equal(ONSET_HISTORY_STEP_MINUTES, 15);
+  assert.equal(ONSET_HISTORY_POINTS, 97);
+  assert.equal(result.totalPoints, 97);
+  assert.equal(result.times.length, 97);
+  assert.equal(result.issueMs, c.issueMs);
+  assert.equal(result.fromMs, c.issueMs - 24 * 3600 * 1000);
+  assert.equal(result.toMs, c.issueMs);
+  assert.equal(result.times[0], result.fromMs);
+  assert.equal(result.times[result.times.length - 1], c.issueMs);
+  for (let i = 1; i < result.times.length; i++) {
+    assert.equal(result.times[i] - result.times[i - 1], 15 * 60_000);
+  }
+
+  // The newest point equals the current live tile probabilities exactly.
+  const status = buildSubstormOnsetStatus({ data, models, modelState: "ready", nowMs: c.issueMs });
+  assert.equal(status.status, "ok");
+  assert.ok(status.probabilities);
+  const lastIndex = result.times.length - 1;
+  for (const model of ONSET_MODEL_NAMES) {
+    for (const horizon of ONSET_HORIZONS) {
+      const values = result.probabilities[model][horizon];
+      assert.equal(values.length, result.times.length);
+      const last = values[lastIndex];
+      assert.equal(typeof last, "number");
+      assert.ok(
+        Math.abs((last as number) - status.probabilities![model][horizon].probability) < 1e-12,
+        `${model}/h${horizon}: current history point equals tile`,
+      );
+      for (const value of values) {
+        if (value !== null) assert.ok(value >= 0 && value <= 1, `${model}/h${horizon} in [0,1]`);
+      }
+    }
+  }
+
+  // Golden raw rows span only about 4.3 h: early points of the 24 h window stay null.
+  const firstRawMs = c.rawRows[0].tMs as number;
+  assert.ok(firstRawMs > result.fromMs);
+  assert.equal(result.probabilities.lightgbm[15][0], null);
+  assert.ok(result.validPoints > 0 && result.validPoints < result.totalPoints);
+  assert.ok(result.firstValidMs !== null && result.firstValidMs > firstRawMs);
+  assert.equal(result.lastValidMs, c.issueMs);
+  let countedValid = 0;
+  for (let i = 0; i < result.times.length; i++) {
+    const values = ONSET_MODEL_NAMES.flatMap((model) =>
+      ONSET_HORIZONS.map((horizon) => result.probabilities[model][horizon][i]),
+    );
+    const nonNull = values.filter((v) => v !== null);
+    assert.ok(nonNull.length === 0 || nonNull.length === values.length, "point is all-or-nothing");
+    if (nonNull.length === values.length) countedValid++;
+    if (result.times[i] < result.firstValidMs!) assert.equal(nonNull.length, 0);
+  }
+  assert.equal(countedValid, result.validPoints);
+
+  // Deterministic for equal inputs.
+  assert.deepEqual(buildOnsetHistory(base), result);
+
+  // Custom grid: 3 h at 30-minute steps -> 7 aligned points, same newest probabilities.
+  const short = buildOnsetHistory({ ...base, hours: 3, stepMinutes: 30 });
+  assert.equal(short.totalPoints, 7);
+  assert.equal(short.times.length, 7);
+  assert.equal(short.fromMs, c.issueMs - 3 * 3600 * 1000);
+  assert.equal(short.times[6], c.issueMs);
+  for (let i = 1; i < short.times.length; i++) {
+    assert.equal(short.times[i] - short.times[i - 1], 30 * 60_000);
+  }
+  assert.equal(short.probabilities.lightgbm[60][6], result.probabilities.lightgbm[60][lastIndex]);
+  assert.ok(short.validPoints >= 1);
+});
+
+test("onset history emits null (not 0) when inputs are incomplete or invalid", () => {
+  const c = fixture.liveCase;
+  const noBxRaws = rawRowsFromGolden(c.rawRows, true).map((row) => ({
+    ...row,
+    bx_gsm: Number.NaN,
+  }));
+  const noBx = buildOnsetHistory({
+    data: {
+      source: "SOLAR1",
+      fallbackUsed: false,
+      rawRows: noBxRaws,
+      referenceMs: c.rangeEndMs,
+      ignoredForbiddenRows: 0,
+    },
+    models,
+    hours: 3,
+    stepMinutes: 30,
+  });
+  assert.equal(noBx.validPoints, 0);
+  assert.equal(noBx.firstValidMs, null);
+  assert.equal(noBx.lastValidMs, null);
+  for (const model of ONSET_MODEL_NAMES) {
+    for (const horizon of ONSET_HORIZONS) {
+      const values = noBx.probabilities[model][horizon];
+      assert.equal(values.length, noBx.times.length);
+      assert.ok(values.every((value) => value === null), `${model}/h${horizon} null not 0`);
+    }
+  }
+
+  // Issue times must be aligned to whole UTC minutes.
+  assert.throws(
+    () =>
+      buildOnsetHistory({
+        data: liveData(c.rawRows, c.rangeEndMs),
+        models,
+        issueMs: c.issueMs + 1,
+      }),
+    /ganze UTC-Minute/,
+  );
 });
