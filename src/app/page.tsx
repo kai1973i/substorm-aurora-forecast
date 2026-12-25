@@ -15,6 +15,7 @@ import QuickStatus from "@/components/QuickStatus";
 import NightWindowsCard from "@/components/NightWindowsCard";
 import ExposureCard from "@/components/ExposureCard";
 import LiveRefreshBar from "@/components/LiveRefreshBar";
+import SettingsPanel from "@/components/SettingsPanel";
 import { useLocalConditions } from "@/components/useLocalConditions";
 import { useObserverAlert } from "@/components/useObserverAlert";
 import { cloudStateFromWeather, deriveQuickStatus } from "@/lib/outdoor-status";
@@ -109,6 +110,7 @@ type TabId = (typeof TABS)[number]["id"];
 const LIVE_SUBTABS = [
   { id: "uebersicht", label: "Übersicht" },
   { id: "vor-ort", label: "Vor Ort" },
+  { id: "einstellungen", label: "Einstellungen" },
   { id: "daten", label: "Daten & Modelle" },
 ] as const;
 
@@ -548,6 +550,7 @@ export default function Home() {
                   local={localConditions}
                   alert={observerAlert}
                   onEditLocation={openLocationEditor}
+                  onOpenSettings={() => setLiveSubTab("einstellungen")}
                 />
                 <div className="card forecast-hero">
               <div className="forecast-grid">
@@ -571,34 +574,21 @@ export default function Home() {
                         Einstufung: <span className="pill">{cat?.label}</span>
                       </div>
                       <div className="controls" style={{ marginTop: 8 }}>
-                        <label>
-                          Schwelle{" "}
-                          <select
-                            value={threshold}
-                            onChange={(e) => setThreshold(Number(e.target.value))}
-                            aria-label="Wahrscheinlichkeitsschwelle wählen"
-                          >
-                            {THRESHOLD_ROWS.map((r) => (
-                              <option key={r.threshold} value={r.threshold}>
-                                {fmtNum(r.threshold, 1)}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <span className="pill">
+                        <span className="pill" data-overview-threshold-state>
                           {live.probability.probability >= threshold
                             ? "über der Schwelle"
                             : "unter der Schwelle"}
                         </span>
+                        <span className="muted">Schwelle {fmtNum(threshold * 100, 0)} %</span>
+                        <button
+                          type="button"
+                          className="linklike"
+                          onClick={() => setLiveSubTab("einstellungen")}
+                          data-overview-open-threshold-settings
+                        >
+                          in Einstellungen ändern
+                        </button>
                       </div>
-                      {thresholdRow ? (
-                        <p className="muted" style={{ marginTop: 6 }}>
-                          Bei Schwelle {fmtNum(thresholdRow.threshold, 1)}: {" "}
-                          {fmtNum(thresholdRow.hitRateEventsAl * 100, 1)} % der Onsets erkannt, {" "}
-                          {fmtNum(thresholdRow.falseAlertEpisodesPerDayAl, 2)} Fehlalarm-Episoden pro
-                          Tag (Test 2022–2024, AL).
-                        </p>
-                      ) : null}
                     </>
                   ) : (
                     <p className="muted">{live.probabilityError ?? "Nicht verfügbar."}</p>
@@ -673,6 +663,19 @@ export default function Home() {
                 <NightWindowsCard conditions={localConditions} />
                 <ExposureCard conditions={localConditions} />
               </div>
+            ) : null}
+
+            {liveSubTab === "einstellungen" ? (
+              <SettingsPanel
+                alert={observerAlert}
+                threshold={threshold}
+                thresholdRows={THRESHOLD_ROWS}
+                thresholdRow={thresholdRow}
+                onThresholdChange={setThreshold}
+                local={localConditions}
+                onOpenLocation={openLocationEditor}
+                onOpenValidation={() => setTab("pruefung")}
+              />
             ) : null}
 
             {liveSubTab === "daten" ? (
@@ -1161,18 +1164,23 @@ export default function Home() {
               kein Warndienst. Zusätzlich zeigt die Oval-Karte und der Schnellstatus die
               Modell-AL-Schwelle, ab der diffuses Licht und Hauptoval den gewählten Ort bei
               seiner jetzigen MLT erreichen (Rückwärtssuche im Feldstein-Starkov-Oval, Näherung,
-              Modellgrenze 650 nT; kein neues Modell).
+              Modellgrenze 650 nT; kein neues Modell). Die Schwelle wird im Untertab
+              „Einstellungen“ gewählt; dieselbe Wahl gilt im Tab „Prüfung“.
             </li>
             <li>
-              Live-Ansicht in drei Untertabs: „Übersicht“ (Schnellstatus und Hauptmodell,
-              60-Minuten-Modell 3.0.0), „Vor Ort“ (lokale Sichtbarkeit, gespeicherte Orte,
-              Himmelsrichtung, Fotografie-Fenster, Belichtungsrechner) und „Daten &amp; Modelle“ (WINDMI, Solarwind,
-              Oval, Diagramm, Drivers, Modellstand). Das zweite Modell (Phase 4:
-              Substurm-Onset-Prognose 15/30/60 min mit Verlauf) steht dort in einem eingeklappten
-              Detailbereich und wird erst beim Öffnen geladen; die Gewichte (ca. 16,8 MB) werden
-              nicht beim Seitenaufruf übertragen. Die Modelle werden nicht gemischt: Für draußen
-              gilt das 60-Minuten-Modell 3.0.0. Die Aktualisierungsleiste bleibt in allen
-              Untertabs sichtbar.
+              Live-Ansicht in vier Untertabs: „Übersicht“ (Schnellstatus, Hauptmodell,
+              60-Minuten-Modell 3.0.0 und Polarlicht-Oval), „Vor Ort“ (lokale Sichtbarkeit,
+              gespeicherte Orte, Himmelsrichtung, Fotografie-Fenster, Belichtungsrechner),
+              „Einstellungen“ (Beobachtungsalarm, Bz-Vorwarnung, Systemhinweis, Alarmtest,
+              Wahrscheinlichkeitsschwelle, Standortübersicht mit Wechsel zu „Vor Ort“) und
+              „Daten &amp; Modelle“ (WINDMI, Solarwind, Oval, Diagramm, Drivers, Modellstand). Die
+              Übersicht zeigt nur Status, Prognose und ausgelöste Hinweise; Schalter und
+              Erklärungen stehen unter „Einstellungen“. Das zweite Modell (Phase 4:
+              Substurm-Onset-Prognose 15/30/60 min mit Verlauf) steht unter „Daten &amp; Modelle“
+              in einem eingeklappten Detailbereich und wird erst beim Öffnen geladen; die
+              Gewichte (ca. 16,8 MB) werden nicht beim Seitenaufruf übertragen. Die Modelle werden
+              nicht gemischt: Für draußen gilt das 60-Minuten-Modell 3.0.0. Die
+              Aktualisierungsleiste bleibt in allen Untertabs sichtbar.
             </li>
             <li>
               Gespeicherte Orte, Himmelsrichtung und Kompass: Bis zu 5 benannte Orte (Name und
@@ -1216,8 +1224,10 @@ export default function Home() {
               Speicherung, keine Garantie für die Belichtung.
             </li>
             <li>
-              Beobachtungsalarm: Eine lokale Hilfe, die nur bei geöffnetem, sichtbarem Tab
-              arbeitet. Nach dem Einschalten löst sie einmal pro zusammenhängender „Jetzt
+              Beobachtungsalarm (Untertab „Einstellungen“): Eine lokale Hilfe, die nur bei
+              geöffnetem, sichtbarem Tab arbeitet und nicht gespeichert wird. Die Übersicht zeigt
+              nur eine kompakte Alarmzeile und ausgelöste Hinweise. Nach dem Einschalten löst sie
+              einmal pro zusammenhängender „Jetzt
               beobachten“-Phase (Alarm aktiv, dunkel, Wolken unter 80 %, frische Solarwind-Daten)
               einen Ton (Web Audio, 880/1175 Hz) und Vibration aus. „Alarm testen“ spielt Ton und
               Vibration sofort; ein optionaler Systemhinweis wird nur nach ausdrücklicher Freigabe
@@ -1229,7 +1239,7 @@ export default function Home() {
               Alarm wird nicht gespeichert, nutzt keinen Push-Dienst und ist kein Warndienst;
               Ton, Vibration und Systemhinweis hängen vom Browser und den Geräteeinstellungen ab.
               Zusätzlich lässt sich unabhängig davon eine <strong>Bz-Vorwarnung</strong>
-              einschalten: Sie meldet einmal je Episode mit Ton, Vibration und optionalem
+              im selben Untertab einschalten: Sie meldet einmal je Episode mit Ton, Vibration und optionalem
               Systemhinweis, wenn der letzte Bz-Wert (GSM) auf −8 nT oder tiefer fällt oder der
               Sonnenwind 550 km/s oder mehr erreicht – auch bevor die Wahrscheinlichkeitsschwelle
               greift. Die Episode bleibt aktiv, solange Bz ≤ −5 nT oder der Sonnenwind ≥ 500 km/s
@@ -1245,7 +1255,9 @@ export default function Home() {
               ersten Bild angewendet. Das Wachhalten gilt nur für die sichtbare Seite, wird vom
               Browser beim Ausblenden des Tabs freigegeben und beim Zurückkehren erneut
               angefordert; unterstützt der Browser es nicht oder lehnt er es ab, zeigt die Leiste
-              das an. Das Wachhalten belastet den Akku.
+              das an. Das Wachhalten belastet den Akku. Die Leiste bleibt in allen Tabs sichtbar
+              und steht bewusst nicht im Untertab „Einstellungen“, damit Nachtmodus, Dimmer und
+              Wachhalten nachts ohne Umweg erreichbar sind.
             </li>
             <li>
               Rückblickende Prüfung und Drift: Der Workflow wertet das Archiv einmal täglich gegen
@@ -1615,7 +1627,9 @@ export default function Home() {
               Astronomie-Näherung für Sonne und Mond; sie sind keine Minute-für-Minute-Vorhersage
               und keine Garantie für freie Sicht. Fehlende Stundenwerte werden nicht gefüllt und
               unterbrechen ein Fenster. Der Beobachtungsalarm und die Bz-Vorwarnung laufen nur im
-              geöffneten, sichtbaren Tab, speichern nichts und senden keine Push-Mitteilung; der optionale Systemhinweis
+              geöffneten, sichtbaren Tab, speichern nichts und senden keine Push-Mitteilung; ihre
+              Schalter und die Wahrscheinlichkeitsschwelle stehen im Untertab „Einstellungen“ und
+              gelten nur für die Sitzung. Der optionale Systemhinweis
               erscheint nur nach Browser-Freigabe und solange die Seite offen ist. Er nutzt einen
               kleinen Service Worker nur zur Anzeige und für Klicks (kein Caching, kein Push).
               Verpasste Phasen werden nicht nachgemeldet. Wo Web Audio, Vibration, Systemhinweise

@@ -10,11 +10,7 @@ import {
 import type { ObserverAlertApi } from "@/components/useObserverAlert";
 import type { LocalConditionsState } from "@/components/useLocalConditions";
 import { formatOvalReachCompact } from "@/lib/oval-threshold";
-import {
-  BZ_PREWARNING_BZ_SOUTH_NT,
-  BZ_PREWARNING_SPEED_KM_S,
-  formatBzPreWarningReason,
-} from "@/lib/bz-prewarning";
+import { formatBzPreWarningReason } from "@/lib/bz-prewarning";
 import {
   NIGHT_WINDOW_HORIZON_HOURS,
   firstClearDarkGap,
@@ -31,6 +27,7 @@ interface QuickStatusProps {
   local: LocalConditionsState;
   alert: ObserverAlertApi;
   onEditLocation: () => void;
+  onOpenSettings: () => void;
 }
 
 function pad2(value: number): string {
@@ -80,8 +77,8 @@ function trendTitle(trend: TrendDirection | null): string {
 /**
  * Outdoor quick status at the top of the Live overview. Summarizes the 60-minute
  * probability, alarm state, trend, darkness and cloud cover for the selected place.
- * Adds no new forecast. Also offers saved-place switching and the local observation
- * alert (tone + vibration when alarm, darkness and usable clouds align).
+ * Adds no new forecast. Also offers saved-place switching and a compact read-only alert
+ * status; alarm controls live in the "Einstellungen" subtab and firing messages stay visible.
  */
 export default function QuickStatus({
   live,
@@ -90,6 +87,7 @@ export default function QuickStatus({
   local,
   alert,
   onEditLocation,
+  onOpenSettings,
 }: QuickStatusProps) {
   const probability = live.probability?.probability ?? null;
   const trendPp = live.probabilityTrend?.deltaPp ?? null;
@@ -196,18 +194,6 @@ export default function QuickStatus({
       ? new Date(alert.preWarningState.lastTriggeredAtMs).toISOString()
       : null;
   const preReason = formatBzPreWarningReason(alert.preWarningState);
-  const bzLimit = `−${fmtNum(Math.abs(BZ_PREWARNING_BZ_SOUTH_NT), 0)} nT`;
-  const speedLimit = `${fmtNum(BZ_PREWARNING_SPEED_KM_S, 0)} km/s`;
-  const notifyUnavailable =
-    alert.notifyPermission === "unsupported" || alert.notifyPermission === "denied";
-  const notifyLabel =
-    alert.notifyPermission === "unsupported"
-      ? "Systemhinweis nicht verfügbar"
-      : alert.notifyPermission === "denied"
-        ? "Systemhinweis blockiert"
-        : alert.notifyEnabled
-          ? "Systemhinweis an"
-          : "Systemhinweis";
 
   return (
     <section
@@ -372,127 +358,46 @@ export default function QuickStatus({
         </div>
       ) : null}
 
-      <div
-        className="quick-alert"
-        data-observe-alert
-        data-observe-alert-phase={alertPhase}
-        data-observe-alert-system={alert.notifyEnabled ? "on" : "off"}
-        data-bz-prewarning-container
-      >
-        <div className="quick-alert-main">
-          <button
-            type="button"
-            className="quick-alert-btn"
-            aria-pressed={alertOn}
-            onClick={alert.toggle}
-            data-observe-alert-toggle
-          >
-            <span className="outdoor-indicator" aria-hidden="true" />
-            <span className="quick-label-long">
-              {alertOn ? "Beobachtungsalarm ausschalten" : "Beobachtungsalarm einschalten"}
-            </span>
-            <span className="quick-label-short">{alertOn ? "Alarm aus" : "Alarm an"}</span>
-          </button>
-          <div className="quick-alert-tools">
-            <button
-              type="button"
-              className={`quick-alert-tool${preWarningOn ? " active" : ""}`}
-              aria-pressed={preWarningOn}
-              onClick={alert.togglePreWarning}
-              title={`Unabhängig vom Beobachtungsalarm: einmalige Vorwarnung, wenn Bz auf ${bzLimit} oder tiefer fällt (GSM) oder der Sonnenwind ${speedLimit} oder mehr erreicht; nur bei geöffnetem, sichtbarem Tab`}
-              data-bz-prewarning-toggle
-            >
-              {preWarningOn ? "Bz-Vorwarnung an" : "Bz-Vorwarnung"}
-            </button>
-            <button
-              type="button"
-              className="quick-alert-tool"
-              onClick={alert.test}
-              data-observe-alert-test
-            >
-              Alarm testen
-            </button>
-            <button
-              type="button"
-              className={`quick-alert-tool${alert.notifyEnabled ? " active" : ""}`}
-              aria-pressed={alert.notifyEnabled}
-              onClick={alert.toggleNotify}
-              disabled={notifyUnavailable}
-              title={
-                alert.notifyPermission === "denied"
-                  ? "Systemhinweise sind im Browser blockiert. Bitte in den Seiteneinstellungen erlauben."
-                  : alert.notifyPermission === "unsupported"
-                    ? "Dieser Browser unterstützt keine Systemhinweise."
-                    : "Zusätzlicher Hinweis des Systems, solange die Seite geöffnet ist"
-              }
-              data-observe-alert-notify
-            >
-              {notifyLabel}
-            </button>
-          </div>
-        </div>
-        <div className="quick-alert-text">
-          {alertPhase === "triggered" && triggeredIso !== null ? (
-            <p className="quick-alert-msg quick-alert-msg-on" role="alert" data-observe-alert-message>
-              <strong>Ausgelöst um {fmtClock(triggeredIso)}:</strong> Alarm aktiv, dunkel und nicht
-              stark bewölkt. Jetzt lohnt ein Blick nach draußen.
-            </p>
-          ) : alertPhase === "armed" ? (
-            <p className="quick-alert-msg" data-observe-alert-message>
-              Scharf: wartet auf Alarm, Dunkelheit und freie Sicht. Ton und Vibration, sobald alles
-              zusammenkommt. Gilt nur bei geöffnetem, sichtbarem Tab
-              {alert.notifyEnabled ? "; zusätzlich als Systemhinweis" : ""}.
-            </p>
-          ) : (
-            <p className="quick-alert-msg muted" data-observe-alert-message>
-              Optional: Ton und Vibration, sobald Alarm, Dunkelheit und freie Sicht zusammenkommen.
-              Gilt nur bei geöffnetem, sichtbarem Tab, nicht in der geschlossenen App.
-              {alert.notifyEnabled ? " Systemhinweis ist eingeschaltet." : ""}
-            </p>
-          )}
-          {alert.testMessage ? (
-            <p className="quick-alert-msg" role="status" data-observe-alert-test-message>
-              {alert.testMessage}
-            </p>
-          ) : null}
-          {alert.notifyError ? (
-            <p className="quick-alert-msg quick-alert-msg-on" role="alert" data-observe-alert-notify-error>
-              {alert.notifyError}
-            </p>
-          ) : null}
-          <div
-            className="quick-prewarning"
-            data-bz-prewarning
-            data-bz-prewarning-phase={alert.preWarningPhase}
-          >
-            {alert.preWarningPhase === "triggered" && preTriggeredIso !== null ? (
-              <p
-                className="quick-alert-msg quick-alert-msg-prewarn"
-                role="alert"
-                data-bz-prewarning-message
-              >
-                <strong>Bz-Vorwarnung um {fmtClock(preTriggeredIso)}:</strong> {preReason}.
-                Aktivität kann in den nächsten Minuten steigen – jetzt lohnt ein Blick auf den
-                Schnellstatus. Einmal je Episode; gilt nur bei geöffnetem Tab.
-              </p>
-            ) : preWarningOn ? (
-              <p className="quick-alert-msg muted" data-bz-prewarning-message>
-                Bz-Vorwarnung scharf: meldet einmal je Episode, wenn Bz auf {bzLimit} oder tiefer
-                fällt (GSM) oder der Sonnenwind {speedLimit} oder mehr erreicht – auch bevor der
-                Beobachtungsalarm auslöst. Gilt nur bei geöffnetem, sichtbarem Tab
-                {alert.notifyEnabled ? "; zusätzlich als Systemhinweis" : ""}.
-              </p>
-            ) : (
-              <p className="quick-alert-msg muted" data-bz-prewarning-message>
-                Bz-Vorwarnung (optional): einmaliger früher Hinweis, wenn Bz auf {bzLimit} oder
-                tiefer fällt (GSM) oder der Sonnenwind {speedLimit} oder mehr erreicht –
-                unabhängig vom Beobachtungsalarm. Nur bei geöffnetem, sichtbarem Tab; erhöhte
-                Fehlalarmgefahr, kein Warndienst.
-              </p>
-            )}
-          </div>
-        </div>
+      <div className="quick-overview-settings" data-quick-overview-settings>
+        <span className="quick-overview-status" data-quick-alert-summary>
+          <span className={`quick-state-dot${alertOn ? " on" : ""}`} aria-hidden="true" />
+          Beobachtungsalarm {alertOn ? "an" : "aus"}
+          {" · "}
+          <span className={`quick-state-dot${preWarningOn ? " on" : ""}`} aria-hidden="true" />
+          Bz-Vorwarnung {preWarningOn ? "an" : "aus"}
+          {alert.notifyEnabled ? " · Systemhinweis an" : ""}
+        </span>
+        <button
+          type="button"
+          className="quick-edit"
+          onClick={onOpenSettings}
+          data-quick-open-settings
+        >
+          Einstellungen
+        </button>
       </div>
+
+      {alertPhase === "triggered" && triggeredIso !== null ? (
+        <p
+          className="quick-alert-msg quick-alert-msg-on quick-fired"
+          role="alert"
+          data-quick-alert-fired
+        >
+          <strong>Beobachtungsalarm um {fmtClock(triggeredIso)} ausgelöst:</strong> Alarm aktiv,
+          dunkel und nicht stark bewölkt. Jetzt lohnt ein Blick nach draußen.
+        </p>
+      ) : null}
+
+      {alert.preWarningPhase === "triggered" && preTriggeredIso !== null ? (
+        <p
+          className="quick-alert-msg quick-alert-msg-prewarn quick-fired"
+          role="alert"
+          data-quick-bz-fired
+        >
+          <strong>Bz-Vorwarnung um {fmtClock(preTriggeredIso)}:</strong> {preReason}. Aktivität
+          kann in den nächsten Minuten steigen.
+        </p>
+      ) : null}
 
       {local.geoError ? (
         <p className="quick-geo-error" role="alert">

@@ -2968,6 +2968,98 @@ html::after {
   display: none;
 }
 
+.quick-overview-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.quick-overview-status {
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.quick-state-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 0 2px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  background: transparent;
+  vertical-align: 1px;
+}
+
+.quick-state-dot.on {
+  border-color: var(--good);
+  background: var(--good);
+}
+
+.quick-fired {
+  margin-top: 8px;
+}
+
+.quick-fired + .quick-fired {
+  margin-top: 4px;
+}
+
+/* Live settings subtab: alarm controls, threshold and place pointer. */
+.settings-stack {
+  display: grid;
+  gap: 14px;
+}
+
+.settings-card h3 {
+  margin-top: 0;
+  margin-bottom: 6px;
+}
+
+.settings-intro {
+  margin: 0 0 10px;
+  line-height: 1.5;
+}
+
+.settings-note {
+  margin: 10px 0 0;
+  line-height: 1.45;
+}
+
+.settings-alarm-box {
+  margin-top: 0;
+}
+
+.settings-stats {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-location {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.settings-footer-note {
+  margin: 12px 2px 0;
+  line-height: 1.5;
+}
+
 /* Local visibility: saved places, viewing direction, compass and photography windows. */
 .places-box {
   margin-top: 14px;

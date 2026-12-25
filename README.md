@@ -49,11 +49,14 @@ URLs per `NEXT_PUBLIC_ONSET_ARCHIVE_URL` und `NEXT_PUBLIC_ONSET_VERIFICATION_URL
 
 Die Themen sind in Tabs geordnet: Live-Vorhersage, Beispiele, Live-Magnetometer, GEM-Reproduktion
 2000, Prüfung, Methodik, Grenzen, Quellen, Datenschutz. Es wird immer nur ein Tab angezeigt. Die Live-Vorhersage
-ist noch einmal in drei Untertabs gegliedert, damit die wichtigsten Karten schnell sichtbar sind:
+ist noch einmal in vier Untertabs gegliedert, damit die wichtigsten Karten schnell sichtbar sind:
 **Übersicht** (Schnellstatus, Hauptmodell und Polarlicht-Oval mit aktueller UTC-Zeit), **Vor Ort**
-(lokale Sichtbarkeit, gespeicherte Orte, Himmelsrichtung, Fotografie-Fenster, Belichtungsrechner) und **Daten & Modelle**
-(WINDMI, Solarwind, Diagramm, Drivers, zweites Modell, Modellstand). Die Aktualisierungsleiste
-bleibt in allen Untertabs oben.
+(lokale Sichtbarkeit, gespeicherte Orte, Himmelsrichtung, Fotografie-Fenster, Belichtungsrechner),
+**Einstellungen** (Beobachtungsalarm, Bz-Vorwarnung, Systemhinweis, Alarmtest,
+Wahrscheinlichkeitsschwelle und Standortübersicht mit Wechsel zu „Vor Ort“) und **Daten & Modelle**
+(WINDMI, Solarwind, Diagramm, Drivers, zweites Modell, Modellstand). Die Übersicht zeigt nur
+Status, Prognose und ausgelöste Hinweise; eine kompakte Alarmzeile führt zu den Einstellungen.
+Die Aktualisierungsleiste bleibt in allen Untertabs oben.
 Auf schmalen Bildschirmen sind die Haupt-Tabs eine waagerecht wischbare Reihe, damit der
 Schnellstatus nicht weit nach unten rutscht.
 
@@ -106,7 +109,7 @@ Schnellstatus nicht weit nach unten rutscht.
      desselben Standorts, ISO-Startwerten bei offener Blende (400–800 bei hellem Mond, 800–1600
      in der Dämmerung, 1600–3200 bei dunklem Himmel) und Blendenhinweis. Reine Rechnung im
      Browser, keine Speicherung, keine Kamerasteuerung, keine Garantie für die Belichtung.
-   - **Beobachtungsalarm** im Schnellstatus: scharfschalten, dann einmal pro
+   - **Beobachtungsalarm** im Untertab „Einstellungen“: scharfschalten, dann einmal pro
      „Jetzt beobachten“-Phase ein Ton (Web Audio, 880/1175 Hz) und Vibration. „Alarm testen“
      spielt beides sofort. Optional zeigt ein Systemhinweis den Alarm an; der Schalter fragt
      die Browser-Freigabe erst per Knopfdruck ab, gilt nur für die offene Seite und wird nicht
@@ -115,9 +118,10 @@ Schnellstatus nicht weit nach unten rutscht.
      Android-Chrome, wo der `Notification`-Konstruktor der Seite nicht erlaubt ist. Der
      Service Worker cached keine Seiten und speichert nichts. Erst ein anderes Verdikt setzt
      die Phase zurück. Bei verstecktem Tab wird nicht ausgelöst und nach dem Sichtbarwerden
-     nachgeholt. Nicht gespeichert, kein Push, kein Warndienst.
+     nachgeholt. Nicht gespeichert, kein Push, kein Warndienst. Die Übersicht zeigt nur eine
+     kompakte Alarmzeile und ausgelöste Hinweise.
    - **Bz-Vorwarnung** (optional, unabhängig vom Beobachtungsalarm): Der Schalter im
-     Alarmbereich meldet einmal je Episode mit Ton, Vibration und optionalem Systemhinweis,
+     Alarmbereich unter „Einstellungen“ meldet einmal je Episode mit Ton, Vibration und optionalem Systemhinweis,
      wenn der letzte Bz-Wert (GSM) auf −8 nT oder tiefer fällt oder der Sonnenwind 550 km/s oder
      mehr erreicht – auch bevor die 60-Minuten-Wahrscheinlichkeit die gewählte Schwelle
      überschreitet. Die Episode bleibt aktiv, solange Bz ≤ −5 nT oder der Sonnenwind ≥ 500 km/s
@@ -157,8 +161,10 @@ Schnellstatus nicht weit nach unten rutscht.
      aktualisiert automatisch alle 5 Minuten (Pause bei verstecktem Tab), mit Countdown und
      Knopf „Jetzt aktualisieren“; die Verlaufsberechnung läuft in einem Web Worker, der die
      bereits geladenen Modelle übernimmt (mit Main-Thread-Fallback).
-   - Wählbare **Schwelle** (0,2–0,6) mit den gemessenen Folgen im Test 2022–2024: erkannte Onsets
-     und Fehlalarm-Episoden pro Tag (Daten aus `public/data/validation-model.json`).
+   - Wählbare **Schwelle** (0,2–0,6) im Untertab „Einstellungen“ mit den gemessenen Folgen im
+     Test 2022–2024: erkannte Onsets und Fehlalarm-Episoden pro Tag (Daten aus
+     `public/data/validation-model.json`). Dieselbe Wahl gilt im Tab „Prüfung“ und nur für die
+     Sitzung; sie wird nicht gespeichert.
    - **Lokale Sichtbarkeit** (Näherung, Untertab „Vor Ort“): korrigierte geomagnetische
      Breite (CGM) und magnetische Ortszeit des Standorts im Vergleich zum Oval (statische
      Tabelle, Bezugsjahr 2025, 110 km; unter 20° N und auf der Südhalbkugel Dipol-Fallback),
@@ -477,6 +483,10 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   gleiches Modell 3.0.0, keine neue Prognose). `src/components/LiveRefreshBar.tsx` enthält die
   Aktualisierungsleiste der Live-Ansicht; `OnsetLiveSection` wird erst beim Öffnen des
   Detailbereichs „Zweites Modell“ gemountet (Untertabs und Panels in `src/app/page.tsx`).
+- `src/components/SettingsPanel.tsx`: Untertab „Einstellungen“ mit Beobachtungsalarm,
+  Bz-Vorwarnung, Systemhinweis, Alarmtest, Wahrscheinlichkeitsschwelle (geteilt mit
+  `ValidationTab`) und Standortübersicht mit Wechsel zur Ortsverwaltung unter „Vor Ort“.
+  Nachtmodus, Dimmer und Wachhalten bleiben bewusst in der festen Outdoor-Leiste.
 - `src/lib/outdoor-settings.ts` und `src/components/OutdoorControls.tsx`: Nachtmodus, Dimmer
   (0–80 %, 10-%-Schritte, `localStorage`), Boot-Skript gegen helles Aufblitzen (in
   `src/app/layout.tsx`) und Bildschirm-Wachhalten über Screen Wake Lock mit Wiederanforderung
@@ -821,7 +831,8 @@ unverändert unter `public/models/substorm-onset/` (Herkunft, Feature-Vertrag un
   mit Konstruktor-Fallback auf Desktop-Browsern), fragt die Freigabe erst per Knopfdruck ab
   und wird nur lokal angezeigt, solange die Seite offen ist. Der dafür bei Bedarf registrierte
   Service Worker cached keine Seiten und speichert nichts. Ton (Web Audio), Vibration und
-  Systemhinweis hängen von Browser, Gerät und Freigaben ab. Die Live-Untertabs ordnen nur
+  Systemhinweis hängen von Browser, Gerät und Freigaben ab. Schalter und Wahrscheinlichkeitsschwelle
+  stehen im Untertab „Einstellungen“ und werden nicht gespeichert. Die Live-Untertabs ordnen nur
   vorhandene Karten; das
   zweite Modell (Phase 4) bleibt ein zusätzliches, eingefrorenes Modell und ersetzt nicht das
   Hauptmodell 60-Minuten-Modell 3.0.0.
