@@ -395,6 +395,34 @@ section {
   font-size: 12px;
 }
 
+.oval-utc-now {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: baseline;
+  margin: 4px 0 0;
+  color: var(--accent);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.oval-utc-now strong {
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .oval-table th,
+  .oval-table td {
+    padding: 6px 4px;
+    font-size: 0.8rem;
+  }
+
+  .oval-table th {
+    font-size: 0.68rem;
+    letter-spacing: 0.02em;
+  }
+}
+
 .chart-empty {
   padding: 30px;
   text-align: center;

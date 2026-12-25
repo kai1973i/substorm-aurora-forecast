@@ -304,6 +304,74 @@ export default function Home() {
     document.getElementById(`live-subtab-${LIVE_SUBTABS[next].id}`)?.focus();
   };
 
+  const oval = live?.oval ?? null;
+  const ovalDelayMinutes = live?.delayMinutes ?? null;
+  const utcNowIso = new Date(nowMs).toISOString();
+  const ovalSection = oval ? (
+    <div className="two-col" style={{ marginTop: 14 }} data-oval-section>
+      <div className="card">
+        <div className="section-head" style={{ marginBottom: 4 }}>
+          <div>
+            <h3>Polarlicht-Oval (Breite und MLT)</h3>
+            <p className="oval-utc-now" data-oval-utc-now>
+              Aktuelle UTC-Zeit: <strong>{fmtTime(utcNowIso)}</strong>
+            </p>
+          </div>
+          <span className="muted">
+            |AL| = {fmtNum(Math.abs(oval.inputAl), 0)} nT (WINDMI-Modell)
+          </span>
+        </div>
+        <AuroralOvalChart oval={oval} />
+        <p className="muted" style={{ marginTop: 8 }}>
+          Statistisches Oval nach Feldstein-Starkov für die aktuelle Modell-Aktivität.
+          Nordhalbkugel, korrigierte geomagnetische Breite (MLAT) über magnetischer Ortszeit
+          (MLT, 0 = Mitternacht). MLT ist eine magnetische Ortszeit und keine UTC-Zeit; die
+          aktuelle UTC-Zeit steht oben. Die Südhalbkugel ist das Spiegelbild.
+        </p>
+      </div>
+      <div className="card">
+        <h3>Grenzen nach magnetischer Ortszeit</h3>
+        <div className="table-scroll">
+        <table className="oval-table">
+          <thead>
+            <tr>
+              <th>MLT</th>
+              <th className="num">Polwärts</th>
+              <th className="num">Äquatorwärts</th>
+              <th className="num">Diffus</th>
+            </tr>
+          </thead>
+          <tbody>
+            {oval.sectors.map((s) => (
+              <tr key={s.mlt}>
+                <td>{mltSectorLabel(s.mlt)}</td>
+                <td className="num">{fmtNum(s.polewardLat, 1)}°</td>
+                <td className="num">{fmtNum(s.equatorwardLat, 1)}°</td>
+                <td className="num">{fmtNum(s.diffuseLat, 1)}°</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </div>
+        <p className="muted" style={{ marginTop: 10 }}>
+          Erwartete Erdezeit: {fmtTime(oval.earthTime)}
+          {ovalDelayMinutes !== null ? ` (L1-Laufzeit ${ovalDelayMinutes} min)` : ""}
+          . Eingabe: |WINDMI-Modell-AL| = {fmtNum(Math.abs(oval.inputAl), 1)} nT
+          {oval.clamped
+            ? `, auf ${fmtNum(oval.usedAl, 0)} nT begrenzt (Gültigkeitsbereich 18–650 nT)`
+            : ""}
+          .
+        </p>
+        <p className="muted">
+          Das Oval zeigt die typische Lage für diese Aktivität. Nach einem Substurm-Onset dehnt
+          es sich aus. Der Substurm-Ausblick oben nennt die Wahrscheinlichkeit für das
+          60-Minuten-Fenster nach Ankunft des Sonnenwinds an der Erde. Lokale Sichtbarkeit
+          (Wolken, Tageslicht) ist darin nicht enthalten.
+        </p>
+      </div>
+    </div>
+  ) : null;
+
   return (
     <main className="page">
       <header className="topbar">
@@ -505,9 +573,11 @@ export default function Home() {
               </div>
             </div>
 
+                {ovalSection}
+
                 <p className="muted live-secondary-hint">
-                  Hauptmodell für draußen ist das 60-Minuten-Modell 3.0.0. Das zweite Modell
-                  (Phase 4, Onset 15/30/60 min) und der Verlauf stehen unter{" "}
+                  Hauptmodell für draußen ist das 60-Minuten-Modell 3.0.0. Weitere Daten,
+                  Diagramme und das zweite Modell (Phase 4, Onset 15/30/60 min) stehen unter{" "}
                   <button
                     type="button"
                     className="linklike"
@@ -545,9 +615,10 @@ export default function Home() {
                     <p className="muted">
                       NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE am L1-Punkt. Hauptmodell ist das
                       60-Minuten-Modell 3.0.0 (Fenster nach Ankunft des Sonnenwinds an der Erde).
-                      WINDMI, Solarwind, Oval und das zweite Modell (Phase 4: Substurm-Onset,
-                      15/30/60 min, LightGBM + XGBoost) stehen hier als Details. Die Modelle werden
-                      nicht gemischt.
+                      Das Polarlicht-Oval steht im Bereich „Übersicht“. WINDMI, Solarwind,
+                      Diagramm und das zweite Modell (Phase 4: Substurm-Onset, 15/30/60 min,
+                      LightGBM + XGBoost) stehen hier als Details. Die Modelle werden nicht
+                      gemischt.
                     </p>
                   </div>
                 </div>
@@ -606,67 +677,6 @@ export default function Home() {
                 )}
               </div>
             </div>
-
-            {live.oval ? (
-              <div className="two-col" style={{ marginTop: 14 }}>
-                <div className="card">
-                  <div className="section-head" style={{ marginBottom: 4 }}>
-                    <h3>Polarlicht-Oval (Breite und MLT)</h3>
-                    <span className="muted">
-                      |AL| = {fmtNum(Math.abs(live.oval.inputAl), 0)} nT (WINDMI-Modell)
-                    </span>
-                  </div>
-                  <AuroralOvalChart oval={live.oval} />
-                  <p className="muted" style={{ marginTop: 8 }}>
-                    Statistisches Oval nach Feldstein-Starkov für die aktuelle Modell-Aktivität.
-                    Nordhalbkugel, korrigierte geomagnetische Breite (MLAT) über magnetischer
-                    Ortszeit (MLT, 0 = Mitternacht). Die Südhalbkugel ist das Spiegelbild.
-                  </p>
-                </div>
-                <div className="card">
-                  <h3>Grenzen nach magnetischer Ortszeit</h3>
-                  <div className="table-scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>MLT</th>
-                        <th className="num">Polwärts</th>
-                        <th className="num">Äquatorwärts</th>
-                        <th className="num">Diffus</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {live.oval.sectors.map((s) => (
-                        <tr key={s.mlt}>
-                          <td>{mltSectorLabel(s.mlt)}</td>
-                          <td className="num">{fmtNum(s.polewardLat, 1)}°</td>
-                          <td className="num">{fmtNum(s.equatorwardLat, 1)}°</td>
-                          <td className="num">{fmtNum(s.diffuseLat, 1)}°</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  </div>
-                  <p className="muted" style={{ marginTop: 10 }}>
-                    Erwartete Erdezeit: {fmtTime(live.oval.earthTime)}
-                    {live.delayMinutes !== null
-                      ? ` (L1-Laufzeit ${live.delayMinutes} min)`
-                      : ""}
-                    . Eingabe: |WINDMI-Modell-AL| = {fmtNum(Math.abs(live.oval.inputAl), 1)} nT
-                    {live.oval.clamped
-                      ? `, auf ${fmtNum(live.oval.usedAl, 0)} nT begrenzt (Gültigkeitsbereich 18–650 nT)`
-                      : ""}
-                    .
-                  </p>
-                  <p className="muted">
-                    Das Oval zeigt die typische Lage für diese Aktivität. Nach einem Substurm-Onset
-                    dehnt es sich aus. Der Substurm-Ausblick oben nennt die Wahrscheinlichkeit für
-                    das 60-Minuten-Fenster nach Ankunft des Sonnenwinds an der Erde. Lokale
-                    Sichtbarkeit (Wolken, Tageslicht) ist darin nicht enthalten.
-                  </p>
-                </div>
-              </div>
-            ) : null}
 
             {live.windmi && liveChart ? (
               <div className="card" style={{ marginTop: 14 }}>

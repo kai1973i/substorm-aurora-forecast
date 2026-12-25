@@ -50,9 +50,10 @@ URLs per `NEXT_PUBLIC_ONSET_ARCHIVE_URL` und `NEXT_PUBLIC_ONSET_VERIFICATION_URL
 Die Themen sind in Tabs geordnet: Live-Vorhersage, Beispiele, Live-Magnetometer, GEM-Reproduktion
 2000, Prüfung, Methodik, Grenzen, Quellen, Datenschutz. Es wird immer nur ein Tab angezeigt. Die Live-Vorhersage
 ist noch einmal in drei Untertabs gegliedert, damit die wichtigsten Karten schnell sichtbar sind:
-**Übersicht** (Schnellstatus und Hauptmodell), **Vor Ort** (lokale Sichtbarkeit, gespeicherte Orte,
-Himmelsrichtung, Fotografie-Fenster) und **Daten & Modelle** (WINDMI, Solarwind, Oval, Diagramm,
-Drivers, zweites Modell, Modellstand). Die Aktualisierungsleiste bleibt in allen Untertabs oben.
+**Übersicht** (Schnellstatus, Hauptmodell und Polarlicht-Oval mit aktueller UTC-Zeit), **Vor Ort**
+(lokale Sichtbarkeit, gespeicherte Orte, Himmelsrichtung, Fotografie-Fenster) und **Daten & Modelle**
+(WINDMI, Solarwind, Diagramm, Drivers, zweites Modell, Modellstand). Die Aktualisierungsleiste
+bleibt in allen Untertabs oben.
 Auf schmalen Bildschirmen sind die Haupt-Tabs eine waagerecht wischbare Reihe, damit der
 Schnellstatus nicht weit nach unten rutscht.
 
@@ -134,8 +135,10 @@ Schnellstatus nicht weit nach unten rutscht.
      73.832 Orte, einmal beim ersten Suchen geladen, danach im Browser durchsucht (keine
      Geokodierungsabfrage pro Eingabe).
    - WINDMI-Modell-AL (Aktuell, Minimum, erkannte Onsets) und Laufzeit L1 → Erde.
-   - Polarlicht-Oval (Breite MLAT und MLT) aus dem Modell-AL mit dem Feldstein-Starkov-Modell
-     (Starkov 1994a; Sigernes et al. 2011), für die erwartete Erdezeit (L1-Laufzeit berücksichtigt).
+   - Polarlicht-Oval (Breite MLAT und MLT) im Untertab „Übersicht“, aus dem Modell-AL mit dem
+     Feldstein-Starkov-Modell (Starkov 1994a; Sigernes et al. 2011), für die erwartete Erdezeit
+     (L1-Laufzeit berücksichtigt). Die Anzeige nennt zusätzlich zur magnetischen Ortszeit die
+     aktuelle UTC-Zeit und die erwartete Erdezeit.
    - Diagramm Bz und Modell-AL der letzten ~7 h. Für den WINDMI-Vorlauf werden bis zu
      48 h Solarwinddaten verwendet; bei weniger als 48 h Vorgeschichte erscheint eine Warnung.
 2. **Beispiele (Demo)** (neuer Tab): zwei echte Stürme aus dem Sturmarchiv
