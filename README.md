@@ -247,6 +247,22 @@ Schnellstatus nicht weit nach unten rutscht.
    Zuordnung steht in `public/data/storms/index.json` unter `aliases` und auf `/sturm` unter
    „Frühere Adressen“. Details in [VALIDATION.md](VALIDATION.md).
 
+## Installation als PWA
+
+Die Seite lässt sich in Chrome oder Edge als App installieren („App installieren“ im
+Browsermenü; auf Android erscheint sie dann wie eine eigene App auf dem Startbildschirm).
+Dafür sorgen `src/app/manifest.ts` (Name, Kurzname „Polarlicht“, `display: standalone`,
+Start-URL und Scope passend zum Basis-Pfad `/substorm-aurora-forecast/`, Theme- und
+Hintergrundfarbe `#0b1020`) sowie Icons unter `public/icons/` (192 px, 512 px, maskierbar
+512 px, Apple-Touch-Icon 180 px, Favicon 32 px). Im Seitenkopf stehen Manifest-Link,
+Icon-Links und `<meta name="theme-color" content="#0b1020">`.
+
+Die Installation ist kein Offline-Modus: Es gibt weiterhin keinen Cache-Service-Worker, die
+Seite braucht Internet. Der bestehende `public/sw.js` wird nur bei Bedarf für den optionalen
+Systemhinweis registriert. Es gibt keinen Play-Store-Eintrag und keine TWA-Verknüpfungsdatei
+(`assetlinks.json`). Die Icons erzeugt `node scripts/generate-pwa-icons.mjs` (Aufruf
+`npm run icons:build`) ohne Bildbibliothek.
+
 ## Outdoor-Bedienung
 
 Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe ausgelegt
@@ -461,6 +477,10 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   schreibt die statische Tabelle `src/lib/cgm-grid.ts`. Die App fragt zur Laufzeit kein
   OMNIWeb ab; Aufruf: `npm run cgm:build` (Cache unter `/tmp/cgm-grid-cache-2025.json`, nur
   für die Erzeugung).
+- `scripts/generate-pwa-icons.mjs`: erzeugt die PWA-Icons in `public/icons/` (ohne
+  Bildbibliothek, eigenes PNG-Schreiben): dunkler Nachthimmel mit leuchtendem Polarlicht-Oval
+  und warmem Standortpunkt; die maskierbare Variante hält das Motiv in der zentralen
+  80-%-Fläche. Aufruf: `npm run icons:build`.
 - `scripts/train-probabilistic.mjs`: bisheriges Trainingsskript (Training 2001, Test 2002).
   Das Skript bleibt zur Reproduktion der früheren Zahlen erhalten.
 - `scripts/train-probabilistic-long.mjs`: mehrjähriges Training (2001–2019), Validierung
