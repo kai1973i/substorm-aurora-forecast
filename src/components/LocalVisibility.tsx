@@ -5,6 +5,7 @@ import type { LocalConditionsState } from "@/components/useLocalConditions";
 import { DARK_SUN_ALT_DEG } from "@/lib/local-sky";
 import { PLACES_MAX, PLACE_NAME_MAX_LENGTH } from "@/lib/places";
 import OvalDirection from "@/components/OvalDirection";
+import PlaceSearch from "@/components/PlaceSearch";
 
 function fmt(x: number, digits = 1): string {
   const rounded = Number(x.toFixed(digits));
@@ -14,6 +15,11 @@ function fmt(x: number, digits = 1): string {
     maximumFractionDigits: digits,
   });
   return `${sign}${text}`;
+}
+
+function coordInput(value: number): string {
+  const rounded = Number(value.toFixed(4));
+  return String(Object.is(rounded, -0) ? 0 : rounded);
 }
 
 function fmtPlaceCoords(lat: number, lon: number): string {
@@ -75,6 +81,13 @@ export default function LocalVisibility({ conditions }: { conditions: LocalCondi
     setPlaceName("");
   };
 
+  const handlePlaceFromSearch = (place: { name: string; lat: number; lon: number }) => {
+    setLatText(coordInput(place.lat));
+    setLonText(coordInput(place.lon));
+    setPlaceName(place.name.slice(0, PLACE_NAME_MAX_LENGTH));
+    setPlaceNotice(null);
+  };
+
   let assessment: string | null = null;
   if (result) {
     const dark = result.sunAlt < DARK_SUN_ALT_DEG;
@@ -112,6 +125,7 @@ export default function LocalVisibility({ conditions }: { conditions: LocalCondi
         80,85° N, 72,76° W), nicht die korrigierte Breite des Ovals. Die Angaben sind ein
         Anhaltspunkt.
       </p>
+      <PlaceSearch onSelect={handlePlaceFromSearch} />
       <div className="controls">
         <label>
           Breite (°N)

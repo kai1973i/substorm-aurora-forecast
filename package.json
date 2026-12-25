@@ -14,7 +14,8 @@
     "live:log": "node --experimental-strip-types scripts/live-forecast-log.mts",
     "live:evaluate": "node --experimental-strip-types scripts/evaluate-live-log.mts",
     "validate:ground": "node --experimental-strip-types scripts/validate-ground-substorm.mts",
-    "storms:build": "node --experimental-strip-types scripts/build-storm-replay.mts"
+    "storms:build": "node --experimental-strip-types scripts/build-storm-replay.mts",
+    "places:build": "node scripts/build-places.mjs"
   },
   "dependencies": {
     "next": "^16.5.3",

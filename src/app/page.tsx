@@ -1337,6 +1337,15 @@ export default function Home() {
               Die Werte sind ein Anhaltspunkt, keine Vorhersage für den Ort.
             </li>
             <li>
+              Ortssuche: GeoNames (CC BY 4.0), Snapshot 25.12.2026. Enthalten sind Städte ab 5.000
+              Einwohnern weltweit (cities5000) sowie bewohnte Orte in Norwegen, Schweden,
+              Finnland, Island, Grönland, Svalbard, Färöer und Åland. Deutsche Anzeigenamen und
+              Alternativnamen stammen aus den GeoNames-Alternativnamen. Die kompakte Datei{" "}
+              <code>public/data/places.json</code> (ca. 3,9 MB, 73.832 Orte) wird beim ersten
+              Suchen einmal geladen und danach lokal im Browser durchsucht; es gibt keine
+              Geokodierungsabfrage pro Eingabe.
+            </li>
+            <li>
               Operative Prüfung: Ein GitHub-Actions-Workflow protokolliert die Live-Vorhersage
               alle 15 Minuten und vergleicht sie täglich mit AL-Onsets aus OMNI.
             </li>
@@ -1469,7 +1478,9 @@ export default function Home() {
               wird über einen Dipolpol berechnet, nicht als korrigierte Breite des Ovals. Die
               Bewölkung ist ein Momentwert von Open-Meteo für den eingegebenen Punkt. Dunkelheit,
               Wolken und die Lage im Oval sagen nichts über die tatsächliche Stärke eines
-              Substurms oder über lokale Polarlichthelligkeit aus.
+              Substurms oder über lokale Polarlichthelligkeit aus. Die Ortssuche nutzt einen
+              GeoNames-Snapshot (Stand 25.12.2026); Namen und Koordinaten sind ohne Gewähr und
+              werden nicht live abgefragt.
             </li>
             <li>
               <strong>Richtung, Kompass und Fotografie-Fenster sind Näherungen.</strong> Die
@@ -1687,6 +1698,16 @@ export default function Home() {
               </a>{" "}
               (CC BY 4.0).
             </li>
+            <li>
+              Ortssuche:{" "}
+              <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">
+                GeoNames
+              </a>{" "}
+              (CC BY 4.0, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+                Lizenz
+              </a>
+              ), Snapshot 25.12.2026; deutsche Namen und Alternativnamen aus dem GeoNames-Dump.
+            </li>
           </ol>
         </div>
       </section>
@@ -1697,8 +1718,8 @@ export default function Home() {
           Substurm-Vorhersage-Demo · Hauptmodell 60-Minuten-Modell 3.0.0 (WINDMI,
           logistische Regression) · zweites Modell Phase-4-Onset (LightGBM/XGBoost) in den
           Details · Zeiten in UTC · Datenquellen NASA OMNI, NOAA SWPC, FMI, USGS, INTERMAGNET,
-          Open-Meteo, UK Polar Data Centre (IMAGE) und SuperMAG (Labels der Onset-Modelle). Kein
-          operationeller Warndienst.{" "}
+          Open-Meteo, GeoNames (Ortssuche), UK Polar Data Centre (IMAGE) und SuperMAG (Labels der
+          Onset-Modelle). Kein operationeller Warndienst.{" "}
           {live ? `Letzte Aktualisierung: ${fmtTime(live.fetchedAt)}.` : ""}
         </p>
       </footer>

@@ -3139,3 +3139,142 @@ html::after {
     font-size: 0.82rem;
   }
 }
+
+/* Local place search (GeoNames extract, searched in the browser). */
+.place-search {
+  margin-top: 12px;
+}
+
+.place-search-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.place-search-row {
+  max-width: 560px;
+}
+
+.place-search-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 1rem;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.place-search-input::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+
+.place-search-results {
+  list-style: none;
+  max-width: 560px;
+  max-height: 380px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.place-search-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.place-search-option:last-child {
+  border-bottom: 0;
+}
+
+.place-search-option:hover,
+.place-search-option[data-active="true"] {
+  background: var(--tint-accent);
+}
+
+.place-search-option[aria-selected="true"] {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.place-search-main {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+
+.place-search-name {
+  display: block;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.place-search-meta {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.place-search-coords {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.place-search-status {
+  margin: 6px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.place-search-retry {
+  min-height: 44px;
+  margin-left: 4px;
+  padding: 8px 12px;
+  font-weight: 650;
+}
+
+.place-search-selected {
+  margin: 6px 0 0;
+  color: var(--good);
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.place-search-source {
+  margin: 6px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.place-search-source a {
+  color: var(--accent);
+}
+
+@media (max-width: 640px) {
+  .place-search-row,
+  .place-search-results {
+    max-width: none;
+  }
+
+  .place-search-option {
+    padding: 10px 12px;
+  }
+}

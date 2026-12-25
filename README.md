@@ -27,6 +27,8 @@ mitgelieferten OMNI-Daten berechnet. Die sechs Booster und das Manifest der Onse
 liegen unter `public/models/substorm-onset/` (zusammen etwa 16,8 MB) und werden zur Laufzeit
 aus demselben Verzeichnis geladen (Pfad inklusive `basePath`). Die aggregierten Holdout- und
 Kalibrierkennzahlen der Kachel stehen unter `public/data/onset-holdout.json` (ohne Rohdaten).
+Die Ortssuche lädt `public/data/places.json` (GeoNames-Auszug, CC BY 4.0) erst beim ersten
+Suchen; die Datei liegt vollständig in der gebauten Seite (ca. 1,57 MB gzip).
 
 Ein zweiter Workflow `.github/workflows/live-check.yml` protokolliert die Live-Vorhersage
 alle 15 Minuten auf dem Branch `live-log` und wertet sie täglich gegen AL-Onsets aus (siehe
@@ -126,8 +128,11 @@ Schnellstatus nicht weit nach unten rutscht.
    - **Lokale Sichtbarkeit** (Näherung, Untertab „Vor Ort“): geomagnetische Breite und
      magnetische Ortszeit des Standorts im Vergleich zum Oval, Sonnenhöhe (Dunkelheit),
      aktuelle Bewölkung, gefühlte Temperatur, Wind und Regen von Open-Meteo, Himmelsrichtung
-     zum Oval mit Kompasshilfe sowie Ortsverwaltung. Standort per Eingabe oder Browser-Freigabe
-     (Standard 60,17° N, 24,94° O); dieselben Angaben nutzt der Schnellstatus.
+     zum Oval mit Kompasshilfe sowie Ortsverwaltung. Standort per Ortssuche, Eingabe oder
+     Browser-Freigabe (Standard 60,17° N, 24,94° O); dieselben Angaben nutzt der Schnellstatus.
+     Die Ortssuche nutzt einen GeoNames-Auszug (CC BY 4.0, Stand 25.12.2026) als lokale JSON:
+     73.832 Orte, einmal beim ersten Suchen geladen, danach im Browser durchsucht (keine
+     Geokodierungsabfrage pro Eingabe).
    - WINDMI-Modell-AL (Aktuell, Minimum, erkannte Onsets) und Laufzeit L1 → Erde.
    - Polarlicht-Oval (Breite MLAT und MLT) aus dem Modell-AL mit dem Feldstein-Starkov-Modell
      (Starkov 1994a; Sigernes et al. 2011), für die erwartete Erdezeit (L1-Laufzeit berücksichtigt).
@@ -341,7 +346,11 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   `tests/outdoor-photo.test.ts` prüft Mondphase und -höhe, Dämmerung, Himmelsrichtung und
   Kompasspunkt, gespeicherte Orte (Prüfung, Limit 5, Auswahl, Löschen, Parsen), die
   Nachtfenster (Kriterien, Grenzwerte, Lücken, laufendes Fenster, Polartag/-nacht) und den
-  Beobachtungsalarm (einmal pro Phase, versteckter Tab, Reset). Aufruf:
+  Beobachtungsalarm (einmal pro Phase, versteckter Tab, Reset).
+  `tests/place-search.test.ts` prüft die Textfaltung, die Indexprüfung und das Ranking der
+  Ortssuche (exakter Name, Präfix, Wortanfang, Teilstring, Alternativnamen) sowie Smoke-Tests
+  gegen die echte `public/data/places.json` (Wien/Vienna, München/Munich, Kopenhagen,
+  Tromsø, Rovaniemi, Reykjavík, Abisko, Kilpisjärvi, Helsinki/Helsingfors). Aufruf:
   `node --experimental-strip-types --test tests/*.test.ts`.
 - `src/lib/magnetometer.ts`: holt FMI-WFS-, USGS- und INTERMAGNET-Daten (BGS GIN/HAPI) im
   Browser, bildet ΔX und die 10-Minuten-Änderung. Anzeige in
@@ -359,8 +368,15 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   72,76° W), Sonnenhöhe, Dämmerung in 5-Minuten-Schritten, Mondphase/-höhe/-beleuchtung
   (Schlyter-Näherung), Peilung zum geomagnetischen Pol, Vergleich mit den Ovalgrenzen sowie
   aktuelle und stündliche Open-Meteo-Werte (Bewölkung, Regen, Regenrisiko, gefühlte
-  Temperatur, Wind; CORS, ohne Schlüssel). Standort per Eingabe oder Browser-Freigabe,
-  Standard 60,17° N, 24,94° O.
+  Temperatur, Wind; CORS, ohne Schlüssel). Standort per Ortssuche, Eingabe oder
+  Browser-Freigabe, Standard 60,17° N, 24,94° O.
+- `src/lib/place-search.ts` und `src/components/PlaceSearch.tsx`: lokale Ortssuche über
+  `public/data/places.json`. Faltet Groß-/Kleinschreibung und Diakritika (z. B. ø→o, ß→ss,
+  æ→ae), rankt exakten Namen, Präfix, Wortanfang und Teilstring; Alternativnamen (Deutsch,
+  Englisch, Skandinavisch u. a.) zählen wie der Hauptname, Gleichstände entscheidet die
+  Einwohnerzahl. Die Datei wird beim ersten Fokus/Eingeben einmal geladen (Promise-Cache) und
+  danach nur im Browser durchsucht; Auswahl füllt Breite, Länge und den Ortsnamen für
+  gespeicherte Orte.
 - `src/lib/places.ts`: gespeicherte Orte (max. 5), Prüfung auf doppelte Namen/Koordinaten,
   Auswahl, Löschen, lokales Format `substorm-places-v1` mit zuletzt gültigen Koordinaten.
 - `src/lib/oval-view.ts`, `src/components/OvalDirection.tsx` und
@@ -403,6 +419,13 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   werden übersprungen und im Index unter `skipped` geführt; alte G4/G5-Adressen, die sich
   durch die gemeinsame Auswahlregel geändert haben, stehen unter `aliases`. Die Seite
   `src/components/StormRedirect.tsx` leitet sie auf die neuen Seiten weiter.
+- `scripts/build-places.mjs`: erzeugt `public/data/places.json` aus GeoNames (CC BY 4.0):
+  `cities5000` weltweit plus alle bewohnten Orte (Feature-Klasse P, Einwohner > 0) aus NO, SE,
+  FI, IS, GL, SJ, FO, AX, ohne Dubletten; deutsche Anzeigenamen und Alternativnamen aus
+  `alternateNamesV2`, Verwaltungsregionen aus `admin1CodesASCII`. Kompakte Zeilen
+  `[Name, Breite, Länge, Land, Admin1-Code, Einwohner, Alternativnamen]` mit Metadaten;
+  73.832 Orte, ca. 3,85 MB (ca. 1,57 MB gzip). Cache/Downloads unter `GEONAMES_CACHE`
+  (Standard `/tmp/geonames`); Aufruf: `npm run places:build` (benötigt Node 18+ und `unzip`).
 - `scripts/train-probabilistic.mjs`: bisheriges Trainingsskript (Training 2001, Test 2002).
   Das Skript bleibt zur Reproduktion der früheren Zahlen erhalten.
 - `scripts/train-probabilistic-long.mjs`: mehrjähriges Training (2001–2019), Validierung
@@ -689,6 +712,8 @@ unverändert unter `public/models/substorm-onset/` (Herkunft, Feature-Vertrag un
 - Die lokale Sichtbarkeit ist eine Näherung: geomagnetische Breite über einen Dipolpol (nicht
   die korrigierte Breite des Ovals), Sonnenhöhe als einfache Rechnung, Bewölkung als Momentwert
   von Open-Meteo. Sie ist keine Vorhersage für einen Ort und ersetzt keine Wettervorhersage.
+  Die Ortssuche nutzt einen GeoNames-Snapshot (Stand 25.12.2026); Namen und Koordinaten sind
+  ohne Gewähr und werden nicht live abgefragt.
 - Himmelsrichtung, Kompass und Fotografie-Fenster sind Näherungen: gerade Peilung zum Dipolpol
   statt Ausbreitung entlang der Feldlinien, Höhe aus der Ovalentfernung in 120 km Höhe (keine
   Sichtvorhersage), Kompasswerte hängen vom Gerät und seiner Kalibrierung ab. Die Fenster
