@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import LineChart from "@/components/LineChart";
 import AuroralOvalChart from "@/components/AuroralOvalChart";
@@ -108,6 +108,8 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
+const MOBILE_MENU_TABS = TABS.filter((t) => t.id !== "live");
+
 const LIVE_SUBTABS = [
   { id: "uebersicht", label: "Übersicht" },
   { id: "vor-ort", label: "Vor Ort" },
@@ -141,6 +143,68 @@ export default function Home() {
   const [pendingScrollTarget, setPendingScrollTarget] = useState<string | null>(null);
   const [threshold, setThreshold] = useState(0.5);
   const thresholdRow = THRESHOLD_ROWS.find((r) => Math.abs(r.threshold - threshold) < 1e-9) ?? null;
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileNavRef = useRef<HTMLDivElement | null>(null);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const currentTabLabel = TABS.find((t) => t.id === tab)?.label ?? "Menü";
+
+  // Close the mobile menu whenever a tab changes (also via links that call setTab).
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [tab]);
+
+  // While the mobile menu is open: focus stays inside, Escape closes, desktop closes it.
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const menu = document.getElementById("mobile-nav-menu");
+    const initial =
+      menu?.querySelector<HTMLButtonElement>('button[aria-current="page"]') ??
+      menu?.querySelector<HTMLButtonElement>("button");
+    initial?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setMobileMenuOpen(false);
+        mobileMenuButtonRef.current?.focus();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const root = mobileNavRef.current;
+      if (!root) return;
+      const focusables = Array.from(
+        root.querySelectorAll<HTMLElement>("button:not([disabled])"),
+      ).filter((el) => el.getClientRects().length > 0);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !root.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !root.contains(active))) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    const desktop = window.matchMedia("(min-width: 641px)");
+    const onBreakpoint = () => {
+      if (desktop.matches) setMobileMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    desktop.addEventListener("change", onBreakpoint);
+    onBreakpoint();
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      desktop.removeEventListener("change", onBreakpoint);
+    };
+  }, [mobileMenuOpen]);
+
+  const selectMobileTab = (id: TabId) => {
+    setTab(id);
+    setMobileMenuOpen(false);
+    window.requestAnimationFrame(() => mobileMenuButtonRef.current?.focus());
+  };
 
   const onTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
     let next = index;
@@ -468,7 +532,7 @@ export default function Home() {
         </div>
       </header>
 
-      <nav className="tabs" role="tablist" aria-label="Themen">
+      <nav className="tabs tabs-desktop" role="tablist" aria-label="Themen">
         {TABS.map((t, i) => (
           <button
             key={t.id}
@@ -486,6 +550,87 @@ export default function Home() {
           </button>
         ))}
       </nav>
+
+      {/* Mobile main navigation (CSS up to 640 px): Live stays visible, the rest opens in a menu. */}
+      <div className="tabs-mobile" ref={mobileNavRef} data-mobile-nav>
+        <nav className="tabs-mobile-bar" aria-label="Hauptnavigation">
+          <button
+            type="button"
+            className={`tab mobile-live-tab${tab === "live" ? " active" : ""}`}
+            aria-current={tab === "live" ? "page" : undefined}
+            onClick={() => {
+              setTab("live");
+              setMobileMenuOpen(false);
+            }}
+            data-mobile-live-tab
+          >
+            Live-Vorhersage
+          </button>
+          <button
+            ref={mobileMenuButtonRef}
+            type="button"
+            className={`tab mobile-menu-toggle${tab !== "live" || mobileMenuOpen ? " active" : ""}`}
+            aria-haspopup="dialog"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-nav-menu"
+            title={tab === "live" ? "Menü öffnen" : `Menü öffnen – aktuell: ${currentTabLabel}`}
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            data-mobile-menu-toggle
+          >
+            <span className="mobile-menu-label">
+              {tab === "live" ? "Menü" : `Menü · ${currentTabLabel}`}
+            </span>
+            <span className="mobile-menu-chevron" aria-hidden="true">
+              ▾
+            </span>
+          </button>
+        </nav>
+        {mobileMenuOpen ? (
+          <>
+            <div
+              className="tabs-mobile-backdrop"
+              aria-hidden="true"
+              onClick={() => setMobileMenuOpen(false)}
+              data-mobile-menu-backdrop
+            />
+            <div
+              className="tabs-mobile-menu"
+              id="mobile-nav-menu"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="mobile-nav-menu-title"
+              data-mobile-menu
+            >
+              <p className="card-label tabs-mobile-heading" id="mobile-nav-menu-title">
+                Weitere Bereiche
+              </p>
+              <ul className="tabs-mobile-list">
+                {MOBILE_MENU_TABS.map((t) => {
+                  const active = tab === t.id;
+                  return (
+                    <li key={t.id}>
+                      <button
+                        type="button"
+                        className={`tabs-mobile-item${active ? " active" : ""}`}
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => selectMobileTab(t.id)}
+                        data-mobile-menu-item={t.id}
+                      >
+                        <span>{t.label}</span>
+                        {active ? (
+                          <span className="tabs-mobile-check" aria-hidden="true">
+                            ✓
+                          </span>
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </>
+        ) : null}
+      </div>
 
       {/* ---------------- LIVE ---------------- */}
       {tab === "live" ? (
@@ -1181,7 +1326,9 @@ export default function Home() {
               in einem eingeklappten Detailbereich und wird erst beim Öffnen geladen; die
               Gewichte (ca. 16,8 MB) werden nicht beim Seitenaufruf übertragen. Die Modelle werden
               nicht gemischt: Für draußen gilt das 60-Minuten-Modell 3.0.0. Die
-              Aktualisierungsleiste bleibt in allen Untertabs sichtbar.
+              Aktualisierungsleiste bleibt in allen Untertabs sichtbar. Auf schmalen Bildschirmen
+              bis 640 px bleibt „Live-Vorhersage“ als einziger fester Haupt-Tab sichtbar; die
+              übrigen Haupt-Tabs öffnen über „Menü“. Ab 641 px bleibt die gewohnte Tab-Leiste.
             </li>
             <li>
               Gespeicherte Orte, Himmelsrichtung und Kompass: Bis zu 5 benannte Orte (Name und

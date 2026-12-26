@@ -57,8 +57,9 @@ Wahrscheinlichkeitsschwelle und Standortübersicht mit Wechsel zu „Vor Ort“)
 (WINDMI, Solarwind, Diagramm, Drivers, zweites Modell, Modellstand). Die Übersicht zeigt nur
 Status, Prognose und ausgelöste Hinweise; eine kompakte Alarmzeile führt zu den Einstellungen.
 Die Aktualisierungsleiste bleibt in allen Untertabs oben.
-Auf schmalen Bildschirmen sind die Haupt-Tabs eine waagerecht wischbare Reihe, damit der
-Schnellstatus nicht weit nach unten rutscht.
+Auf schmalen Bildschirmen (bis 640 px) bleibt „Live-Vorhersage“ als einziger fester Haupt-Tab
+sichtbar; die übrigen acht Bereiche öffnen über „Menü“ in einem Dialog. Der Menü-Knopf zeigt
+den aktiven Bereich an. Ab 641 px bleibt die gewohnte Tab-Leiste mit allen neun Tabs.
 
 1. **Live-Vorhersage** (clientseitig, NOAA SWPC): NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE (L1).
    - **Schnellstatus „Jetzt beobachten?“** oben im Untertab „Übersicht“: große Antwort („Jetzt
