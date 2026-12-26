@@ -112,6 +112,22 @@ function assertModelName(value: string, context: string): OnsetModelName {
   return value;
 }
 
+/** Parse a LightGBM number token; LightGBM writes infinite thresholds as `inf`/`-inf`. */
+function parseLightGbmFloat(token: string, context: string): number {
+  const normalized = token.trim().toLowerCase();
+  if (normalized === 'inf' || normalized === '+inf' || normalized === 'infinity' || normalized === '+infinity') {
+    return Number.POSITIVE_INFINITY;
+  }
+  if (normalized === '-inf' || normalized === '-infinity') {
+    return Number.NEGATIVE_INFINITY;
+  }
+  const value = Number.parseFloat(token);
+  if (Number.isNaN(value)) {
+    throw new Error(`LightGBM-${context} ist keine gültige Zahl: ${token}.`);
+  }
+  return value;
+}
+
 /** Parse a LightGBM v4 text model (only the fields required for tree evaluation). */
 export function parseLightGbmModel(text: string): LightGbmBooster {
   const lines = text.split(/\r?\n/);
@@ -147,11 +163,11 @@ export function parseLightGbmModel(text: string): LightGbmBooster {
     }
     const tree: LightGbmTree = {
       splitFeature: Int32Array.from(splitFeatureTokens, (v) => Number.parseInt(v, 10)),
-      threshold: Float64Array.from(thresholdTokens, (v) => Number.parseFloat(v)),
+      threshold: Float64Array.from(thresholdTokens, (v) => parseLightGbmFloat(v, 'Schwelle')),
       decisionType: Int32Array.from(decisionTokens, (v) => Number.parseInt(v, 10)),
       leftChild: Int32Array.from(leftTokens, (v) => Number.parseInt(v, 10)),
       rightChild: Int32Array.from(rightTokens, (v) => Number.parseInt(v, 10)),
-      leafValue: Float64Array.from(leafTokens, (v) => Number.parseFloat(v)),
+      leafValue: Float64Array.from(leafTokens, (v) => parseLightGbmFloat(v, 'Blattwert')),
     };
     for (let i = 0; i < internal; i++) {
       if ((tree.decisionType[i] & 1) !== 0) {
