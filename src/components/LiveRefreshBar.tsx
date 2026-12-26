@@ -1,5 +1,6 @@
 "use client";
 
+import MaterialIcon from "@/components/MaterialIcon";
 import { ONSET_MAX_DATA_AGE_MINUTES } from "@/lib/substorm-onset";
 
 export interface LiveRefreshBarProps {
@@ -77,10 +78,11 @@ export default function LiveRefreshBar({
       </div>
       <button
         type="button"
-        className="live-refresh-btn"
+        className="btn-with-icon live-refresh-btn"
         onClick={onRefresh}
         disabled={refreshing}
       >
+        <MaterialIcon name="refresh" />
         {refreshing ? "Lädt …" : "Jetzt aktualisieren"}
       </button>
     </div>

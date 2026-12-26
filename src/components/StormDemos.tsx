@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import LineChart, { type ChartMarker } from "@/components/LineChart";
+import MaterialIcon from "@/components/MaterialIcon";
 import {
   STORM_DEMOS,
   deriveStormDemo,
@@ -115,8 +116,9 @@ function DemoCard({
           </h3>
           <p className="demo-intro">{config.intro}</p>
         </div>
-        <Link href={`/sturm/${facts.slug}`} className="demo-link-btn">
-          Ganze Sturm-Seite ansehen →
+        <Link href={`/sturm/${facts.slug}`} className="btn-with-icon demo-link-btn">
+          Ganze Sturm-Seite ansehen
+          <MaterialIcon name="arrow_forward" />
         </Link>
       </div>
 
@@ -365,7 +367,10 @@ function DemoCard({
       </ol>
 
       <details className="demo-details">
-        <summary>Daten und Methode zu diesem Beispiel</summary>
+        <summary>
+          Daten und Methode zu diesem Beispiel
+          <MaterialIcon name="expand_more" className="disclosure-icon" />
+        </summary>
         <div className="demo-details-body">
           <p>
             <strong>Fenster:</strong> {fmtWindow(facts.windowStartMs, facts.windowEndMs)} ·{" "}
@@ -481,9 +486,10 @@ export default function StormDemos({ onOpenLive }: StormDemosProps) {
           <div>
             <button
               type="button"
-              className="demo-retry-btn"
+              className="btn-with-icon demo-retry-btn"
               onClick={() => setAttempt((value) => value + 1)}
             >
+              <MaterialIcon name="refresh" />
               Erneut laden
             </button>
           </div>
@@ -552,14 +558,18 @@ export default function StormDemos({ onOpenLive }: StormDemosProps) {
           <button type="button" className="demo-action-btn" onClick={onOpenLive}>
             Zur Live-Vorhersage
           </button>
-          <Link href="/sturm" className="demo-link-btn">
-            Alle Stürme G1–G5 ansehen →
+          <Link href="/sturm" className="btn-with-icon demo-link-btn">
+            Alle Stürme G1–G5 ansehen
+            <MaterialIcon name="arrow_forward" />
           </Link>
         </div>
       </section>
 
       <details className="card demo-glossary">
-        <summary>Kennzahlen einfach erklärt</summary>
+        <summary>
+          Kennzahlen einfach erklärt
+          <MaterialIcon name="expand_more" className="disclosure-icon" />
+        </summary>
         <dl className="demo-glossary-list">
           <dt>Basisrate</dt>
           <dd>

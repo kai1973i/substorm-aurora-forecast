@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { LocalConditionsState } from "@/components/useLocalConditions";
 import { DARK_SUN_ALT_DEG } from "@/lib/local-sky";
 import { PLACES_MAX, PLACE_NAME_MAX_LENGTH } from "@/lib/places";
+import MaterialIcon from "@/components/MaterialIcon";
 import OvalDirection from "@/components/OvalDirection";
 import PlaceSearch from "@/components/PlaceSearch";
 
@@ -190,7 +191,7 @@ export default function LocalVisibility({ conditions }: { conditions: LocalCondi
                     }}
                     data-place-remove={place.name}
                   >
-                    ×
+                    <MaterialIcon name="close" />
                   </button>
                 </div>
               );

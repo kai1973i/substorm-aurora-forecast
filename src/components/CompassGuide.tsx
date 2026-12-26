@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import MaterialIcon from "@/components/MaterialIcon";
 import { signedAngleDeg } from "@/lib/local-sky";
 
 type CompassState =
@@ -184,7 +185,7 @@ export default function CompassGuide({ targetBearingDeg, directionWord }: Compas
             style={{ transform: `rotate(${Math.round(delta)}deg)` }}
             aria-hidden="true"
           >
-            ↑
+            <MaterialIcon name="navigation" />
           </span>
           <div>
             <div className="compass-heading">

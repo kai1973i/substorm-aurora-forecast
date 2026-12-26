@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import LineChart from "@/components/LineChart";
+import MaterialIcon from "@/components/MaterialIcon";
 import GroundSubstorm from "@/components/GroundSubstorm";
 import {
   fetchMagnetometers,
@@ -192,7 +193,13 @@ export default function LiveMagnetometers() {
             ein.
           </p>
         </div>
-        <button type="button" onClick={() => void load()} disabled={loading}>
+        <button
+          type="button"
+          className="btn-with-icon"
+          onClick={() => void load()}
+          disabled={loading}
+        >
+          <MaterialIcon name="refresh" />
           {loading ? "Lädt …" : "Magnetometer aktualisieren"}
         </button>
       </div>

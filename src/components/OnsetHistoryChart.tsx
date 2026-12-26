@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import MaterialIcon from "@/components/MaterialIcon";
 import type {
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
@@ -640,11 +641,11 @@ export default function OnsetHistoryChart({
               <strong>{fmtDateTime(selectedPoint.t)}</strong>
               <button
                 type="button"
-                className="onset-tooltip-close"
+                className="icon-btn onset-tooltip-close"
                 onClick={closeTooltip}
                 aria-label="Werte schließen"
               >
-                ×
+                <MaterialIcon name="close" />
               </button>
             </div>
             <div className="onset-tooltip-meta">

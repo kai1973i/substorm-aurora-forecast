@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import LineChart from "@/components/LineChart";
+import MaterialIcon from "@/components/MaterialIcon";
 import groundValRaw from "../../public/data/validation-ground-substorm.json";
 import {
   analyzeRing,
@@ -183,7 +184,13 @@ export default function GroundSubstorm() {
             der horizontalen Störungen (IL) zeigt negative Buchten des Polarlicht-Elektrojets.
           </p>
         </div>
-        <button type="button" onClick={() => void load()} disabled={loading}>
+        <button
+          type="button"
+          className="btn-with-icon"
+          onClick={() => void load()}
+          disabled={loading}
+        >
+          <MaterialIcon name="refresh" />
           {loading ? "Lädt …" : "Ring aktualisieren"}
         </button>
       </div>

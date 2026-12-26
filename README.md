@@ -55,11 +55,14 @@ ist noch einmal in vier Untertabs gegliedert, damit die wichtigsten Karten schne
 **Einstellungen** (Beobachtungsalarm, Bz-Vorwarnung, Systemhinweis, Alarmtest,
 Wahrscheinlichkeitsschwelle und Standortübersicht mit Wechsel zu „Vor Ort“) und **Daten & Modelle**
 (WINDMI, Solarwind, Diagramm, Drivers, zweites Modell, Modellstand). Die Übersicht zeigt nur
-Status, Prognose und ausgelöste Hinweise; eine kompakte Alarmzeile führt zu den Einstellungen.
+Status, Prognose und ausgelöste Hinweise; die beiden Statusanzeigen für Beobachtungsalarm und
+Bz-Vorwarnung stehen in der festen Outdoor-Leiste unten, die Schalter unter „Einstellungen“.
 Die Aktualisierungsleiste bleibt in allen Untertabs oben.
 Auf schmalen Bildschirmen (bis 640 px) bleibt „Live-Vorhersage“ als einziger fester Haupt-Tab
-sichtbar; die übrigen acht Bereiche öffnen über „Menü“ in einem Dialog. Der Menü-Knopf zeigt
-den aktiven Bereich an. Ab 641 px bleibt die gewohnte Tab-Leiste mit allen neun Tabs.
+sichtbar. Links davor steht ein Menü-Symbol (Material Icons, Apache 2.0, als Inline-SVG), das
+die übrigen acht Bereiche in einem Dialog öffnet und geöffnet zum Schließen-Symbol wird. Bei
+einem aktiven Menü-Bereich ist das Symbol hervorgehoben; den aktiven Bereich nennt der
+zugängliche Name des Knopfs. Ab 641 px bleibt die gewohnte Tab-Leiste mit allen neun Tabs.
 
 1. **Live-Vorhersage** (clientseitig, NOAA SWPC): NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE (L1).
    - **Schnellstatus „Jetzt beobachten?“** oben im Untertab „Übersicht“: große Antwort („Jetzt
@@ -68,9 +71,10 @@ den aktiven Bereich an. Ab 641 px bleibt die gewohnte Tab-Leiste mit allen neun 
      (aktueller Modellwert gegen denselben Modellwert auf Daten von vor 60 Minuten; ±2 %-Punkte
      gelten als stabil), Dunkelheit (Sonne unter −6°), aktuelle Bewölkung von Open-Meteo (ab
      80 % verdeckt) und Datenalter. Er nutzt den gewählten Ort (gespeicherte Orte oder Standort
-     aus „Lokale Sichtbarkeit“); „Meinen Standort verwenden“ fragt den Browser-Standort ab,
-     „Standort ändern“ wechselt zu „Vor Ort“. Fehlende Werte, ungültige Koordinaten oder
-     Solarwind-Daten älter als 15 Minuten ergeben nie „Jetzt beobachten“. Zusätzlich zeigt er
+     aus „Lokale Sichtbarkeit“). Standortabfrage und Standortwechsel liegen im Untertab „Vor
+     Ort“, die Alarm- und Schwelleneinstellungen unter „Einstellungen“. Fehlende Werte,
+     ungültige Koordinaten oder Solarwind-Daten älter als 15 Minuten ergeben nie „Jetzt
+     beobachten“. Zusätzlich zeigt er
      die Lage des Standorts zum Oval als Klartext (Hauptoval, Übergang, außerhalb,
      polwärts, Südhalbkugel ohne Aussage) und die nächste klare, dunkle Lücke der nächsten
      48 h aus den vorhandenen Open-Meteo-Stundenwerten (Sonne unter −18°, Wolken ≤ 50 %,
@@ -119,8 +123,8 @@ den aktiven Bereich an. Ab 641 px bleibt die gewohnte Tab-Leiste mit allen neun 
      Android-Chrome, wo der `Notification`-Konstruktor der Seite nicht erlaubt ist. Der
      Service Worker cached keine Seiten und speichert nichts. Erst ein anderes Verdikt setzt
      die Phase zurück. Bei verstecktem Tab wird nicht ausgelöst und nach dem Sichtbarwerden
-     nachgeholt. Nicht gespeichert, kein Push, kein Warndienst. Die Übersicht zeigt nur eine
-     kompakte Alarmzeile und ausgelöste Hinweise.
+     nachgeholt. Nicht gespeichert, kein Push, kein Warndienst. Die feste Outdoor-Leiste zeigt
+     den Alarmstatus auf jedem Tab; die Übersicht zeigt ausgelöste Hinweise.
    - **Bz-Vorwarnung** (optional, unabhängig vom Beobachtungsalarm): Der Schalter im
      Alarmbereich unter „Einstellungen“ meldet einmal je Episode mit Ton, Vibration und optionalem Systemhinweis,
      wenn der letzte Bz-Wert (GSM) auf −8 nT oder tiefer fällt oder der Sonnenwind 550 km/s oder
@@ -315,6 +319,13 @@ Systemhinweis registriert. Es gibt keinen Play-Store-Eintrag und keine TWA-Verkn
 
 ## Outdoor-Bedienung
 
+Die App übernimmt von Material Design nur die Aktionssymbole (Material Icons, Google,
+Apache 2.0) und Grundregeln für die Bedienung: Schaltflächen, Reiter, Klappzeilen und
+Formularfelder sind mindestens 48 px hoch, Fokus ist sichtbar, und Icons werden als Inline-SVG
+ohne Icon-Schrift oder externen Abruf geladen. Inline-Textlinks und -Textknöpfe in Fließtexten
+bleiben kompakt. Farbwelt, Diagramme, Tabellen, Nachtmodus und Outdoor-Leiste bleiben
+eigenständig; es gibt kein vollständiges Material-Theme.
+
 Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe ausgelegt
 (Schaltflächen mindestens 48 px hoch):
 
@@ -331,6 +342,9 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   fordert die Seite sie erneut an. Lehnt der Browser ab, erscheint „Erneut versuchen“;
   unterstützt er die Funktion nicht, bleibt der Knopf deaktiviert („Nicht verfügbar“). Das
   Wachhalten gilt nur für diese Seite und belastet den Akku.
+- **Alarmstatus:** zwei Anzeigen darüber, ob Beobachtungsalarm und Bz-Vorwarnung aktiv sind,
+  und bei eingeschaltetem Systemhinweis der Zusatz „Systemhinweis an“. Die Anzeigen sind rein
+  lesend; geschaltet wird unter „Einstellungen“.
 - Keine Netzabfragen und keine Speicherung außerhalb des Geräts.
 
 ## Rechenkern
@@ -510,7 +524,8 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
 - `src/components/SettingsPanel.tsx`: Untertab „Einstellungen“ mit Beobachtungsalarm,
   Bz-Vorwarnung, Systemhinweis, Alarmtest, Wahrscheinlichkeitsschwelle (geteilt mit
   `ValidationTab`) und Standortübersicht mit Wechsel zur Ortsverwaltung unter „Vor Ort“.
-  Nachtmodus, Dimmer und Wachhalten bleiben bewusst in der festen Outdoor-Leiste.
+  Nachtmodus, Dimmer, Wachhalten und die beiden Alarm-Statusanzeigen bleiben bewusst in der
+  festen Outdoor-Leiste.
 - `src/lib/app-version.ts`, `src/components/AppVersion.tsx`, `next.config.ts`,
   `src/app/version.json/route.ts`, `src/lib/pwa-update.ts` und
   `src/components/PwaUpdateNotice.tsx`: PWA-Version aus `package.json`, Build-ID aus dem Commit
@@ -520,7 +535,8 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   `id`.
 - `src/lib/outdoor-settings.ts` und `src/components/OutdoorControls.tsx`: Nachtmodus, Dimmer
   (0–80 %, 10-%-Schritte, `localStorage`), Boot-Skript gegen helles Aufblitzen (in
-  `src/app/layout.tsx`) und Bildschirm-Wachhalten über Screen Wake Lock mit Wiederanforderung
+  `src/app/layout.tsx`), die lesenden Statusanzeigen für Beobachtungsalarm und Bz-Vorwarnung
+  und Bildschirm-Wachhalten über Screen Wake Lock mit Wiederanforderung
   nach Sichtbarkeitswechsel.
 - `src/components/ValidationTab.tsx`: liest `public/data/validation-model.json`,
   `validation-oval-satellite-all.json` und `validation-live-operational.json` und zeigt

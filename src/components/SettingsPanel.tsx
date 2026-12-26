@@ -100,8 +100,8 @@ export default function SettingsPanel({
         <div>
           <h2>Einstellungen</h2>
           <p className="muted" style={{ marginBottom: 0 }}>
-            Alarm, Vorwarnung, Schwelle und Standort. Die Übersicht zeigt nur den Status und
-            ausgelöste Hinweise.
+            Alarm, Vorwarnung, Schwelle und Standort. Die Übersicht zeigt nur den Schnellstatus
+            und ausgelöste Hinweise; die Alarm-Statusanzeigen stehen in der Outdoor-Leiste.
           </p>
         </div>
       </div>
@@ -329,9 +329,10 @@ export default function SettingsPanel({
       </div>
 
       <p className="muted settings-footer-note" data-settings-note>
-        Nachtmodus, Dimmer und „Bildschirm wach halten“ bleiben in der festen Outdoor-Leiste
-        unten, damit sie nachts ohne Umweg erreichbar sind. Nur Nachtmodus und Dimmer werden
-        lokal im Browser gespeichert; Alarm, Vorwarnung und Schwelle gelten für diese Sitzung.
+        Nachtmodus, Dimmer, „Bildschirm wach halten“ und die beiden Alarm-Statusanzeigen bleiben
+        in der festen Outdoor-Leiste unten, damit sie nachts ohne Umweg erreichbar sind. Nur
+        Nachtmodus und Dimmer werden lokal im Browser gespeichert; Alarm, Vorwarnung und
+        Schwelle gelten für diese Sitzung.
       </p>
     </div>
   );

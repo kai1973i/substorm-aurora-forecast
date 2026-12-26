@@ -26,8 +26,6 @@ interface QuickStatusProps {
   nowMs: number;
   local: LocalConditionsState;
   alert: ObserverAlertApi;
-  onEditLocation: () => void;
-  onOpenSettings: () => void;
 }
 
 function pad2(value: number): string {
@@ -77,18 +75,10 @@ function trendTitle(trend: TrendDirection | null): string {
 /**
  * Outdoor quick status at the top of the Live overview. Summarizes the 60-minute
  * probability, alarm state, trend, darkness and cloud cover for the selected place.
- * Adds no new forecast. Also offers saved-place switching and a compact read-only alert
- * status; alarm controls live in the "Einstellungen" subtab and firing messages stay visible.
+ * Adds no new forecast. Also offers saved-place switching and firing alert messages; alarm
+ * controls live in the "Einstellungen" subtab, the read-only alert status in the outdoor bar.
  */
-export default function QuickStatus({
-  live,
-  status,
-  nowMs,
-  local,
-  alert,
-  onEditLocation,
-  onOpenSettings,
-}: QuickStatusProps) {
+export default function QuickStatus({ live, status, nowMs, local, alert }: QuickStatusProps) {
   const probability = live.probability?.probability ?? null;
   const trendPp = live.probabilityTrend?.deltaPp ?? null;
   const magMs = Date.parse(live.source.magLatest);
@@ -183,12 +173,10 @@ export default function QuickStatus({
     : "kein gültiger Standort";
   const age = ageText(dataAgeMinutes);
 
-  const alertOn = alert.state.armed;
   const triggeredIso =
     alert.state.lastTriggeredAtMs !== null
       ? new Date(alert.state.lastTriggeredAtMs).toISOString()
       : null;
-  const preWarningOn = alert.preWarningState.armed;
   const preTriggeredIso =
     alert.preWarningState.lastTriggeredAtMs !== null
       ? new Date(alert.preWarningState.lastTriggeredAtMs).toISOString()
@@ -304,36 +292,16 @@ export default function QuickStatus({
         </div>
       </div>
 
-      <div className="quick-foot">
-        {local.valid ? (
-          <p className="quick-loc">
-            Dunkelheit und Wolken für <strong>{locationText}</strong>.
-          </p>
-        ) : (
-          <p className="quick-loc">
-            <strong>Kein gültiger Standort.</strong> Bitte Koordinaten unten eingeben oder GPS
-            nutzen.
-          </p>
-        )}
-        <div className="quick-actions">
-          <button
-            type="button"
-            className="quick-locate"
-            onClick={local.locate}
-            disabled={local.geoLoading}
-          >
-            <span className="quick-label-long">
-              {local.geoLoading ? "Standort wird gesucht …" : "Meinen Standort verwenden"}
-            </span>
-            <span className="quick-label-short">
-              {local.geoLoading ? "Suche …" : "Mein Standort"}
-            </span>
-          </button>
-          <button type="button" className="quick-edit" onClick={onEditLocation}>
-            Standort ändern
-          </button>
-        </div>
-      </div>
+      {local.valid ? (
+        <p className="quick-loc">
+          Dunkelheit und Wolken für <strong>{locationText}</strong>.
+        </p>
+      ) : (
+        <p className="quick-loc">
+          <strong>Kein gültiger Standort.</strong> Bitte im Untertab „Vor Ort“ Koordinaten
+          eingeben oder „Meinen Standort verwenden“ wählen.
+        </p>
+      )}
 
       {local.places.length > 0 ? (
         <div className="quick-places" role="group" aria-label="Gespeicherte Orte">
@@ -357,25 +325,6 @@ export default function QuickStatus({
           </div>
         </div>
       ) : null}
-
-      <div className="quick-overview-settings" data-quick-overview-settings>
-        <span className="quick-overview-status" data-quick-alert-summary>
-          <span className={`quick-state-dot${alertOn ? " on" : ""}`} aria-hidden="true" />
-          Beobachtungsalarm {alertOn ? "an" : "aus"}
-          {" · "}
-          <span className={`quick-state-dot${preWarningOn ? " on" : ""}`} aria-hidden="true" />
-          Bz-Vorwarnung {preWarningOn ? "an" : "aus"}
-          {alert.notifyEnabled ? " · Systemhinweis an" : ""}
-        </span>
-        <button
-          type="button"
-          className="quick-edit"
-          onClick={onOpenSettings}
-          data-quick-open-settings
-        >
-          Einstellungen
-        </button>
-      </div>
 
       {alertPhase === "triggered" && triggeredIso !== null ? (
         <p

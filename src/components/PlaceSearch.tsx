@@ -1,5 +1,6 @@
 "use client";
 
+import MaterialIcon from "@/components/MaterialIcon";
 import {
   useCallback,
   useEffect,
@@ -277,7 +278,12 @@ export default function PlaceSearch({ onSelect }: PlaceSearchProps) {
           {loadState === "error" ? (
             <>
               {" "}
-              <button type="button" className="place-search-retry" onClick={() => ensureLoaded(true)}>
+              <button
+                type="button"
+                className="btn-with-icon place-search-retry"
+                onClick={() => ensureLoaded(true)}
+              >
+                <MaterialIcon name="refresh" />
                 Erneut laden
               </button>
             </>

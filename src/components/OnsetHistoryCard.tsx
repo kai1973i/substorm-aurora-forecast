@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import MaterialIcon from "@/components/MaterialIcon";
 import {
   ONSET_HORIZONS,
   type OnsetHorizon,
@@ -481,7 +482,12 @@ export default function OnsetHistoryCard({
           <>
             <div className="onset-headline">{status.headline}</div>
             <p className="muted">{status.detail}</p>
-            <button type="button" className="onset-retry" onClick={onRetryModels}>
+            <button
+              type="button"
+              className="btn-with-icon onset-retry"
+              onClick={onRetryModels}
+            >
+              <MaterialIcon name="refresh" />
               Modell erneut laden
             </button>
           </>
@@ -619,7 +625,10 @@ export default function OnsetHistoryCard({
             </p>
 
             <details className="onset-details onset-history-details">
-              <summary>Werte als Tabelle</summary>
+              <summary>
+                Werte als Tabelle
+                <MaterialIcon name="expand_more" className="disclosure-icon" />
+              </summary>
               {showPointTable ? (
                 <div className="table-scroll onset-values-wrap">
                   <table
@@ -702,6 +711,7 @@ export default function OnsetHistoryCard({
               <summary>
                 Verlässlichkeit, Drift und AL-Prüfung{" "}
                 <VerificationStatusNote verification={verification} />
+                <MaterialIcon name="expand_more" className="disclosure-icon" />
               </summary>
               <OnsetMonitoringPanel
                 monitoring={monitoring}

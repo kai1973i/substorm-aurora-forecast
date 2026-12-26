@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import MaterialIcon from "@/components/MaterialIcon";
 import modelValRaw from "../../public/data/validation-model.json";
 import ovalAllRaw from "../../public/data/validation-oval-satellite-all.json";
 import liveOpRaw from "../../public/data/validation-live-operational.json";
@@ -733,7 +734,10 @@ export default function ValidationTab({
           Jeder Sturm hat eine eigene Seite mit Zeitreihen und Kennzahlen.
         </p>
         <p style={{ marginBottom: 0 }}>
-          <Link href="/sturm">Zur Gegenprobe der Stürme G1 bis G5 →</Link>
+          <Link href="/sturm">
+            Zur Gegenprobe der Stürme G1 bis G5
+            <MaterialIcon name="arrow_forward" className="material-icon-inline" />
+          </Link>
         </p>
       </div>
 

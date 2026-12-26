@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import MaterialIcon from "@/components/MaterialIcon";
 import {
   DEFAULT_OUTDOOR_SETTINGS,
   DIMMER_MAX,
@@ -15,15 +16,26 @@ import {
 
 type WakeStatus = "off" | "pending" | "active" | "paused" | "error" | "unsupported";
 
+interface OutdoorControlsProps {
+  alertOn: boolean;
+  preWarningOn: boolean;
+  notifyEnabled: boolean;
+}
+
 const PAUSED_MESSAGE =
   "Wachhalten pausiert. Tippe auf „Fortsetzen“, um es wieder einzuschalten.";
 const UNSUPPORTED_TITLE = "Dieser Browser unterstützt das Wachhalten des Bildschirms nicht.";
 
 /**
- * Always-visible outdoor bar: night mode (red/amber), dimmer and screen wake lock.
+ * Always-visible outdoor bar: night mode (red/amber), dimmer, screen wake lock and
+ * read-only alert status displays.
  * Night mode and dimmer are stored locally; the wake lock only lasts for this page view.
  */
-export default function OutdoorControls() {
+export default function OutdoorControls({
+  alertOn,
+  preWarningOn,
+  notifyEnabled,
+}: OutdoorControlsProps) {
   const [hydrated, setHydrated] = useState(false);
   const [night, setNight] = useState(false);
   const [dimmer, setDimmer] = useState(0);
@@ -214,13 +226,13 @@ export default function OutdoorControls() {
         <span className="outdoor-dimmer-label">Dimmer</span>
         <button
           type="button"
-          className="outdoor-step"
+          className="icon-btn outdoor-step"
           onClick={() => setDimmer((value) => adjustDimmer(value, -DIMMER_STEP))}
           disabled={dimmer <= 0}
           aria-label="Dimmer dunkler"
           data-outdoor-dimmer-down
         >
-          −
+          <MaterialIcon name="remove" />
         </button>
         <input
           type="range"
@@ -235,13 +247,13 @@ export default function OutdoorControls() {
         />
         <button
           type="button"
-          className="outdoor-step"
+          className="icon-btn outdoor-step"
           onClick={() => setDimmer((value) => adjustDimmer(value, DIMMER_STEP))}
           disabled={dimmer >= DIMMER_MAX}
           aria-label="Dimmer heller"
           data-outdoor-dimmer-up
         >
-          +
+          <MaterialIcon name="add" />
         </button>
         <output className="outdoor-dimmer-value" data-outdoor-dimmer-value>
           {dimmer} %
@@ -263,6 +275,26 @@ export default function OutdoorControls() {
         <span className="outdoor-label-long">{wakeLong}</span>
         <span className="outdoor-label-short">{wakeShort}</span>
       </button>
+
+      <div className="outdoor-status" data-outdoor-alert-status>
+        <span className="outdoor-status-item">
+          <span className={`outdoor-status-dot${alertOn ? " on" : ""}`} aria-hidden="true" />
+          Beobachtungsalarm {alertOn ? "an" : "aus"}
+        </span>{" "}
+        <span className="outdoor-status-item">
+          <span
+            className={`outdoor-status-dot${preWarningOn ? " on" : ""}`}
+            aria-hidden="true"
+          />
+          Bz-Vorwarnung {preWarningOn ? "an" : "aus"}
+        </span>
+        {notifyEnabled ? (
+          <>
+            {" "}
+            <span className="outdoor-status-extra">Systemhinweis an</span>
+          </>
+        ) : null}
+      </div>
 
       {wakeMessage ? (
         <p className="outdoor-msg" role="status" data-outdoor-wake-message>

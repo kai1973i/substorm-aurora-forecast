@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import MaterialIcon from "@/components/MaterialIcon";
 import { APP_BUILD, APP_BUILD_TIME, APP_VERSION, formatBuildId } from "@/lib/app-version";
 import {
   isNewerPwaVersion,
@@ -102,11 +103,12 @@ export default function PwaUpdateNotice() {
       </p>
       <button
         type="button"
-        className="pwa-update-reload"
+        className="btn-with-icon pwa-update-reload"
         onClick={reload}
         disabled={reloading}
         data-pwa-update-reload
       >
+        <MaterialIcon name="refresh" />
         {reloading ? "Wird neu geladen …" : "Neu laden"}
       </button>
     </aside>

@@ -11,6 +11,7 @@ import OnsetLiveSection from "@/components/OnsetLiveSection";
 import StormDemos from "@/components/StormDemos";
 import OutdoorControls from "@/components/OutdoorControls";
 import AppVersion from "@/components/AppVersion";
+import MaterialIcon from "@/components/MaterialIcon";
 import PrivacyNotice from "@/components/PrivacyNotice";
 import QuickStatus from "@/components/QuickStatus";
 import NightWindowsCard from "@/components/NightWindowsCard";
@@ -525,7 +526,7 @@ export default function Home() {
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <Link href="/sturm" className="pill" style={{ textDecoration: "none" }}>
+          <Link href="/sturm" className="pill pill-action">
             Gegenprobe: Stürme G1–G5
           </Link>
           <span className="badge">Kein operationeller Warndienst</span>
@@ -555,6 +556,32 @@ export default function Home() {
       <div className="tabs-mobile" ref={mobileNavRef} data-mobile-nav>
         <nav className="tabs-mobile-bar" aria-label="Hauptnavigation">
           <button
+            ref={mobileMenuButtonRef}
+            type="button"
+            className={`tab icon-btn${tab !== "live" || mobileMenuOpen ? " active" : ""}`}
+            aria-haspopup="dialog"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-nav-menu"
+            aria-label={
+              mobileMenuOpen
+                ? "Menü schließen"
+                : tab === "live"
+                  ? "Menü öffnen: weitere Bereiche"
+                  : `Menü öffnen: weitere Bereiche, aktuell ${currentTabLabel}`
+            }
+            title={
+              mobileMenuOpen
+                ? "Menü schließen"
+                : tab === "live"
+                  ? "Menü öffnen"
+                  : `Menü öffnen – aktuell: ${currentTabLabel}`
+            }
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            data-mobile-menu-toggle
+          >
+            <MaterialIcon name={mobileMenuOpen ? "close" : "menu"} />
+          </button>
+          <button
             type="button"
             className={`tab mobile-live-tab${tab === "live" ? " active" : ""}`}
             aria-current={tab === "live" ? "page" : undefined}
@@ -565,24 +592,6 @@ export default function Home() {
             data-mobile-live-tab
           >
             Live-Vorhersage
-          </button>
-          <button
-            ref={mobileMenuButtonRef}
-            type="button"
-            className={`tab mobile-menu-toggle${tab !== "live" || mobileMenuOpen ? " active" : ""}`}
-            aria-haspopup="dialog"
-            aria-expanded={mobileMenuOpen}
-            aria-controls="mobile-nav-menu"
-            title={tab === "live" ? "Menü öffnen" : `Menü öffnen – aktuell: ${currentTabLabel}`}
-            onClick={() => setMobileMenuOpen((open) => !open)}
-            data-mobile-menu-toggle
-          >
-            <span className="mobile-menu-label">
-              {tab === "live" ? "Menü" : `Menü · ${currentTabLabel}`}
-            </span>
-            <span className="mobile-menu-chevron" aria-hidden="true">
-              ▾
-            </span>
           </button>
         </nav>
         {mobileMenuOpen ? (
@@ -617,11 +626,7 @@ export default function Home() {
                         data-mobile-menu-item={t.id}
                       >
                         <span>{t.label}</span>
-                        {active ? (
-                          <span className="tabs-mobile-check" aria-hidden="true">
-                            ✓
-                          </span>
-                        ) : null}
+                        {active ? <MaterialIcon name="check" className="tabs-mobile-check" /> : null}
                       </button>
                     </li>
                   );
@@ -695,8 +700,6 @@ export default function Home() {
                   nowMs={nowMs}
                   local={localConditions}
                   alert={observerAlert}
-                  onEditLocation={openLocationEditor}
-                  onOpenSettings={() => setLiveSubTab("einstellungen")}
                 />
                 <div className="card forecast-hero">
               <div className="forecast-grid">
@@ -937,7 +940,10 @@ export default function Home() {
 
             {drivers.length > 0 ? (
               <details>
-                <summary>Was treibt die Wahrscheinlichkeit? (größte Beiträge)</summary>
+                <summary>
+                  Was treibt die Wahrscheinlichkeit? (größte Beiträge)
+                  <MaterialIcon name="expand_more" className="disclosure-icon" />
+                </summary>
                 <div className="table-scroll">
                 <table>
                   <thead>
@@ -983,6 +989,7 @@ export default function Home() {
                 >
                   <summary>
                     Zweites Modell (Phase 4): Substurm-Onset-Prognose 15 / 30 / 60 min mit Verlauf
+                    <MaterialIcon name="expand_more" className="disclosure-icon" />
                   </summary>
                   <p className="muted secondary-model-intro">
                     Zusätzliches, eingefrorenes Modell (LightGBM + XGBoost) aus 1-Minuten-Rohdaten
@@ -1321,14 +1328,16 @@ export default function Home() {
               Wahrscheinlichkeitsschwelle, Standortübersicht mit Wechsel zu „Vor Ort“) und
               „Daten &amp; Modelle“ (WINDMI, Solarwind, Oval, Diagramm, Drivers, Modellstand). Die
               Übersicht zeigt nur Status, Prognose und ausgelöste Hinweise; Schalter und
-              Erklärungen stehen unter „Einstellungen“. Das zweite Modell (Phase 4:
+              Erklärungen stehen unter „Einstellungen“, die beiden Alarm-Statusanzeigen in der
+              festen Outdoor-Leiste unten. Das zweite Modell (Phase 4:
               Substurm-Onset-Prognose 15/30/60 min mit Verlauf) steht unter „Daten &amp; Modelle“
               in einem eingeklappten Detailbereich und wird erst beim Öffnen geladen; die
               Gewichte (ca. 16,8 MB) werden nicht beim Seitenaufruf übertragen. Die Modelle werden
               nicht gemischt: Für draußen gilt das 60-Minuten-Modell 3.0.0. Die
               Aktualisierungsleiste bleibt in allen Untertabs sichtbar. Auf schmalen Bildschirmen
-              bis 640 px bleibt „Live-Vorhersage“ als einziger fester Haupt-Tab sichtbar; die
-              übrigen Haupt-Tabs öffnen über „Menü“. Ab 641 px bleibt die gewohnte Tab-Leiste.
+              bis 640 px bleibt „Live-Vorhersage“ als einziger fester Haupt-Tab sichtbar; links
+              davor öffnet ein Menü-Symbol die übrigen Haupt-Tabs. Ab 641 px bleibt die gewohnte
+              Tab-Leiste.
             </li>
             <li>
               Gespeicherte Orte, Himmelsrichtung und Kompass: Bis zu 5 benannte Orte (Name und
@@ -1373,8 +1382,9 @@ export default function Home() {
             </li>
             <li>
               Beobachtungsalarm (Untertab „Einstellungen“): Eine lokale Hilfe, die nur bei
-              geöffnetem, sichtbarem Tab arbeitet und nicht gespeichert wird. Die Übersicht zeigt
-              nur eine kompakte Alarmzeile und ausgelöste Hinweise. Nach dem Einschalten löst sie
+              geöffnetem, sichtbarem Tab arbeitet und nicht gespeichert wird. Die feste
+              Outdoor-Leiste zeigt den Alarmstatus auf jedem Tab; die Übersicht zeigt ausgelöste
+              Hinweise. Nach dem Einschalten löst sie
               einmal pro zusammenhängender „Jetzt
               beobachten“-Phase (Alarm aktiv, dunkel, Wolken unter 80 %, frische Solarwind-Daten)
               einen Ton (Web Audio, 880/1175 Hz) und Vibration aus. „Alarm testen“ spielt Ton und
@@ -1398,14 +1408,15 @@ export default function Home() {
             <li>
               Outdoor-Bedienung: Eine feste Leiste unten bietet Nachtmodus (Rot-/Bernsteinpalette
               auf Schwarz), Dimmer (0–80 % in 10-%-Schritten, dunkelt nur die Seite ab, nicht die
-              Systemhelligkeit) und „Bildschirm wach halten“ über die Browser-Funktion Screen Wake
-              Lock. Nachtmodus und Dimmer werden nur lokal im Browser gespeichert und vor dem
+              Systemhelligkeit), „Bildschirm wach halten“ über die Browser-Funktion Screen Wake
+              Lock sowie die beiden Statusanzeigen für Beobachtungsalarm und Bz-Vorwarnung.
+              Nachtmodus und Dimmer werden nur lokal im Browser gespeichert und vor dem
               ersten Bild angewendet. Das Wachhalten gilt nur für die sichtbare Seite, wird vom
               Browser beim Ausblenden des Tabs freigegeben und beim Zurückkehren erneut
               angefordert; unterstützt der Browser es nicht oder lehnt er es ab, zeigt die Leiste
               das an. Das Wachhalten belastet den Akku. Die Leiste bleibt in allen Tabs sichtbar
-              und steht bewusst nicht im Untertab „Einstellungen“, damit Nachtmodus, Dimmer und
-              Wachhalten nachts ohne Umweg erreichbar sind.
+              und steht bewusst nicht im Untertab „Einstellungen“, damit Nachtmodus, Dimmer,
+              Wachhalten und die beiden Alarm-Statusanzeigen nachts ohne Umweg im Blick sind.
             </li>
             <li>
               Rückblickende Prüfung und Drift: Der Workflow wertet das Archiv einmal täglich gegen
@@ -1544,7 +1555,10 @@ export default function Home() {
             </li>
           </ul>
           <p style={{ marginBottom: 0 }}>
-            <Link href="/sturm">Zur Gegenprobe der Stürme G1 bis G5 →</Link>
+            <Link href="/sturm">
+              Zur Gegenprobe der Stürme G1 bis G5
+              <MaterialIcon name="arrow_forward" className="material-icon-inline" />
+            </Link>
           </p>
           <p className="muted" style={{ marginBottom: 0 }}>
             Zwei Beispiel-Stürme (G3 und G4) werden im Tab „Beispiele“ Schritt für Schritt
@@ -2019,7 +2033,11 @@ export default function Home() {
         <AppVersion />
       </footer>
 
-      <OutdoorControls />
+      <OutdoorControls
+        alertOn={observerAlert.state.armed}
+        preWarningOn={observerAlert.preWarningState.armed}
+        notifyEnabled={observerAlert.notifyEnabled}
+      />
     </main>
   );
 }

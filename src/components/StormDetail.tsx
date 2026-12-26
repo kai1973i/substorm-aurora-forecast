@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import LineChart from "@/components/LineChart";
+import MaterialIcon from "@/components/MaterialIcon";
 
 export interface StormAlMetrics {
   n: number;
@@ -133,8 +134,15 @@ export default function StormDetail({ data }: { data: StormDetailData }) {
     <main className="page">
       <header className="topbar">
         <div>
-          <p className="muted" style={{ margin: "0 0 4px", fontSize: "0.85rem" }}>
-            <Link href="/">← Zur App</Link> · <Link href="/sturm">Alle Stürme</Link>
+          <p className="muted back-links">
+            <Link href="/" className="back-link">
+              <MaterialIcon name="arrow_back" className="material-icon-sm" />
+              Zur App
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/sturm" className="back-link">
+              Alle Stürme
+            </Link>
           </p>
           <h1>{data.title}</h1>
           <p className="subtitle">
@@ -293,7 +301,10 @@ export default function StormDetail({ data }: { data: StormDetailData }) {
           zeigt, wie oft ohnehin ein Onset innerhalb von 60 min folgt.
         </p>
         <details>
-          <summary>Alle {data.onsetEvents.length} Onsets anzeigen</summary>
+          <summary>
+            Alle {data.onsetEvents.length} Onsets anzeigen
+            <MaterialIcon name="expand_more" className="disclosure-icon" />
+          </summary>
           <div className="table-scroll" style={{ marginTop: 8 }}>
             <table>
               <thead>

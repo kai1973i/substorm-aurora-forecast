@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import MaterialIcon from "@/components/MaterialIcon";
 
 /**
  * Static redirect page for old storm URLs (e.g. /sturm/2024-08-12).
@@ -25,7 +26,10 @@ export default function StormRedirect({ to, title }: { to: string; title: string
           weitergeleitet.
         </p>
         <p style={{ marginBottom: 0 }}>
-          <Link href={to}>Weiter zur neuen Seite →</Link>
+          <Link href={to}>
+            Weiter zur neuen Seite
+            <MaterialIcon name="arrow_forward" className="material-icon-inline" />
+          </Link>
         </p>
       </div>
     </main>

@@ -1,5 +1,6 @@
 "use client";
 
+import MaterialIcon from "@/components/MaterialIcon";
 import {
   ONSET_HORIZONS,
   ONSET_MAX_DATA_AGE_MINUTES,
@@ -301,7 +302,10 @@ export default function OnsetCard({
           </div>
 
           <details className="onset-details">
-            <summary>Werte, Schwellen und Prüfdetails</summary>
+            <summary>
+              Werte, Schwellen und Prüfdetails
+              <MaterialIcon name="expand_more" className="disclosure-icon" />
+            </summary>
             <div className="table-scroll onset-table-wrap">
               <table
                 className="onset-table"
@@ -418,7 +422,12 @@ export default function OnsetCard({
           ) : null}
           {qualityChips(status)}
           {status.status === "model_error" && modelState === "error" ? (
-            <button type="button" className="onset-retry" onClick={onRetryModels}>
+            <button
+              type="button"
+              className="btn-with-icon onset-retry"
+              onClick={onRetryModels}
+            >
+              <MaterialIcon name="refresh" />
               Modell erneut laden
             </button>
           ) : null}

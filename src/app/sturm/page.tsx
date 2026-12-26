@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AppVersion from "@/components/AppVersion";
+import MaterialIcon from "@/components/MaterialIcon";
 import { readStormsIndex, type StormSummary } from "@/lib/storm-index";
 
 export const metadata = {
@@ -124,8 +125,11 @@ export default function StormsPage() {
     <main className="page">
       <header className="topbar">
         <div>
-          <p className="muted" style={{ margin: "0 0 4px", fontSize: "0.85rem" }}>
-            <Link href="/">← Zur App</Link>
+          <p className="muted back-links">
+            <Link href="/" className="back-link">
+              <MaterialIcon name="arrow_back" className="material-icon-sm" />
+              Zur App
+            </Link>
           </p>
           <h1>Gegenprobe: geomagnetische Stürme G1 bis G5</h1>
           <p className="subtitle">
@@ -255,6 +259,7 @@ export default function StormsPage() {
             <details open={open}>
               <summary>
                 {open ? "Tabelle ausblenden" : `Alle ${s.n} Stürme anzeigen`}
+                <MaterialIcon name="expand_more" className="disclosure-icon" />
               </summary>
               <div className="table-scroll" style={{ marginTop: 8 }}>
                 <table>
