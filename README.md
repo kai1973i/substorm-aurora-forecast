@@ -1,7 +1,7 @@
 # Substurm-Vorhersage für Polarlicht
 
 Next.js-App mit einem deterministischen Physikmodell (WINDMI), einem probabilistischen
-Modell (logistische Regression) und einem eingefrorenen Phase-4-Modell (LightGBM + XGBoost)
+Modell (logistische Regression) und einem eingefrorenen v5-Modell (LightGBM + XGBoost)
 für Substurm-Onsets aus Solarwind-Daten.
 
 **Kein operationeller Warndienst.** Die App ist eine Forschungs- und Demonstrationsanwendung.
@@ -29,7 +29,7 @@ der Browser direkt von NOAA SWPC, FMI, USGS, INTERMAGNET
 mitgelieferten OMNI-Daten berechnet. Die sechs Booster und das Manifest der Onset-Kachel
 liegen unter `public/models/substorm-onset/` (zusammen etwa 16,8 MB) und werden zur Laufzeit
 aus demselben Verzeichnis geladen (Pfad inklusive `basePath`). Die aggregierten Holdout- und
-Kalibrierkennzahlen der Kachel stehen unter `public/data/onset-holdout.json` (ohne Rohdaten).
+Kalibrierfenster-Kennzahlen der Kachel stehen unter `public/data/onset-holdout.json` (Dateiname historisch, ohne Rohdaten; Testfenster 2026-11 bis 2027-10 gesperrt).
 Die Ortssuche lädt `public/data/places.json` (GeoNames-Auszug, CC BY 4.0) erst beim ersten
 Suchen; die Datei liegt vollständig in der gebauten Seite (ca. 1,57 MB gzip).
 
@@ -147,8 +147,8 @@ zugängliche Name des Knopfs. Ab 641 px bleibt die gewohnte Tab-Leiste mit allen
    - Klarer **Substurm-Ausblick** mit Wahrscheinlichkeit für das 60-Minuten-Fenster nach Ankunft
      des aktuellen Sonnenwinds an der Erde, Ankunftszeit und Prognosefenster in UTC. Er ist das
      **Hauptmodell** für draußen (60-Minuten-Modell 3.0.0).
-   - **Substurm-Onset-Prognose** (eigenes, eingefrorenes Phase-4-Modell, LightGBM + XGBoost,
-     64 Features; steht als **zweites Modell** in einem eingeklappten `<details>` unter „Daten
+   - **Substurm-Onset-Prognose** (eigenes, eingefrorenes v5-Modell, LightGBM + XGBoost,
+     99 Features; steht als **zweites Modell** in einem eingeklappten `<details>` unter „Daten
      & Modelle“ und wird erst beim Öffnen geladen; die Gewichte umfassen ca. 16,8 MB und
      werden einmal abgerufen, auch für den Verlauf im Web Worker):
      kalibrierte Wahrscheinlichkeiten für die nächsten 15, 30 und 60 Minuten aus
@@ -210,7 +210,7 @@ zugängliche Name des Knopfs. Ab 641 px bleibt die gewohnte Tab-Leiste mit allen
    und Kennzahlen werden zur Laufzeit aus den Archivdateien abgeleitet (keine neuen Modelle,
    keine Interpolation). Dazu eine Karte „So nutzt du die Demo für die Live-Ansicht“ und ein
    Klappbereich „Kennzahlen einfach erklärt“. Die 60-Minuten-Wahrscheinlichkeit der Demo ist
-   nicht mit der Phase-4-Onset-Kachel (15/30/60 min) zu verwechseln.
+   nicht mit der v5-Onset-Kachel (15/30/60 min) zu verwechseln.
 3. **Live-Magnetometer** (clientseitig, drei Netze plus Boden-Erkennung):
    - **Substurmerkennung vom Boden** mit einem Ring aus sieben INTERMAGNET-Stationen auf einem
      Breitengrad-Gürtel bei 63–69° geomagnetischer Breite (College, Yellowknife, Fort Churchill,
@@ -396,12 +396,12 @@ ausgelegt (Schaltflächen mindestens 48 px hoch):
   `buildOnsetLiveData` die 1-Minuten-Zeilen der aktiven Quelle für die Onset-Kachel; die
   5-Minuten-Pipeline bleibt davon unverändert.
 - `src/lib/substorm-onset-features.ts`: kausale 64-Feature-Pipeline des eingefrorenen
-  Phase-4-Onset-Modells (L1-Shift auf Erdzeit, 120-Minuten-Statistik, Kopplungen, Geometrie).
+  v5-Onset-Modells (L1-Shift auf Erdzeit, 99 Features, 120-Minuten-Basis/360-Minuten-Kontext, Kopplungen, Geometrie).
   Port der Python-Referenz; geschlossene Lücken ≤ 5 min werden vorwärts gefüllt und maskiert,
   offene Randlücken nie; fehlende Werte bleiben NaN. `*_last` ist der ungefüllte Rohwert der
   Minute t − 1.
 - `src/lib/substorm-onset-models.ts`: Parser und Auswertung der sechs eingefrorenen Booster
-  (LightGBM-Text und XGBoost-JSON, je 300 Bäume) und der stückweisen linearen Kalibrierung
+  (LightGBM-Text und XGBoost-JSON, je 100 Bäume) und der stückweisen linearen Kalibrierung
   (`isotonic_linear`). Lädt Manifest und Modelle aus `public/models/substorm-onset/`.
 - `src/lib/substorm-onset.ts`: Quellenpolitik für die 1-Minuten-Rohdaten (SOLAR-1 primär, ACE
   nur als Backup, nie mischen, DSCOVR/IMAP nie), Rohzeilen zusammenführen, Kachelstatus
@@ -411,8 +411,8 @@ ausgelegt (Schaltflächen mindestens 48 px hoch):
   SWPC-Beobachtung mehr als 15 Minuten vor der Prüfzeit (`nowMs`, Standard `Date.now()`),
   lautet der Status `stale` und es werden keine Wahrscheinlichkeiten ausgegeben (gleiche
   Grenze wie `max_data_age_minutes = 15` im Python-Live-Pfad).
-- `src/lib/substorm-onset-holdout.ts`: liest die eingefrorenen Holdout- und
-  Kalibrierkennzahlen aus `public/data/onset-holdout.json` (aggregierte Werte, ohne Rohdaten)
+- `src/lib/substorm-onset-holdout.ts`: liest die v5-Kalibrierfenster-Kennzahlen aus
+  `public/data/onset-holdout.json` (aggregierte Werte, ohne Rohdaten; Dateiname historisch)
   und liefert Einträge sowie Min/Max-Werte für die Kurzzeile der Kachel.
 - `src/components/OnsetLiveSection.tsx`: koordiniert Onset-Kachel und Verlaufskachel im
   eingeklappten Detailbereich „Zweites Modell“ unter „Daten & Modelle“ (wird erst beim Öffnen
@@ -425,12 +425,12 @@ ausgelegt (Schaltflächen mindestens 48 px hoch):
   drei Horizontkarten mit Bereich, Modellwerten, Einstufung gegen das vorläufige 5-%-Alarmbudget
   und Basisrate, Kurzfassung mit 60-Minuten-Tendenz, 24-h-Hoch und Modellspanne; Details mit
   Tabelle, Ausgabezeit/Erdzeit/Randlücke, Qualitäts-Chips, Schwellen, Roh-Margins und
-  Holdout-Tabelle). Zeigt bei veralteten Daten keine Wahrscheinlichkeit. Kennzahlen zusätzlich
+  Kalibrierfenster-Tabelle). Zeigt bei veralteten Daten keine Wahrscheinlichkeit. Kennzahlen zusätzlich
   im Tab „Prüfung“ (`src/components/ValidationTab.tsx`). Modell-README mit Feature-Vertrag und
   Prüfsummen: `public/models/substorm-onset/README.md`.
 - `src/lib/substorm-onset-history.ts`: baut den rückblickenden 24-h-Verlauf der
   Onset-Wahrscheinlichkeiten (15-Minuten-Raster, 97 Punkte) aus den aktiven SWPC-Rohdaten:
-  kausaler L1-Shift, 64 Features je Ausgabezeit, gleiche Mindestgrenzen (≥ 50 %
+  kausaler L1-Shift, 99 Features je Ausgabezeit, gleiche Mindestgrenzen (≥ 50 %
   Rohabdeckung/IMF/Plasma, Randlücke ≤ 15 min) und dieselben eingefrorenen Modelle; fehlende
   Fenster bleiben `null` (nie 0, keine Interpolation), Diagnosen je Punkt erklären Lücken.
 - `src/lib/substorm-onset-archive.ts`: kompaktes Archivformat (`onset-archive/1`, ca. 32 Tage,
@@ -457,10 +457,10 @@ ausgelegt (Schaltflächen mindestens 48 px hoch):
 - `.github/workflows/onset-check.yml`: Protokoll alle 15 Minuten auf den Branch `onset-log`,
   tägliche Auswertung, Commit der Prüfdatei auf `main` und expliziter Deploy-Anstoß.
 - `tests/substorm-onset.test.ts` und `tests/fixtures/substormOnsetGolden.json`: Paritätstest
-  gegen die Python-Referenz (L1-Shift, 64 Features, Qualität, rohe Margins und kalibrierte
+  gegen die Python-Referenz (L1-Shift, 99 Features, Qualität, rohe Margins und kalibrierte
   Wahrscheinlichkeiten, `vx`-Rückfall), SHA-256-Prüfung der Booster, Quellenpolitik, Zustände
   einschließlich veralteter Daten (> 15 min), Konsistenz der Holdout-Kennzahlen
-  (`public/data/onset-holdout.json`) mit den Manifest-Schwellen und den Reliabilitäts-Bins
+  (`public/data/onset-holdout.json`, Kalibrierfenster 2025-11 bis 2026-10) mit den Manifest-Schwellen und den Reliabilitäts-Bins
   sowie der 24-h-Verlauf (Kausalität, aktueller Punkt = Kachelwert, Lücken als `null`).
   `tests/substorm-onset-archive.test.ts` prüft Archivformat, Deduplizierung, Pruning, Serien,
   Lücken, Quellenwechsel, Kurzfassung, Trend, Monitoring und die AL-Auswertung (Onset-Regeln,
@@ -631,7 +631,8 @@ ausgelegt (Schaltflächen mindestens 48 px hoch):
 - `scripts/compare-sml-al.mjs`: trainiert die SML-Onset-Variante auf 2001 und vergleicht sie mit dem
   AL-Modell auf 2002–2004; Ausgabe `public/data/validation-sml-model.json` und
   `src/lib/probabilistic-model-sml.json` (nicht in der App verwendet).
-- `scripts/build-onset-holdout.mjs`: extrahiert die aggregierten Holdout- und
+- `scripts/build-onset-holdout.mjs`: historisches Skript; die v5-Datei wird mit
+  `scripts/build_v5_web_report.py` aus dem v5-Trainingsbericht erzeugt. Es extrahiert die aggregierten Holdout- und
   Kalibrierkennzahlen aus `data/reports/phase3/phase3_holdout.json` des Quellprojekts (Pfad
   als Argument), prüft Schwellen, ECE und Reliabilitätswerte gegen `live_models.json` und
   schreibt `public/data/onset-holdout.json` (ohne Rohdaten, Labels oder lokale Pfade).
@@ -823,7 +824,7 @@ Workflow stößt dieser `deploy.yml` per `gh workflow run` an, weil Pushes mit `
 keine weiteren Workflows starten.
 
 Die Gewichte der Onset-Kachel werden in diesem Repository nicht trainiert. Sie sind der
-eingefrorene Phase-4-Stand aus dem Quellprojekt `substorm-onset-forecast` und liegen
+eingefrorene v5-Stand aus dem Quellprojekt `substorm-onset-forecast` und liegen
 unverändert unter `public/models/substorm-onset/` (Herkunft, Feature-Vertrag und Prüfsummen in
 [`public/models/substorm-onset/README.md`](public/models/substorm-onset/README.md)).
 
@@ -849,13 +850,13 @@ unverändert unter `public/models/substorm-onset/` (Herkunft, Feature-Vertrag un
   SuperMAG-Magnetometerdaten (Phase 1 und 2) verbessert die AUC nur um 0,001–0,004 und senkt bei
   gleichem Alarmvolumen die Fehlalarm-Episoden pro Tag leicht. Er ist nicht in der Live-App
   aktiv; SuperMAG liefert keine Echtzeitdaten.
-- Die Onset-Kachel (Phase 4, eingefroren) ist ein eigenes Modell und kein Betriebspunkt. Sie
-  zeigt kalibrierte Wahrscheinlichkeiten für 15/30/60 min (LightGBM + XGBoost, 64 Features,
+- Die Onset-Kachel (v5, eingefroren) ist ein eigenes Modell und kein Betriebspunkt. Sie
+  zeigt kalibrierte Wahrscheinlichkeiten für 15/30/60 min (LightGBM + XGBoost, 99 Features,
   1-Minuten-Raster) und vergleicht sie zur Orientierung mit dem vorläufigen 5-%-Alarmbudget
   (untere der beiden Modellschwellen); das ist kein amtlicher Alarm und kein operativer
-  Betriebspunkt. Trainiert wurde auf SuperMAG-Onsetlisten nach Newell & Gjerloev (2011),
-  Entwicklungsdaten bis exklusiv 2023-12-31; der Holdout 2024–2026 wurde für diese App nicht
-  neu ausgewertet. Unter 50 % Rohabdeckung im 120-Minuten-Fenster oder unter 50 % gültigen
+  Betriebspunkt. Trainiert wurde auf SuperMAG-Onsetlisten nach Newell & Gjerloev (2011) bis
+  2024-12-31, mit Validierung 2025 und Kalibrierfenster 2025-11 bis 2026-10; das Testfenster
+  2026-11 bis 2027-10 ist gesperrt und wurde nicht ausgewertet. Unter 50 % Rohabdeckung im 120-Minuten-Fenster oder unter 50 % gültigen
   IMF-/Plasma-Minuten erscheint keine Zahl; fehlen aktive SOLAR-1-/ACE-Zeilen, bleibt sie ohne
   Aussage (DSCOVR/IMAP nie, Quellen nie gemischt). Die Verschiebung L1 → Erde ist ein flaches
   Ballistikmodell (1,41 Mio. km, 150–2200 km/s, Lag ≤ 180 min) und keine OMNI-Korrektur;
@@ -925,10 +926,10 @@ unverändert unter `public/models/substorm-onset/` (Herkunft, Feature-Vertrag un
   auslösen; Ton gibt der Browser erst nach der ersten Berührung frei. Der Systemhinweis wird
   nur wiederhergestellt, wenn die Browser-Freigabe weiter besteht. Die Live-Untertabs ordnen nur
   vorhandene Karten; das
-  zweite Modell (Phase 4) bleibt ein zusätzliches, eingefrorenes Modell und ersetzt nicht das
+  zweite Modell (v5) bleibt ein zusätzliches, eingefrorenes Modell und ersetzt nicht das
   Hauptmodell 60-Minuten-Modell 3.0.0.
 - Der Schnellstatus ist nur eine Zusammenfassung vorhandener Werte und keine neue Vorhersage.
-  Er nutzt die 60-Minuten-Wahrscheinlichkeit des Modells 3.0.0 (nicht die Phase-4-Onset-Kachel),
+  Er nutzt die 60-Minuten-Wahrscheinlichkeit des Modells 3.0.0 (nicht die v5-Onset-Kachel),
   die gewählte Schwelle, Sonnenhöhe und aktuelle Bewölkung am Standort aus „Lokale
   Sichtbarkeit“ (Standard Helsinki, änderbar per Eingabe oder Browser-Standort). Wolken sind
   ein Momentwert von Open-Meteo, keine Prognose; Bewölkung ab 80 % und Sonnenhöhe ab −6°
