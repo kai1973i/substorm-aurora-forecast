@@ -1329,7 +1329,7 @@ export default function Home() {
               „Daten &amp; Modelle“ (WINDMI, Solarwind, Oval, Diagramm, Drivers, Modellstand). Die
               Übersicht zeigt nur Status, Prognose und ausgelöste Hinweise; Schalter und
               Erklärungen stehen unter „Einstellungen“, die beiden Alarm-Statusanzeigen in der
-              festen Outdoor-Leiste unten. Das zweite Modell (Phase 4:
+              Outdoor-Leiste unten (ein- und ausblendbar). Das zweite Modell (Phase 4:
               Substurm-Onset-Prognose 15/30/60 min mit Verlauf) steht unter „Daten &amp; Modelle“
               in einem eingeklappten Detailbereich und wird erst beim Öffnen geladen; die
               Gewichte (ca. 16,8 MB) werden nicht beim Seitenaufruf übertragen. Die Modelle werden
@@ -1382,9 +1382,9 @@ export default function Home() {
             </li>
             <li>
               Beobachtungsalarm (Untertab „Einstellungen“): Eine lokale Hilfe, die nur bei
-              geöffnetem, sichtbarem Tab arbeitet und nicht gespeichert wird. Die feste
-              Outdoor-Leiste zeigt den Alarmstatus auf jedem Tab; die Übersicht zeigt ausgelöste
-              Hinweise. Nach dem Einschalten löst sie
+              geöffnetem, sichtbarem Tab arbeitet und nicht gespeichert wird. Die
+              Outdoor-Leiste zeigt den Alarmstatus auf jedem Tab, solange sie eingeblendet ist;
+              die Übersicht zeigt ausgelöste Hinweise. Nach dem Einschalten löst sie
               einmal pro zusammenhängender „Jetzt
               beobachten“-Phase (Alarm aktiv, dunkel, Wolken unter 80 %, frische Solarwind-Daten)
               einen Ton (Web Audio, 880/1175 Hz) und Vibration aus. „Alarm testen“ spielt Ton und
@@ -1406,15 +1406,17 @@ export default function Home() {
               geöffnetem, sichtbarem Tab und ist kein Warndienst.
             </li>
             <li>
-              Outdoor-Bedienung: Eine feste Leiste unten bietet Nachtmodus (Rot-/Bernsteinpalette
+              Outdoor-Bedienung: Eine Leiste unten bietet Nachtmodus (Rot-/Bernsteinpalette
               auf Schwarz), Dimmer (0–80 % in 10-%-Schritten, dunkelt nur die Seite ab, nicht die
               Systemhelligkeit), „Bildschirm wach halten“ über die Browser-Funktion Screen Wake
               Lock sowie die beiden Statusanzeigen für Beobachtungsalarm und Bz-Vorwarnung.
-              Nachtmodus und Dimmer werden nur lokal im Browser gespeichert und vor dem
-              ersten Bild angewendet. Das Wachhalten gilt nur für die sichtbare Seite, wird vom
-              Browser beim Ausblenden des Tabs freigegeben und beim Zurückkehren erneut
-              angefordert; unterstützt der Browser es nicht oder lehnt er es ab, zeigt die Leiste
-              das an. Das Wachhalten belastet den Akku. Die Leiste bleibt in allen Tabs sichtbar
+              Über den Pfeil-Knopf rechts oben lässt sich die Leiste ausblenden; ausgeblendet
+              erscheint unten rechts „Outdoor-Leiste einblenden“. Nachtmodus, Dimmer und der
+              Ein-/Ausblendzustand werden nur lokal im Browser gespeichert und vor dem ersten
+              Bild angewendet. Das Wachhalten gilt nur für die sichtbare Seite, wird vom Browser
+              beim Ausblenden des Tabs freigegeben und beim Zurückkehren erneut angefordert;
+              unterstützt der Browser es nicht oder lehnt er es ab, zeigt die Leiste das an. Das
+              Wachhalten belastet den Akku. Die Leiste ist in allen Tabs der Hauptseite verfügbar
               und steht bewusst nicht im Untertab „Einstellungen“, damit Nachtmodus, Dimmer,
               Wachhalten und die beiden Alarm-Statusanzeigen nachts ohne Umweg im Blick sind.
             </li>

@@ -21,7 +21,10 @@ https://kai1973i.github.io/substorm-aurora-forecast/
 
 Der Workflow `.github/workflows/deploy.yml` baut die App bei jedem Push auf `main` als
 statische Seite (`output: "export"`, `basePath` = Repository-Name) und veröffentlicht sie
-über GitHub Pages. Die Live-Daten holt der Browser direkt von NOAA SWPC, FMI, USGS, INTERMAGNET
+über GitHub Pages. Vor dem Build erhöht er die Version automatisch nach dem Aufwand des Pushs
+und committet `package.json` und `package-lock.json` zurück auf `main` (siehe „Installation als
+PWA“); manuelle Starts (`workflow_dispatch`) nutzen die vorhandene Version. Die Live-Daten holt
+der Browser direkt von NOAA SWPC, FMI, USGS, INTERMAGNET
 (BGS GIN) und Open-Meteo (alle mit CORS); die GEM-Reproduktion wird im Browser aus den
 mitgelieferten OMNI-Daten berechnet. Die sechs Booster und das Manifest der Onset-Kachel
 liegen unter `public/models/substorm-onset/` (zusammen etwa 16,8 MB) und werden zur Laufzeit
@@ -56,8 +59,8 @@ ist noch einmal in vier Untertabs gegliedert, damit die wichtigsten Karten schne
 Wahrscheinlichkeitsschwelle und Standortübersicht mit Wechsel zu „Vor Ort“) und **Daten & Modelle**
 (WINDMI, Solarwind, Diagramm, Drivers, zweites Modell, Modellstand). Die Übersicht zeigt nur
 Status, Prognose und ausgelöste Hinweise; die beiden Statusanzeigen für Beobachtungsalarm und
-Bz-Vorwarnung stehen in der festen Outdoor-Leiste unten, die Schalter unter „Einstellungen“.
-Die Aktualisierungsleiste bleibt in allen Untertabs oben.
+Bz-Vorwarnung stehen in der Outdoor-Leiste unten (ein- und ausblendbar), die Schalter unter
+„Einstellungen“. Die Aktualisierungsleiste bleibt in allen Untertabs oben.
 Auf schmalen Bildschirmen (bis 640 px) bleibt „Live-Vorhersage“ als einziger fester Haupt-Tab
 sichtbar. Links davor steht ein Menü-Symbol (Material Icons, Apache 2.0, als Inline-SVG), das
 die übrigen acht Bereiche in einem Dialog öffnet und geöffnet zum Schließen-Symbol wird. Bei
@@ -123,8 +126,9 @@ zugängliche Name des Knopfs. Ab 641 px bleibt die gewohnte Tab-Leiste mit allen
      Android-Chrome, wo der `Notification`-Konstruktor der Seite nicht erlaubt ist. Der
      Service Worker cached keine Seiten und speichert nichts. Erst ein anderes Verdikt setzt
      die Phase zurück. Bei verstecktem Tab wird nicht ausgelöst und nach dem Sichtbarwerden
-     nachgeholt. Nicht gespeichert, kein Push, kein Warndienst. Die feste Outdoor-Leiste zeigt
-     den Alarmstatus auf jedem Tab; die Übersicht zeigt ausgelöste Hinweise.
+     nachgeholt. Nicht gespeichert, kein Push, kein Warndienst. Die Outdoor-Leiste zeigt den
+     Alarmstatus auf jedem Tab, solange sie eingeblendet ist; die Übersicht zeigt ausgelöste
+     Hinweise.
    - **Bz-Vorwarnung** (optional, unabhängig vom Beobachtungsalarm): Der Schalter im
      Alarmbereich unter „Einstellungen“ meldet einmal je Episode mit Ton, Vibration und optionalem Systemhinweis,
      wenn der letzte Bz-Wert (GSM) auf −8 nT oder tiefer fällt oder der Sonnenwind 550 km/s oder
@@ -292,12 +296,23 @@ Hintergrundfarbe `#0b1020`) sowie Icons unter `public/icons/` (192 px, 512 px, m
 512 px, Apple-Touch-Icon 180 px, Favicon 32 px). Im Seitenkopf stehen Manifest-Link,
 Icon-Links und `<meta name="theme-color" content="#0b1020">`.
 
-Die PWA trägt eine SemVer-Version (aktuell 1.0.0). Sie steht in `package.json`; `next.config.ts`
-setzt sie zusammen mit der kurzen Commit-Kennung als Build-ID beim Build ein
+Die PWA trägt eine SemVer-Version. Sie steht in `package.json` und `package-lock.json`;
+`next.config.ts` setzt sie zusammen mit der kurzen Commit-Kennung als Build-ID beim Build ein
 (`NEXT_PUBLIC_APP_VERSION`, `NEXT_PUBLIC_BUILD_ID`; in GitHub Actions aus `GITHUB_SHA`, lokal
-`lokal`). Die Fußzeile der App und der Gegenprobe-Seite zeigt „Version 1.0.0 · Build <Kürzel>“.
-Für eine neue Version `version` in `package.json` und `package-lock.json` erhöhen; die Build-ID
-folgt automatisch mit dem Commit. Das Manifest behält bewusst ein stabiles `id`
+`lokal`). Die Fußzeile der App und der Gegenprobe-Seite zeigt „Version X.Y.Z · Build <Kürzel>“.
+Die Version wird bei jedem Push auf `main` automatisch nach dem Aufwand erhöht:
+`scripts/bump-version.mts` zählt die geänderten Zeilen (hinzugefügt und gelöscht) im
+Push-Bereich in Code, Styles, Tests, Workflows, Doku und `package.json`; generierte Daten unter
+`public/data` und `public/models`, Modelldateien, Sperrdateien, Typdeklarationen und Binärdateien
+zählen nicht. Bis 99 Zeilen gibt es einen Patch-Bump (`X.Y.(Z+1)`), ab 100 einen Minor-Bump
+(`X.(Y+1).0`), ab 1000 einen Major-Bump (`(X+1).0.0`); `BREAKING CHANGE` oder `!:` in einer
+Commit-Nachricht des Pushs erzwingt Major. Ein Push ohne gezählte Zeilen erhöht nicht. Der
+Deploy-Workflow schreibt die neue Version als `github-actions[bot]`-Commit zurück auf `main`
+und baut danach mit ihr; `workflow_dispatch` und Pushes mit dem Workflow-Token lösen keine
+weitere Erhöhung aus. Setzt ein Push die Version in `package.json` bereits selbst, gilt diese und
+die Automatik erhöht für diesen Push nicht. `--dry-run` an `scripts/bump-version.mts` zeigt das
+Ergebnis nur an. Die Build-ID bleibt der auslösende Commit.
+Das Manifest behält bewusst ein stabiles `id`
 (`/substorm-aurora-forecast/`) und kein Versionsfeld: Das Web-App-Manifest kennt kein
 Standard-Versionsfeld, und ein wechselndes `id` würde bei jedem Release eine neue Installation
 anlegen.
@@ -326,16 +341,17 @@ ohne Icon-Schrift oder externen Abruf geladen. Inline-Textlinks und -Textknöpfe
 bleiben kompakt. Farbwelt, Diagramme, Tabellen, Nachtmodus und Outdoor-Leiste bleiben
 eigenständig; es gibt kein vollständiges Material-Theme.
 
-Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe ausgelegt
-(Schaltflächen mindestens 48 px hoch):
+Eine Leiste am unteren Rand ist auf jedem Tab der Hauptseite verfügbar und für Handschuhe
+ausgelegt (Schaltflächen mindestens 48 px hoch):
 
 - **Nachtmodus:** Rot-/Bernsteinpalette auf Schwarz (Text `#ff7a52` auf `#0a0503`/`#000`), um
   die Nachtsicht zu schonen. Gilt für alle Tabs und Diagramme.
 - **Dimmer:** 0–80 % in 10-%-Schritten über −/+ (48 px) oder Schieberegler. Eine schwarze
   Schicht über der Seite dunkelt nur die Anzeige ab, nicht die Systemhelligkeit; die Bedienung
-  bleibt möglich. Die Einstellung wird zusammen mit dem Nachtmodus nur lokal im Browser
-  gespeichert (`localStorage`, Schlüssel `substorm-outdoor-v1`) und vor dem ersten Bild
-  angewendet, damit nachts kein heller Bildschirm aufblitzt.
+  bleibt möglich. Die Einstellung wird zusammen mit dem Nachtmodus und dem Ein-/Ausblendzustand
+  nur lokal im Browser gespeichert (`localStorage`, Schlüssel `substorm-outdoor-v1`) und vor
+  dem ersten Bild angewendet, damit nachts kein heller Bildschirm aufblitzt und eine
+  ausgeblendete Leiste nicht kurz erscheint.
 - **Bildschirm wach halten:** nutzt die Browser-Funktion Screen Wake Lock
   (`navigator.wakeLock.request("screen")`). Der Schalter zeigt „Bildschirm bleibt an“, wenn die
   Sperre aktiv ist. Der Browser gibt sie beim Ausblenden des Tabs frei; beim Zurückkehren
@@ -345,6 +361,9 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
 - **Alarmstatus:** zwei Anzeigen darüber, ob Beobachtungsalarm und Bz-Vorwarnung aktiv sind,
   und bei eingeschaltetem Systemhinweis der Zusatz „Systemhinweis an“. Die Anzeigen sind rein
   lesend; geschaltet wird unter „Einstellungen“.
+- **Ein-/Ausblenden:** Der Pfeil-Knopf rechts oben blendet die Leiste aus; unten rechts bleibt
+  „Outdoor-Leiste einblenden“ sichtbar. Der Fokus wechselt mit, der Zustand wird lokal
+  gespeichert; Nachtmodus, Dimmer und ein laufendes Wachhalten bleiben erhalten.
 - Keine Netzabfragen und keine Speicherung außerhalb des Geräts.
 
 ## Rechenkern
@@ -452,8 +471,10 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   (NPF-/500-Regel, Crop, Pixelgröße, Lichtlage, Formatierung). `tests/cgm-oval.test.ts` prüft
   die CGM-Näherung (Breite, MLT, Dipol-Fallback), die Oval-Lage, die Oval-Schwelle (Rückwärtssuche,
   Monotonie-Grenzfälle, Südhalbkugel, Modellgrenze, Formatierung) und die Formatierung der
-  nächsten klaren, dunklen Lücke. `tests/app-version.test.ts` prüft Versions- und Build-Label,
+  nächsten klaren, dunklen Lücke.   `tests/app-version.test.ts` prüft Versions- und Build-Label,
   die SemVer-Version in `package.json`/`package-lock.json` und die stabile Manifest-ID;
+  `tests/version-bump.test.ts` prüft die automatische Versionserhöhung (gezählte Dateien,
+  Aufwandsgrenzen, Breaking-Marker, manuellen Vorrang und SemVer-Sprünge);
   `tests/pwa-update.test.ts` prüft den Parser für `version.json`, den Versionsvergleich
   (inklusive veralteter Datei und gleicher Bauzeit) und den Basis-Pfad.
   `tests/pwa-manifest.test.ts` prüft Manifest, Installierbarkeit und Icons.
@@ -525,19 +546,24 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   Bz-Vorwarnung, Systemhinweis, Alarmtest, Wahrscheinlichkeitsschwelle (geteilt mit
   `ValidationTab`) und Standortübersicht mit Wechsel zur Ortsverwaltung unter „Vor Ort“.
   Nachtmodus, Dimmer, Wachhalten und die beiden Alarm-Statusanzeigen bleiben bewusst in der
-  festen Outdoor-Leiste.
+  ein- und ausblendbaren Outdoor-Leiste.
+- `src/lib/version-bump.ts` und `scripts/bump-version.mts`: Aufwandsregel und automatische
+  Erhöhung von `package.json`/`package-lock.json` im Deploy-Workflow (Patch bis 99 Zeilen,
+  Minor ab 100, Major ab 1000 oder bei Breaking-Marker; `--dry-run` zeigt das Ergebnis nur an).
 - `src/lib/app-version.ts`, `src/components/AppVersion.tsx`, `next.config.ts`,
   `src/app/version.json/route.ts`, `src/lib/pwa-update.ts` und
-  `src/components/PwaUpdateNotice.tsx`: PWA-Version aus `package.json`, Build-ID aus dem Commit
+  `src/components/PwaUpdateNotice.tsx`: PWA-Version aus `package.json` (im Deploy automatisch
+  nach Aufwand erhöht), Build-ID aus dem auslösenden Commit
   und Bauzeitpunkt; Anzeige in der Fußzeile von Hauptseite und Gegenprobe. Die statische
   `version.json` dient der installierten App als rein lokale Update-Prüfung mit Hinweis und
   „Neu laden“ (nur Standalone-Modus). Das Manifest bleibt ohne Versionsfeld und mit stabilem
   `id`.
 - `src/lib/outdoor-settings.ts` und `src/components/OutdoorControls.tsx`: Nachtmodus, Dimmer
-  (0–80 %, 10-%-Schritte, `localStorage`), Boot-Skript gegen helles Aufblitzen (in
-  `src/app/layout.tsx`), die lesenden Statusanzeigen für Beobachtungsalarm und Bz-Vorwarnung
-  und Bildschirm-Wachhalten über Screen Wake Lock mit Wiederanforderung
-  nach Sichtbarkeitswechsel.
+  (0–80 %, 10-%-Schritte), Ein-/Ausblenden der Leiste samt Einblenden-Knopf und
+  `localStorage`-Zustand, Boot-Skript gegen helles Aufblitzen und kurzes Erscheinen einer
+  ausgeblendeten Leiste (in `src/app/layout.tsx`), die lesenden Statusanzeigen für
+  Beobachtungsalarm und Bz-Vorwarnung und Bildschirm-Wachhalten über Screen Wake Lock mit
+  Wiederanforderung nach Sichtbarkeitswechsel.
 - `src/components/ValidationTab.tsx`: liest `public/data/validation-model.json`,
   `validation-oval-satellite-all.json` und `validation-live-operational.json` und zeigt
   Schwellentabelle, Modellvergleich, Oval-Abgleich und operative Prüfung.

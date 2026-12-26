@@ -240,22 +240,29 @@ test("outdoor settings: dimmer steps, clamping, parsing and roundtrip", () => {
   assert.deepEqual(parseOutdoorSettings(JSON.stringify({ night: true, dimmer: 37 })), {
     night: true,
     dimmer: 40,
+    collapsed: false,
   });
+  assert.deepEqual(
+    parseOutdoorSettings(JSON.stringify({ night: true, dimmer: 37, collapsed: true })),
+    { night: true, dimmer: 40, collapsed: true },
+  );
   assert.deepEqual(parseOutdoorSettings(JSON.stringify({ night: "true", dimmer: 200 })), {
     night: false,
     dimmer: 80,
+    collapsed: false,
   });
-  assert.deepEqual(parseOutdoorSettings(JSON.stringify({ night: 1 })), {
+  assert.deepEqual(parseOutdoorSettings(JSON.stringify({ night: 1, collapsed: "true" })), {
     night: false,
     dimmer: 0,
+    collapsed: false,
   });
-  assert.deepEqual(parseOutdoorSettings(serializeOutdoorSettings({ night: true, dimmer: 66 })), {
-    night: true,
-    dimmer: 70,
-  });
+  assert.deepEqual(
+    parseOutdoorSettings(serializeOutdoorSettings({ night: true, dimmer: 66, collapsed: true })),
+    { night: true, dimmer: 70, collapsed: true },
+  );
   assert.equal(
-    serializeOutdoorSettings({ night: true, dimmer: 66 }),
-    JSON.stringify({ night: true, dimmer: 70 }),
+    serializeOutdoorSettings({ night: true, dimmer: 66, collapsed: true }),
+    JSON.stringify({ night: true, dimmer: 70, collapsed: true }),
   );
 });
 
@@ -280,13 +287,18 @@ test("boot script applies saved night mode and dimmer before first paint", () =>
     return { dataset, props };
   };
 
-  const saved = run(JSON.stringify({ night: true, dimmer: 45 }));
+  const saved = run(JSON.stringify({ night: true, dimmer: 45, collapsed: true }));
   assert.equal(saved.dataset.night, "true");
+  assert.equal(saved.dataset.outdoorCollapsed, "true");
   assert.equal(saved.props["--dimmer-opacity"], "0.5");
 
   const clamped = run(JSON.stringify({ night: false, dimmer: 200 }));
   assert.equal(clamped.dataset.night, undefined);
+  assert.equal(clamped.dataset.outdoorCollapsed, undefined);
   assert.equal(clamped.props["--dimmer-opacity"], "0.8");
+
+  const expanded = run(JSON.stringify({ night: true, collapsed: false }));
+  assert.equal(expanded.dataset.outdoorCollapsed, undefined);
 
   const negative = run(JSON.stringify({ night: false, dimmer: -20 }));
   assert.equal(negative.props["--dimmer-opacity"], "0");

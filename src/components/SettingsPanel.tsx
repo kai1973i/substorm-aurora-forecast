@@ -329,10 +329,10 @@ export default function SettingsPanel({
       </div>
 
       <p className="muted settings-footer-note" data-settings-note>
-        Nachtmodus, Dimmer, „Bildschirm wach halten“ und die beiden Alarm-Statusanzeigen bleiben
-        in der festen Outdoor-Leiste unten, damit sie nachts ohne Umweg erreichbar sind. Nur
-        Nachtmodus und Dimmer werden lokal im Browser gespeichert; Alarm, Vorwarnung und
-        Schwelle gelten für diese Sitzung.
+        Nachtmodus, Dimmer, „Bildschirm wach halten“ und die beiden Alarm-Statusanzeigen stehen
+        in der Outdoor-Leiste unten, die sich über den Pfeil-Knopf ausblenden und unten rechts
+        wieder einblenden lässt. Nachtmodus, Dimmer und der Ein-/Ausblendzustand werden lokal im
+        Browser gespeichert; Alarm, Vorwarnung und Schwelle gelten für diese Sitzung.
       </p>
     </div>
   );

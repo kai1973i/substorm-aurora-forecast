@@ -1,5 +1,5 @@
 /**
- * Local outdoor settings: night mode and screen dimmer.
+ * Local outdoor settings: night mode, screen dimmer and collapsed outdoor bar.
  * Stored only in the browser (localStorage); no server, no cookies.
  */
 
@@ -11,11 +11,13 @@ export const DIMMER_STEP = 10;
 export interface OutdoorSettings {
   night: boolean;
   dimmer: number;
+  collapsed: boolean;
 }
 
 export const DEFAULT_OUTDOOR_SETTINGS: OutdoorSettings = Object.freeze({
   night: false,
   dimmer: DIMMER_MIN,
+  collapsed: false,
 });
 
 /** Clamp to 0..80 % and snap to 10 % steps. Invalid input becomes 0. */
@@ -55,6 +57,7 @@ export function parseOutdoorSettings(raw: string | null): OutdoorSettings {
   return {
     night: record.night === true,
     dimmer: clampDimmer(record.dimmer),
+    collapsed: record.collapsed === true,
   };
 }
 
@@ -63,12 +66,14 @@ export function serializeOutdoorSettings(settings: OutdoorSettings): string {
   return JSON.stringify({
     night: settings.night === true,
     dimmer: clampDimmer(settings.dimmer),
+    collapsed: settings.collapsed === true,
   });
 }
 
 /**
- * Tiny blocking script for layout.tsx. Runs before first paint and sets night mode and
- * dimmer from localStorage, so an outdoor phone does not flash a bright blue page.
+ * Tiny blocking script for layout.tsx. Runs before first paint and sets night mode,
+ * dimmer and collapsed outdoor bar from localStorage, so an outdoor phone does not
+ * flash a bright blue page and a hidden bar does not appear briefly.
  * Keep this logic in sync with parseOutdoorSettings/clampDimmer (tested in outdoor-status.test.ts).
  */
 export function outdoorBootScript(): string {
@@ -76,6 +81,7 @@ export function outdoorBootScript(): string {
     `(function(){try{var raw=localStorage.getItem(${JSON.stringify(OUTDOOR_STORAGE_KEY)});` +
     `var s=raw?JSON.parse(raw):null;if(!s||typeof s!=="object"){return;}` +
     `if(s.night===true){document.documentElement.dataset.night="true";}` +
+    `if(s.collapsed===true){document.documentElement.dataset.outdoorCollapsed="true";}` +
     `if(typeof s.dimmer==="number"&&isFinite(s.dimmer)){` +
     `var d=Math.max(${DIMMER_MIN},Math.min(${DIMMER_MAX},Math.round(s.dimmer/${DIMMER_STEP})*${DIMMER_STEP}));` +
     `document.documentElement.style.setProperty("--dimmer-opacity",String(d/100));}` +

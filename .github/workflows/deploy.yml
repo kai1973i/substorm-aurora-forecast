@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # Versions-Commit zurück auf main
   pages: write
   id-token: write
 
@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -27,6 +29,34 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Version nach Aufwand erhöhen
+        id: version
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        run: |
+          node --experimental-strip-types scripts/bump-version.mts \
+            --before "${{ github.event.before }}" \
+            --after "${{ github.sha }}"
+      - name: Versions-Commit auf main pushen
+        if: steps.version.outputs.bump != '' && steps.version.outputs.bump != 'none'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config --global credential.helper '!f() { echo "username=x-access-token"; echo "password=$GH_TOKEN"; }; f'
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -q -m "Version ${{ steps.version.outputs.version }} (Aufwand: ${{ steps.version.outputs.effort }} Zeilen, ${{ steps.version.outputs.bump }}) [skip ci]"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              echo "Version ${{ steps.version.outputs.version }} auf main gepusht."
+              exit 0
+            fi
+            sleep 5
+            git pull --rebase -q origin main || true
+          done
+          echo "Versions-Commit konnte nicht auf main gepusht werden." >&2
+          exit 1
       - name: Build static site
         run: npm run build
         env:

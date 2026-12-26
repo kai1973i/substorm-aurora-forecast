@@ -2655,6 +2655,10 @@ html::after {
   padding-bottom: 140px;
 }
 
+html[data-outdoor-collapsed="true"] .page {
+  padding-bottom: 80px;
+}
+
 .outdoor-dock {
   position: fixed;
   left: 50%;
@@ -2663,10 +2667,10 @@ html::after {
   transform: translateX(-50%);
   width: min(1000px, calc(100vw - 16px));
   display: grid;
-  grid-template-columns: auto minmax(260px, 1fr) auto;
+  grid-template-columns: auto minmax(260px, 1fr) auto auto;
   grid-template-areas:
-    "night dimmer wake"
-    "status status status";
+    "night dimmer wake hide"
+    "status status status status";
   align-items: center;
   gap: 8px 10px;
   padding: 8px 10px;
@@ -2683,6 +2687,45 @@ html::after {
 
 .outdoor-wake {
   grid-area: wake;
+}
+
+.outdoor-hide {
+  grid-area: hide;
+}
+
+.outdoor-dock[hidden],
+.outdoor-show[hidden],
+html[data-outdoor-collapsed="true"] .outdoor-dock {
+  display: none;
+}
+
+html[data-outdoor-collapsed="true"] .outdoor-show {
+  display: inline-flex;
+}
+
+.outdoor-show {
+  position: fixed;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 300;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--control-size);
+  padding: 8px 16px 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 10px 30px var(--overlay-shadow);
+  font-size: 0.88rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.outdoor-show:hover {
+  background: var(--tint-accent);
 }
 
 .outdoor-dimmer {
@@ -2863,14 +2906,19 @@ html::after {
     bottom: max(6px, env(safe-area-inset-bottom));
     width: auto;
     transform: none;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     grid-template-areas:
-      "night wake"
-      "dimmer dimmer"
-      "status status";
+      "night wake hide"
+      "dimmer dimmer dimmer"
+      "status status status";
     gap: 8px;
     padding: 8px;
     border-radius: 14px;
+  }
+
+  .outdoor-show {
+    right: 6px;
+    bottom: max(6px, env(safe-area-inset-bottom));
   }
 
   .outdoor-toggle {
@@ -2940,6 +2988,12 @@ html::after {
   .quick-fact dt {
     font-size: 0.62rem;
     letter-spacing: 0.02em;
+  }
+
+  .outdoor-toggle {
+    gap: 6px;
+    padding: 8px 4px;
+    font-size: 0.84rem;
   }
 
   .outdoor-dimmer {

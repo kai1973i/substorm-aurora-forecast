@@ -27,9 +27,9 @@ const PAUSED_MESSAGE =
 const UNSUPPORTED_TITLE = "Dieser Browser unterstützt das Wachhalten des Bildschirms nicht.";
 
 /**
- * Always-visible outdoor bar: night mode (red/amber), dimmer, screen wake lock and
- * read-only alert status displays.
- * Night mode and dimmer are stored locally; the wake lock only lasts for this page view.
+ * Outdoor bar: night mode (red/amber), dimmer, screen wake lock, read-only alert status
+ * and a collapse/reopen control. Night mode, dimmer and collapsed state are stored
+ * locally; the wake lock only lasts for this page view.
  */
 export default function OutdoorControls({
   alertOn,
@@ -39,6 +39,7 @@ export default function OutdoorControls({
   const [hydrated, setHydrated] = useState(false);
   const [night, setNight] = useState(false);
   const [dimmer, setDimmer] = useState(0);
+  const [collapsed, setCollapsed] = useState(false);
   const [wakeStatus, setWakeStatus] = useState<WakeStatus>("off");
   const [wakeMessage, setWakeMessage] = useState<string | null>(null);
   const [wakeSupported, setWakeSupported] = useState<boolean | null>(null);
@@ -47,9 +48,12 @@ export default function OutdoorControls({
   const wakePendingRef = useRef(false);
   const wakeWantedRef = useRef(false);
   const wakeSupportedRef = useRef(false);
+  const nightButtonRef = useRef<HTMLButtonElement | null>(null);
+  const showButtonRef = useRef<HTMLButtonElement | null>(null);
+  const dockToggleRequestedRef = useRef(false);
 
   // Load saved settings once on the client. The inline script in layout.tsx already
-  // applied night mode and dimmer before first paint to avoid a bright flash.
+  // applied night mode, dimmer and collapsed state before first paint.
   useEffect(() => {
     let stored = { ...DEFAULT_OUTDOOR_SETTINGS };
     try {
@@ -59,6 +63,7 @@ export default function OutdoorControls({
     }
     setNight(stored.night);
     setDimmer(stored.dimmer);
+    setCollapsed(stored.collapsed);
     setHydrated(true);
 
     const supported =
@@ -70,28 +75,43 @@ export default function OutdoorControls({
     if (!supported) setWakeStatus("unsupported");
   }, []);
 
-  // Apply night mode and dimmer to the document root. Runs only after hydration so the
-  // pre-paint attributes from the inline script are not reset to defaults.
+  // Apply night mode, dimmer and collapsed state to the document root. Runs only after
+  // hydration so the pre-paint attributes from the inline script are not reset to defaults.
   useEffect(() => {
     if (!hydrated) return;
     const root = document.documentElement;
     if (night) root.dataset.night = "true";
     else delete root.dataset.night;
     root.style.setProperty("--dimmer-opacity", String(dimmerOpacity(dimmer)));
-  }, [hydrated, night, dimmer]);
+    if (collapsed) root.dataset.outdoorCollapsed = "true";
+    else delete root.dataset.outdoorCollapsed;
+  }, [hydrated, night, dimmer, collapsed]);
 
-  // Persist night mode and dimmer locally (never leaves the device).
+  // Persist night mode, dimmer and collapsed state locally (never leaves the device).
   useEffect(() => {
     if (!hydrated) return;
     try {
       window.localStorage.setItem(
         OUTDOOR_STORAGE_KEY,
-        serializeOutdoorSettings({ night, dimmer }),
+        serializeOutdoorSettings({ night, dimmer, collapsed }),
       );
     } catch {
       // Ignore storage errors; controls still work for this page view.
     }
-  }, [hydrated, night, dimmer]);
+  }, [hydrated, night, dimmer, collapsed]);
+
+  // Keep keyboard focus visible after collapsing or reopening the bar.
+  useEffect(() => {
+    if (!hydrated || !dockToggleRequestedRef.current) return;
+    dockToggleRequestedRef.current = false;
+    if (collapsed) showButtonRef.current?.focus();
+    else nightButtonRef.current?.focus();
+  }, [collapsed, hydrated]);
+
+  const setDockCollapsed = (next: boolean) => {
+    dockToggleRequestedRef.current = true;
+    setCollapsed(next);
+  };
 
   const acquireWake = useCallback(async (pauseOnFailure: boolean) => {
     if (!wakeSupportedRef.current || wakeRef.current || wakePendingRef.current) return;
@@ -210,97 +230,133 @@ export default function OutdoorControls({
   }
 
   return (
-    <aside className="outdoor-dock" aria-label="Outdoor-Bedienung" data-outdoor-dock>
-      <button
-        type="button"
-        className="outdoor-toggle outdoor-night"
-        aria-pressed={night}
-        onClick={() => setNight((value) => !value)}
-        data-outdoor-night-toggle
+    <>
+      <aside
+        className="outdoor-dock"
+        id="outdoor-dock"
+        hidden={collapsed}
+        aria-label="Outdoor-Bedienung"
+        data-outdoor-dock
       >
-        <span className="outdoor-indicator" aria-hidden="true" />
-        <span>Nachtmodus</span>
-      </button>
-
-      <div className="outdoor-dimmer" role="group" aria-label="Dimmer">
-        <span className="outdoor-dimmer-label">Dimmer</span>
         <button
+          ref={nightButtonRef}
           type="button"
-          className="icon-btn outdoor-step"
-          onClick={() => setDimmer((value) => adjustDimmer(value, -DIMMER_STEP))}
-          disabled={dimmer <= 0}
-          aria-label="Dimmer dunkler"
-          data-outdoor-dimmer-down
+          className="outdoor-toggle outdoor-night"
+          aria-pressed={night}
+          onClick={() => setNight((value) => !value)}
+          data-outdoor-night-toggle
         >
-          <MaterialIcon name="remove" />
+          <span className="outdoor-indicator" aria-hidden="true" />
+          <span>Nachtmodus</span>
         </button>
-        <input
-          type="range"
-          min={0}
-          max={DIMMER_MAX}
-          step={DIMMER_STEP}
-          value={dimmer}
-          onChange={(event) => setDimmer(clampDimmer(Number(event.target.value)))}
-          aria-label="Dimmung in Prozent"
-          aria-valuetext={`${dimmer} Prozent`}
-          data-outdoor-dimmer-range
-        />
-        <button
-          type="button"
-          className="icon-btn outdoor-step"
-          onClick={() => setDimmer((value) => adjustDimmer(value, DIMMER_STEP))}
-          disabled={dimmer >= DIMMER_MAX}
-          aria-label="Dimmer heller"
-          data-outdoor-dimmer-up
-        >
-          <MaterialIcon name="add" />
-        </button>
-        <output className="outdoor-dimmer-value" data-outdoor-dimmer-value>
-          {dimmer} %
-        </output>
-      </div>
 
-      <button
-        type="button"
-        className="outdoor-toggle outdoor-wake"
-        aria-pressed={wakePressed}
-        aria-label="Bildschirm wach halten"
-        onClick={onWakeClick}
-        disabled={wakeSupported === false}
-        title={wakeSupported === false ? UNSUPPORTED_TITLE : undefined}
-        data-outdoor-wake-toggle
-        data-wake-status={wakeStatus}
-      >
-        <span className="outdoor-indicator" aria-hidden="true" />
-        <span className="outdoor-label-long">{wakeLong}</span>
-        <span className="outdoor-label-short">{wakeShort}</span>
-      </button>
-
-      <div className="outdoor-status" data-outdoor-alert-status>
-        <span className="outdoor-status-item">
-          <span className={`outdoor-status-dot${alertOn ? " on" : ""}`} aria-hidden="true" />
-          Beobachtungsalarm {alertOn ? "an" : "aus"}
-        </span>{" "}
-        <span className="outdoor-status-item">
-          <span
-            className={`outdoor-status-dot${preWarningOn ? " on" : ""}`}
-            aria-hidden="true"
+        <div className="outdoor-dimmer" role="group" aria-label="Dimmer">
+          <span className="outdoor-dimmer-label">Dimmer</span>
+          <button
+            type="button"
+            className="icon-btn outdoor-step"
+            onClick={() => setDimmer((value) => adjustDimmer(value, -DIMMER_STEP))}
+            disabled={dimmer <= 0}
+            aria-label="Dimmer dunkler"
+            data-outdoor-dimmer-down
+          >
+            <MaterialIcon name="remove" />
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={DIMMER_MAX}
+            step={DIMMER_STEP}
+            value={dimmer}
+            onChange={(event) => setDimmer(clampDimmer(Number(event.target.value)))}
+            aria-label="Dimmung in Prozent"
+            aria-valuetext={`${dimmer} Prozent`}
+            data-outdoor-dimmer-range
           />
-          Bz-Vorwarnung {preWarningOn ? "an" : "aus"}
-        </span>
-        {notifyEnabled ? (
-          <>
-            {" "}
-            <span className="outdoor-status-extra">Systemhinweis an</span>
-          </>
-        ) : null}
-      </div>
+          <button
+            type="button"
+            className="icon-btn outdoor-step"
+            onClick={() => setDimmer((value) => adjustDimmer(value, DIMMER_STEP))}
+            disabled={dimmer >= DIMMER_MAX}
+            aria-label="Dimmer heller"
+            data-outdoor-dimmer-up
+          >
+            <MaterialIcon name="add" />
+          </button>
+          <output className="outdoor-dimmer-value" data-outdoor-dimmer-value>
+            {dimmer} %
+          </output>
+        </div>
 
-      {wakeMessage ? (
-        <p className="outdoor-msg" role="status" data-outdoor-wake-message>
-          {wakeMessage}
-        </p>
-      ) : null}
-    </aside>
+        <button
+          type="button"
+          className="outdoor-toggle outdoor-wake"
+          aria-pressed={wakePressed}
+          aria-label="Bildschirm wach halten"
+          onClick={onWakeClick}
+          disabled={wakeSupported === false}
+          title={wakeSupported === false ? UNSUPPORTED_TITLE : undefined}
+          data-outdoor-wake-toggle
+          data-wake-status={wakeStatus}
+        >
+          <span className="outdoor-indicator" aria-hidden="true" />
+          <span className="outdoor-label-long">{wakeLong}</span>
+          <span className="outdoor-label-short">{wakeShort}</span>
+        </button>
+
+        <button
+          type="button"
+          className="icon-btn outdoor-hide"
+          onClick={() => setDockCollapsed(true)}
+          aria-label="Outdoor-Leiste ausblenden"
+          aria-controls="outdoor-dock"
+          aria-expanded={!collapsed}
+          title="Outdoor-Leiste ausblenden"
+          data-outdoor-hide
+        >
+          <MaterialIcon name="expand_more" />
+        </button>
+
+        <div className="outdoor-status" data-outdoor-alert-status>
+          <span className="outdoor-status-item">
+            <span className={`outdoor-status-dot${alertOn ? " on" : ""}`} aria-hidden="true" />
+            Beobachtungsalarm {alertOn ? "an" : "aus"}
+          </span>{" "}
+          <span className="outdoor-status-item">
+            <span
+              className={`outdoor-status-dot${preWarningOn ? " on" : ""}`}
+              aria-hidden="true"
+            />
+            Bz-Vorwarnung {preWarningOn ? "an" : "aus"}
+          </span>
+          {notifyEnabled ? (
+            <>
+              {" "}
+              <span className="outdoor-status-extra">Systemhinweis an</span>
+            </>
+          ) : null}
+        </div>
+
+        {wakeMessage ? (
+          <p className="outdoor-msg" role="status" data-outdoor-wake-message>
+            {wakeMessage}
+          </p>
+        ) : null}
+      </aside>
+
+      <button
+        ref={showButtonRef}
+        type="button"
+        className="outdoor-show"
+        hidden={!collapsed}
+        onClick={() => setDockCollapsed(false)}
+        aria-controls="outdoor-dock"
+        aria-expanded={!collapsed}
+        data-outdoor-show
+      >
+        <MaterialIcon name="expand_less" />
+        <span>Outdoor-Leiste einblenden</span>
+      </button>
+    </>
   );
 }
