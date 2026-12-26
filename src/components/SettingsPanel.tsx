@@ -53,7 +53,8 @@ function fmtCoord(value: number, axis: "lat" | "lon"): string {
 /**
  * Live settings subtab: observation alert, Bz prewarning, probability threshold and a
  * pointer to place management. State stays in the Live page above the subtabs, so
- * switching back to the overview keeps alerts armed.
+ * switching back to the overview keeps alerts armed; the warning switches and the
+ * threshold are stored locally by the Live page (substorm-alert-v1).
  */
 export default function SettingsPanel({
   alert,
@@ -239,8 +240,9 @@ export default function SettingsPanel({
             </div>
           </div>
           <p className="muted settings-note">
-            Die Schalter werden nicht gespeichert und enden beim Neuladen. „Alarm testen“ spielt
-            Ton und Vibration sofort.
+            Die Schalter werden lokal im Browser gespeichert; der ausgelöste Zustand endet beim
+            Neuladen. Nach dem Neuladen gibt der Browser Ton erst nach der ersten Berührung frei.
+            „Alarm testen“ spielt Ton und Vibration sofort.
           </p>
         </article>
 
@@ -279,8 +281,8 @@ export default function SettingsPanel({
             </p>
           ) : null}
           <p className="muted settings-note">
-            Tiefere Schwellen erkennen mehr Onsets, erzeugen aber mehr Fehlalarme. Die Wahl gilt
-            für diese Sitzung und wird nicht gespeichert.{" "}
+            Tiefere Schwellen erkennen mehr Onsets, erzeugen aber mehr Fehlalarme. Die Wahl wird
+            lokal im Browser gespeichert und gilt auch unter „Prüfung“.{" "}
             <button
               type="button"
               className="linklike"
@@ -331,8 +333,9 @@ export default function SettingsPanel({
       <p className="muted settings-footer-note" data-settings-note>
         Nachtmodus, Dimmer, „Bildschirm wach halten“ und die beiden Alarm-Statusanzeigen stehen
         in der Outdoor-Leiste unten, die sich über den Pfeil-Knopf ausblenden und unten rechts
-        wieder einblenden lässt. Nachtmodus, Dimmer und der Ein-/Ausblendzustand werden lokal im
-        Browser gespeichert; Alarm, Vorwarnung und Schwelle gelten für diese Sitzung.
+        wieder einblenden lässt. Nachtmodus, Dimmer, Ein-/Ausblendzustand, Warnschalter,
+        Systemhinweis und Wahrscheinlichkeitsschwelle werden lokal im Browser gespeichert;
+        Wachhalten und ein ausgelöster Alarm gelten nur für die geöffnete Seite.
       </p>
     </div>
   );

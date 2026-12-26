@@ -37,7 +37,7 @@ export default function RootLayout({
   return (
     <html lang="de" suppressHydrationWarning>
       <body>
-        {/* Applies saved night mode and dimmer before first paint (no bright flash outdoors). */}
+        {/* Applies saved night mode, dimmer and collapsed bar before first paint (no bright flash outdoors). */}
         <script dangerouslySetInnerHTML={{ __html: outdoorBootScript() }} />
         <PwaUpdateNotice />
         {children}

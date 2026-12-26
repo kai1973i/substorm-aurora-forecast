@@ -4,7 +4,8 @@
  * Pure state logic: fires once per episode in which the quick status says
  * "Jetzt beobachten" (which already requires alarm + darkness + usable clouds and
  * fresh data). It never fires for any other verdict. Works only while the page is
- * open; there is no push notification and no persistence.
+ * open; there is no push notification. Runtime state is not stored; only the
+ * user's on/off switch is saved locally by the UI (substorm-alert-v1).
  */
 import type { QuickVerdict } from "./outdoor-status.ts";
 

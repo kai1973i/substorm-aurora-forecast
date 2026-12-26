@@ -26,6 +26,13 @@ import { getLiveForecast, type LiveForecast } from "@/lib/live";
 import { getGemReproduction, type GemResult } from "@/lib/gem";
 import { PROB_MODEL } from "@/lib/probabilistic";
 import { formatOvalReachLong } from "@/lib/oval-threshold";
+import {
+  ALERT_STORAGE_KEY,
+  ALERT_THRESHOLD_DEFAULT,
+  parseAlertSettings,
+  serializeAlertSettings,
+  type AlertSettings,
+} from "@/lib/alert-settings";
 import type { BzPreWarningSample } from "@/lib/bz-prewarning";
 
 function fmtTime(iso: string): string {
@@ -142,12 +149,26 @@ export default function Home() {
   const [liveSubTab, setLiveSubTab] = useState<LiveSubTab>("uebersicht");
   const [onsetDetailsOpen, setOnsetDetailsOpen] = useState(false);
   const [pendingScrollTarget, setPendingScrollTarget] = useState<string | null>(null);
-  const [threshold, setThreshold] = useState(0.5);
+  const [threshold, setThreshold] = useState(ALERT_THRESHOLD_DEFAULT);
   const thresholdRow = THRESHOLD_ROWS.find((r) => Math.abs(r.threshold - threshold) < 1e-9) ?? null;
+  const [initialAlertSettings, setInitialAlertSettings] = useState<AlertSettings | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileNavRef = useRef<HTMLDivElement | null>(null);
   const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const currentTabLabel = TABS.find((t) => t.id === tab)?.label ?? "Menü";
+
+  // Load saved warning switches and threshold once on the client; defaults stay
+  // active when localStorage is blocked. Triggered alert state is never stored.
+  useEffect(() => {
+    let parsed = parseAlertSettings(null);
+    try {
+      parsed = parseAlertSettings(window.localStorage.getItem(ALERT_STORAGE_KEY));
+    } catch {
+      // localStorage can be blocked; defaults stay active.
+    }
+    setThreshold(parsed.threshold);
+    setInitialAlertSettings(parsed);
+  }, []);
 
   // Close the mobile menu whenever a tab changes (also via links that call setTab).
   useEffect(() => {
@@ -356,7 +377,37 @@ export default function Home() {
       speedKmS: live.current?.v ?? null,
     };
   }, [live]);
-  const observerAlert = useObserverAlert(quickStatus?.verdict ?? null, preWarningSample);
+  const observerAlert = useObserverAlert(
+    quickStatus?.verdict ?? null,
+    preWarningSample,
+    initialAlertSettings,
+  );
+
+  // Persist only the warning preferences (not triggered episodes) after the saved
+  // switches were restored, so defaults never overwrite stored values before load.
+  useEffect(() => {
+    if (initialAlertSettings === null || !observerAlert.prefsRestored) return;
+    try {
+      window.localStorage.setItem(
+        ALERT_STORAGE_KEY,
+        serializeAlertSettings({
+          observerAlert: observerAlert.state.armed,
+          bzPreWarning: observerAlert.preWarningState.armed,
+          systemNotify: observerAlert.notifyEnabled,
+          threshold,
+        }),
+      );
+    } catch {
+      // Ignore storage errors; switches still work for this page view.
+    }
+  }, [
+    initialAlertSettings,
+    observerAlert.prefsRestored,
+    observerAlert.state.armed,
+    observerAlert.preWarningState.armed,
+    observerAlert.notifyEnabled,
+    threshold,
+  ]);
   const liveDataAgeMinutes = useMemo(() => {
     const reference = live?.onset.data?.referenceMs;
     return typeof reference === "number" && Number.isFinite(reference)
@@ -1382,8 +1433,14 @@ export default function Home() {
             </li>
             <li>
               Beobachtungsalarm (Untertab „Einstellungen“): Eine lokale Hilfe, die nur bei
-              geöffnetem, sichtbarem Tab arbeitet und nicht gespeichert wird. Die
-              Outdoor-Leiste zeigt den Alarmstatus auf jedem Tab, solange sie eingeblendet ist;
+              geöffnetem, sichtbarem Tab arbeitet. Die Schalter für Beobachtungsalarm,
+              Bz-Vorwarnung und Systemhinweis sowie die Wahrscheinlichkeitsschwelle werden
+              lokal im Browser gespeichert (localStorage, Schlüssel{" "}
+              <code>substorm-alert-v1</code>); der ausgelöste Zustand und der Zeitpunkt der
+              letzten Auslösung werden nicht gespeichert. Nach dem Neuladen kann ein
+              weiterhin aktiver Alarm deshalb erneut auslösen; Ton gibt der Browser erst nach
+              der ersten Berührung frei. Die Outdoor-Leiste zeigt den Alarmstatus auf jedem
+              Tab, solange sie eingeblendet ist;
               die Übersicht zeigt ausgelöste Hinweise. Nach dem Einschalten löst sie
               einmal pro zusammenhängender „Jetzt
               beobachten“-Phase (Alarm aktiv, dunkel, Wolken unter 80 %, frische Solarwind-Daten)
@@ -1394,8 +1451,9 @@ export default function Home() {
               für Android-Chrome) und keine Seiten cached. Bleibt das Verdikt
               gleich, wird nicht erneut erinnert; erst ein anderes Verdikt setzt die Phase zurück.
               Bei verstecktem Tab wird nicht ausgelöst und nach dem Sichtbarwerden nachgeholt. Der
-              Alarm wird nicht gespeichert, nutzt keinen Push-Dienst und ist kein Warndienst;
-              Ton, Vibration und Systemhinweis hängen vom Browser und den Geräteeinstellungen ab.
+              Der ausgelöste Alarmzustand wird nicht gespeichert; der Alarm nutzt keinen
+              Push-Dienst und ist kein Warndienst. Ton, Vibration und Systemhinweis hängen vom
+              Browser und den Geräteeinstellungen ab.
               Zusätzlich lässt sich unabhängig davon eine <strong>Bz-Vorwarnung</strong>
               im selben Untertab einschalten: Sie meldet einmal je Episode mit Ton, Vibration und optionalem
               Systemhinweis, wenn der letzte Bz-Wert (GSM) auf −8 nT oder tiefer fällt oder der
@@ -1791,11 +1849,15 @@ export default function Home() {
               Astronomie-Näherung für Sonne und Mond; sie sind keine Minute-für-Minute-Vorhersage
               und keine Garantie für freie Sicht. Fehlende Stundenwerte werden nicht gefüllt und
               unterbrechen ein Fenster. Der Beobachtungsalarm und die Bz-Vorwarnung laufen nur im
-              geöffneten, sichtbaren Tab, speichern nichts und senden keine Push-Mitteilung; ihre
-              Schalter und die Wahrscheinlichkeitsschwelle stehen im Untertab „Einstellungen“ und
-              gelten nur für die Sitzung. Der optionale Systemhinweis
-              erscheint nur nach Browser-Freigabe und solange die Seite offen ist. Er nutzt einen
-              kleinen Service Worker nur zur Anzeige und für Klicks (kein Caching, kein Push).
+              geöffneten, sichtbaren Tab, speichern keinen ausgelösten Zustand und senden keine
+              Push-Mitteilung; ihre Schalter und die Wahrscheinlichkeitsschwelle stehen im
+              Untertab „Einstellungen“ und werden lokal im Browser gespeichert
+              (localStorage, Schlüssel <code>substorm-alert-v1</code>). Nach dem Neuladen kann
+              ein weiterhin aktiver Alarm erneut auslösen; Ton gibt der Browser erst nach der
+              ersten Berührung frei. Der optionale Systemhinweis erscheint nur nach
+              Browser-Freigabe und solange die Seite offen ist; sein Schalter wird nur
+              wiederhergestellt, wenn die Freigabe weiter besteht. Er nutzt einen kleinen
+              Service Worker nur zur Anzeige und für Klicks (kein Caching, kein Push).
               Verpasste Phasen werden nicht nachgemeldet. Wo Web Audio, Vibration, Systemhinweise
               oder der Kompass fehlen, zeigt die App das an.
             </li>

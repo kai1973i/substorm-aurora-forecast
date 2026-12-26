@@ -1,8 +1,8 @@
 /**
  * Privacy notice for the app (GDPR / DSGVO). Content only; the tab panel wrapper lives in
  * page.tsx. Keep this in sync with the network requests and localStorage keys in
- * useLocalConditions.ts, OutdoorControls.tsx, live.ts, magnetometer.ts, ground-substorm.ts,
- * OnsetLiveSection.tsx and PlaceSearch.tsx.
+ * useLocalConditions.ts, OutdoorControls.tsx, alert-settings.ts, live.ts, magnetometer.ts,
+ * ground-substorm.ts, OnsetLiveSection.tsx and PlaceSearch.tsx.
  */
 export default function PrivacyNotice() {
   return (
@@ -72,7 +72,7 @@ export default function PrivacyNotice() {
       <div className="card">
         <h3>Was nur auf Ihrem Gerät gespeichert wird</h3>
         <p>
-          Die App speichert zwei Einträge im <code>localStorage</code> Ihres Browsers. Die
+          Die App speichert drei Einträge im <code>localStorage</code> Ihres Browsers. Die
           Einträge bleiben auf dem Gerät und werden nicht an den Betreiber gesendet. Gespeicherte
           Koordinaten sendet die App nur an Open-Meteo, um Wetterwerte zu laden.
         </p>
@@ -103,12 +103,30 @@ export default function PrivacyNotice() {
               </tr>
               <tr>
                 <td>
+                  <code>substorm-alert-v1</code>
+                </td>
+                <td>
+                  Beobachtungsalarm (an/aus), Bz-Vorwarnung (an/aus), Systemhinweis (an/aus) und
+                  die gewählte Wahrscheinlichkeitsschwelle (0,2–0,6). Der ausgelöste Zustand und
+                  der Zeitpunkt der letzten Auslösung werden nicht gespeichert.
+                </td>
+                <td>
+                  Warn-Einstellungen beim nächsten Öffnen wiederherstellen; den Systemhinweis
+                  nur, wenn der Browser ihn weiterhin erlaubt
+                </td>
+                <td>Bis Sie die Browserdaten löschen</td>
+              </tr>
+              <tr>
+                <td>
                   <code>substorm-outdoor-v1</code>
                 </td>
-                <td>Nachtmodus (an/aus) und Dimmung (0–80 %)</td>
                 <td>
-                  Anzeige für dunkle Umgebung; die Einstellung wird beim nächsten Öffnen vor dem
-                  ersten Bild angewendet
+                  Nachtmodus (an/aus), Dimmung (0–80 %) und Ein-/Ausblendzustand der
+                  Outdoor-Leiste (eingeblendet/ausgeblendet)
+                </td>
+                <td>
+                  Anzeige für dunkle Umgebung und Leiste; die Einstellungen werden beim nächsten
+                  Öffnen vor dem ersten Bild angewendet
                 </td>
                 <td>Bis Sie die Browserdaten löschen</td>
               </tr>
@@ -147,7 +165,11 @@ export default function PrivacyNotice() {
             dem Gerät angezeigt. Dafür registriert die App nur bei Bedarf den Service Worker{" "}
             <code>sw.js</code> (Scope der App). Er zeigt lokale Hinweise an und holt den Tab bei
             einem Klick in den Vordergrund; er cached keine Seiten, speichert nichts und nutzt
-            keinen Push-Dienst. Der Zustand endet beim Neuladen oder Schließen der Seite.
+            keinen Push-Dienst. Die Schalter für Beobachtungsalarm, Bz-Vorwarnung und
+            Systemhinweis werden lokal im Browser gespeichert; der ausgelöste Zustand und der
+            Zeitpunkt der letzten Auslösung enden beim Neuladen oder Schließen der Seite. Nach
+            dem Neuladen gibt der Browser Ton erst nach der ersten Berührung frei. Der
+            Systemhinweis wird nur wieder eingeschaltet, wenn der Browser ihn weiterhin erlaubt.
           </li>
           <li>
             <strong>Bildschirm wach halten:</strong> Nutzt die Wake-Lock-Funktion des Browsers.
@@ -434,9 +456,10 @@ export default function PrivacyNotice() {
           </li>
           <li>
             <strong>Lokale Speicherung (§ 25 Abs. 2 Nr. 2 TDDDG):</strong> Nachtmodus, Dimmung,
-            Orte und letzte Koordinaten sind für den von Ihnen gewünschten Dienst unbedingt
-            erforderlich. Deshalb gibt es kein Einwilligungsbanner. Rechtsgrundlage der
-            Verarbeitung ist Art. 6 Abs. 1 lit. b bzw. lit. f DSGVO.
+            Ein-/Ausblendzustand der Outdoor-Leiste, Warn-Einstellungen (Alarm, Vorwarnung,
+            Systemhinweis, Schwelle), Orte und letzte Koordinaten sind für den von Ihnen
+            gewünschten Dienst unbedingt erforderlich. Deshalb gibt es kein Einwilligungsbanner.
+            Rechtsgrundlage der Verarbeitung ist Art. 6 Abs. 1 lit. b bzw. lit. f DSGVO.
           </li>
           <li>
             <strong>Drittländer:</strong> Daten gehen an Anbieter in den USA (GitHub, NOAA, USGS),
@@ -464,8 +487,8 @@ export default function PrivacyNotice() {
               automatische Ablauffrist.
             </li>
             <li>
-              <strong>Im Arbeitsspeicher:</strong> Beobachtungsalarm, Wachhalten und geladene
-              Daten enden mit dem Schließen oder Neuladen der Seite.
+              <strong>Im Arbeitsspeicher:</strong> Ausgelöster Warnzustand, Wachhalten und
+              geladene Daten enden mit dem Schließen oder Neuladen der Seite.
             </li>
             <li>
               <strong>Bei den Anbietern:</strong> Die Fristen richten sich nach deren
@@ -495,16 +518,17 @@ export default function PrivacyNotice() {
             </li>
           </ul>
           <p className="muted">
-            Der Betreiber speichert selbst keine Daten auf einem Server. Ihre Orts- und
-            Einstellungsdaten können Sie direkt in der App oder im Browser einsehen und löschen.
-            Für Daten, die bei den genannten Anbietern anfallen, können Sie sich an diese oder an
-            eine Aufsichtsbehörde wenden.
+            Der Betreiber speichert selbst keine Daten auf einem Server. Gespeicherte Orte können
+            Sie direkt in der App löschen. Alle übrigen Einträge im lokalen Speicher
+            (Einstellungen und zuletzt gültige Koordinaten) löschen Sie über die
+            Website-Daten-Einstellungen Ihres Browsers. Für Daten, die bei den genannten Anbietern
+            anfallen, können Sie sich an diese oder an eine Aufsichtsbehörde wenden.
           </p>
         </div>
       </div>
 
       <p className="muted privacy-stand">
-        Stand: 25.12.2026. Diese Hinweise beschreiben die aktuelle Version der App. Sie können
+        Stand: 26.12.2026. Diese Hinweise beschreiben die aktuelle Version der App. Sie können
         die Seite ohne Standortfreigabe mit dem Standardort Helsinki oder einem selbst gewählten
         Ort nutzen; blockieren Sie
         Speicherung oder Live-Abrufe im Browser, fehlen die entsprechenden Komfort- oder

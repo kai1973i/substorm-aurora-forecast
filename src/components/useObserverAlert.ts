@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { AlertSettings } from "@/lib/alert-settings";
 import type { QuickVerdict } from "@/lib/outdoor-status";
 import {
   advanceObserverAlert,
@@ -39,6 +40,8 @@ export interface ObserverAlertApi {
   preWarningPhase: BzPreWarningPhase;
   /** Toggles the optional Bz/solar-wind pre-warning independently of the main alert. */
   togglePreWarning: () => void;
+  /** True once saved switches were applied; the caller may then persist changes. */
+  prefsRestored: boolean;
 }
 
 function createAudioContext(): AudioContext | null {
@@ -189,13 +192,16 @@ async function showSystemNotification(
  * short tone and vibration. Optionally (after permission) it also shows a local
  * system notification. An independent optional Bz pre-warning fires once per
  * episode when Bz turns strongly southward or the solar wind becomes clearly
- * faster, even before the probability threshold is reached. No push service and
- * no storage; only while the page is open and visible. State lives above the
+ * faster, even before the probability threshold is reached. No push service.
+ * Only the saved switches (alert, pre-warning, system notification) are restored
+ * from localStorage via the caller; triggered episodes and timestamps stay in
+ * memory. Works only while the page is open and visible. State lives above the
  * sub-tabs so switching views keeps it armed.
  */
 export function useObserverAlert(
   verdict: QuickVerdict | null,
   preWarningSample: BzPreWarningSample | null = null,
+  storedSettings: Pick<AlertSettings, "observerAlert" | "bzPreWarning" | "systemNotify"> | null = null,
 ): ObserverAlertApi {
   const [state, setState] = useState<ObserverAlertState>(createObserverAlertState);
   const stateRef = useRef(state);
@@ -208,6 +214,8 @@ export function useObserverAlert(
   const [notifyEnabled, setNotifyEnabled] = useState(false);
   const [notifyError, setNotifyError] = useState<string | null>(null);
   const [testMessage, setTestMessage] = useState<string | null>(null);
+  const [prefsRestored, setPrefsRestored] = useState(false);
+  const restoreAppliedRef = useRef(false);
   const testTimerRef = useRef<number | null>(null);
   const testSeqRef = useRef(0);
 
@@ -341,6 +349,59 @@ export function useObserverAlert(
     }, 4500);
   }, [ensureAudio, notifyEnabled]);
 
+  // Restore the saved switches once after mount. Audio is not created here: after a
+  // reload browsers only allow it inside a user gesture, so the unlock effect below
+  // creates or resumes it on the first pointer, touch or key press while armed.
+  useEffect(() => {
+    if (storedSettings === null || restoreAppliedRef.current) return;
+    restoreAppliedRef.current = true;
+    if (storedSettings.observerAlert) {
+      const next = setObserverAlertArmed(stateRef.current, true);
+      stateRef.current = next;
+      setState(next);
+    }
+    if (storedSettings.bzPreWarning) {
+      const next = setBzPreWarningArmed(preStateRef.current, true);
+      preStateRef.current = next;
+      setPreState(next);
+    }
+    if (storedSettings.systemNotify) {
+      const anyArmed = storedSettings.observerAlert || storedSettings.bzPreWarning;
+      const permission =
+        typeof window !== "undefined" && "Notification" in window
+          ? Notification.permission
+          : "unsupported";
+      if (anyArmed && permission === "granted") {
+        setNotifyPermission(permission);
+        setNotifyEnabled(true);
+        setNotifyError(null);
+      } else {
+        setNotifyPermission(permission);
+        setNotifyEnabled(false);
+        if (anyArmed) setNotifyError("Systemhinweis nicht verfügbar oder nicht erlaubt.");
+      }
+    }
+    setPrefsRestored(true);
+  }, [storedSettings]);
+
+  // A restored alert may be armed without a fresh user gesture. Unlock Web Audio
+  // on the first pointer, touch or key press so a later trigger can play its tone.
+  useEffect(() => {
+    if (!state.armed && !preState.armed) return;
+    if (typeof window === "undefined") return;
+    const unlock = () => {
+      ensureAudio();
+    };
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("touchstart", unlock, { passive: true });
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("touchstart", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, [state.armed, preState.armed, ensureAudio]);
+
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState !== "visible") return;
@@ -465,5 +526,6 @@ export function useObserverAlert(
     preWarningState: preState,
     preWarningPhase: bzPreWarningPhase(preState),
     togglePreWarning,
+    prefsRestored,
   };
 }

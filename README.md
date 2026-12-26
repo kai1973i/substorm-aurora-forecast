@@ -120,15 +120,20 @@ zugängliche Name des Knopfs. Ab 641 px bleibt die gewohnte Tab-Leiste mit allen
    - **Beobachtungsalarm** im Untertab „Einstellungen“: scharfschalten, dann einmal pro
      „Jetzt beobachten“-Phase ein Ton (Web Audio, 880/1175 Hz) und Vibration. „Alarm testen“
      spielt beides sofort. Optional zeigt ein Systemhinweis den Alarm an; der Schalter fragt
-     die Browser-Freigabe erst per Knopfdruck ab, gilt nur für die offene Seite und wird nicht
-     gespeichert. Dafür registriert die App bei Bedarf den Service Worker `public/sw.js`
-     (Scope der App) und nutzt `registration.showNotification`; das funktioniert auch auf
-     Android-Chrome, wo der `Notification`-Konstruktor der Seite nicht erlaubt ist. Der
-     Service Worker cached keine Seiten und speichert nichts. Erst ein anderes Verdikt setzt
-     die Phase zurück. Bei verstecktem Tab wird nicht ausgelöst und nach dem Sichtbarwerden
-     nachgeholt. Nicht gespeichert, kein Push, kein Warndienst. Die Outdoor-Leiste zeigt den
-     Alarmstatus auf jedem Tab, solange sie eingeblendet ist; die Übersicht zeigt ausgelöste
-     Hinweise.
+     die Browser-Freigabe erst per Knopfdruck ab. Beobachtungsalarm, Bz-Vorwarnung,
+     Systemhinweis und Wahrscheinlichkeitsschwelle werden lokal im Browser gespeichert
+     (`localStorage`, Schlüssel `substorm-alert-v1`); der ausgelöste Zustand und der Zeitpunkt
+     der letzten Auslösung werden nicht gespeichert. Der Systemhinweis wird nach dem Neuladen
+     nur wieder eingeschaltet, wenn der Browser ihn weiterhin erlaubt. Nach dem Neuladen gibt
+     der Browser Ton erst nach der ersten Berührung frei; ein weiterhin aktiver Alarm kann
+     dann erneut auslösen. Für Hinweise registriert die App bei Bedarf den Service Worker
+     `public/sw.js` (Scope der App) und nutzt `registration.showNotification`; das funktioniert
+     auch auf Android-Chrome, wo der `Notification`-Konstruktor der Seite nicht erlaubt ist.
+     Der Service Worker cached keine Seiten und speichert nichts. Erst ein anderes Verdikt
+     setzt die Phase zurück. Bei verstecktem Tab wird nicht ausgelöst und nach dem
+     Sichtbarwerden nachgeholt. Es gibt keinen Push und keinen Warndienst. Die Outdoor-Leiste
+     zeigt den Alarmstatus auf jedem Tab, solange sie eingeblendet ist; die Übersicht zeigt
+     ausgelöste Hinweise.
    - **Bz-Vorwarnung** (optional, unabhängig vom Beobachtungsalarm): Der Schalter im
      Alarmbereich unter „Einstellungen“ meldet einmal je Episode mit Ton, Vibration und optionalem Systemhinweis,
      wenn der letzte Bz-Wert (GSM) auf −8 nT oder tiefer fällt oder der Sonnenwind 550 km/s oder
@@ -137,7 +142,8 @@ zugängliche Name des Knopfs. Ab 641 px bleibt die gewohnte Tab-Leiste mit allen
      ist; erst danach kann eine neue Vorwarnung auslösen. Fehlende oder ältere Daten (> 15 min)
      lösen nicht aus; bei verstecktem Tab wird die Meldung nachgeholt, wenn die
      Eintrittsbedingung beim Sichtbarwerden noch gilt. Höhere Fehlalarmgefahr, nur bei
-     geöffnetem Tab, keine Speicherung, kein Push, kein Warndienst.
+     geöffnetem Tab; der Schalter wird lokal gespeichert, der ausgelöste Zustand nicht.
+     Kein Push, kein Warndienst.
    - Klarer **Substurm-Ausblick** mit Wahrscheinlichkeit für das 60-Minuten-Fenster nach Ankunft
      des aktuellen Sonnenwinds an der Erde, Ankunftszeit und Prognosefenster in UTC. Er ist das
      **Hauptmodell** für draußen (60-Minuten-Modell 3.0.0).
@@ -172,8 +178,8 @@ zugängliche Name des Knopfs. Ab 641 px bleibt die gewohnte Tab-Leiste mit allen
      bereits geladenen Modelle übernimmt (mit Main-Thread-Fallback).
    - Wählbare **Schwelle** (0,2–0,6) im Untertab „Einstellungen“ mit den gemessenen Folgen im
      Test 2022–2024: erkannte Onsets und Fehlalarm-Episoden pro Tag (Daten aus
-     `public/data/validation-model.json`). Dieselbe Wahl gilt im Tab „Prüfung“ und nur für die
-     Sitzung; sie wird nicht gespeichert.
+     `public/data/validation-model.json`). Dieselbe Wahl gilt im Tab „Prüfung“; sie wird lokal
+     im Browser gespeichert (`substorm-alert-v1`).
    - **Lokale Sichtbarkeit** (Näherung, Untertab „Vor Ort“): korrigierte geomagnetische
      Breite (CGM) und magnetische Ortszeit des Standorts im Vergleich zum Oval (statische
      Tabelle, Bezugsjahr 2025, 110 km; unter 20° N und auf der Südhalbkugel Dipol-Fallback),
@@ -462,7 +468,9 @@ ausgelegt (Schaltflächen mindestens 48 px hoch):
   Demo-Auswahl (G3/G4) und die abgeleiteten Werte gegen die Archivdateien.
   `tests/outdoor-status.test.ts` prüft den Schnellstatus samt Grenzfällen (fehlende Werte,
   Datenalter, Schwellen, Tag/Wolken), Dimmer- und Nachtmodus-Einstellungen mit Boot-Skript
-  sowie die lokale Himmelsgeometrie; `tests/live-windmi.test.ts` prüft die 60-Minuten-Tendenz.
+  sowie die lokale Himmelsgeometrie; `tests/alert-settings.test.ts` prüft die lokalen
+  Warn-Einstellungen (Standardwerte, tolerantes Parsen, erlaubte Schwellen, Normalisierung);
+  `tests/live-windmi.test.ts` prüft die 60-Minuten-Tendenz.
   `tests/outdoor-photo.test.ts` prüft Mondphase und -höhe, Dämmerung, Himmelsrichtung und
   Kompasspunkt, gespeicherte Orte (Prüfung, Limit 5, Auswahl, Löschen, Parsen), die
   Nachtfenster (Kriterien, Grenzwerte, Lücken, laufendes Fenster, Polartag/-nacht), den
@@ -514,6 +522,9 @@ ausgelegt (Schaltflächen mindestens 48 px hoch):
   gespeicherte Orte.
 - `src/lib/places.ts`: gespeicherte Orte (max. 5), Prüfung auf doppelte Namen/Koordinaten,
   Auswahl, Löschen, lokales Format `substorm-places-v1` mit zuletzt gültigen Koordinaten.
+- `src/lib/alert-settings.ts`: lokale Warn-Einstellungen (Beobachtungsalarm, Bz-Vorwarnung,
+  Systemhinweis, Wahrscheinlichkeitsschwelle 0,2–0,6), tolerantes Parsen mit Standardwerten,
+  Format `substorm-alert-v1`; der ausgelöste Zustand wird nicht gespeichert.
 - `src/lib/oval-view.ts`, `src/components/OvalDirection.tsx` und
   `src/components/CompassGuide.tsx`: Näherung für Himmelsrichtung und Höhe zum Oval, Kompasshilfe
   mit Berechtigung, 3-s-Timeout und Differenzanzeige.
@@ -523,7 +534,10 @@ ausgelegt (Schaltflächen mindestens 48 px hoch):
 - `src/lib/observer-alert.ts`, `src/lib/bz-prewarning.ts`, `src/components/useObserverAlert.ts`,
   `public/sw.js`: Beobachtungsalarm (einmal pro „observe“-Phase, Ton + Vibration, Testknopf,
   optionaler lokaler Systemhinweis nach Browser-Freigabe über `registration.showNotification`,
-  nur sichtbarer Tab, nicht gespeichert) und unabhängige Bz-Vorwarnung (Schwellen Bz ≤ −8 nT
+  nur sichtbarer Tab; Schalter und Schwelle lokal in `substorm-alert-v1` gespeichert,
+  ausgelöster Zustand nicht; Ton wird nach dem Neuladen bei der ersten Berührung
+  freigeschaltet, Systemhinweis nur bei weiter bestehender Browser-Freigabe wiederhergestellt)
+  und unabhängige Bz-Vorwarnung (Schwellen Bz ≤ −8 nT
   oder Sonnenwind ≥ 550 km/s, Hysterese bis Bz > −5 nT und Sonnenwind < 500 km/s, Datenalter
   ≤ 15 min, einmal je Episode, eigener Systemhinweis-Tag). Der Service Worker wird nur bei
   Bedarf für Hinweise registriert, cached nichts und behandelt Klicks auf Hinweise (Tab
@@ -897,15 +911,19 @@ unverändert unter `public/models/substorm-onset/` (Herkunft, Feature-Vertrag un
   keine Minute-für-Minute-Vorhersage und keine Sichtgarantie. Fehlende Stundenwerte werden
   nicht gefüllt; der Mond schließt ein Fenster nicht aus, sondern wird nur als Störfaktor
   markiert. Gespeicherte Orte (max. 5) und Einstellungen liegen nur lokal im Browser.
-- Der Beobachtungsalarm ist eine lokale Hilfe ohne Speicherung und ohne Push: Er löst nur im
-  geöffneten, sichtbaren Tab aus, höchstens einmal pro zusammenhängender „Jetzt beobachten“-
-  Phase, und verpasste Phasen werden nicht nachgemeldet. Der optionale Systemhinweis nutzt die
-  Notification API über eine Service-Worker-Registrierung (`registration.showNotification`,
-  mit Konstruktor-Fallback auf Desktop-Browsern), fragt die Freigabe erst per Knopfdruck ab
-  und wird nur lokal angezeigt, solange die Seite offen ist. Der dafür bei Bedarf registrierte
+- Der Beobachtungsalarm ist eine lokale Hilfe ohne Push: Er löst nur im geöffneten, sichtbaren
+  Tab aus, höchstens einmal pro zusammenhängender „Jetzt beobachten“-Phase, und verpasste
+  Phasen werden nicht nachgemeldet. Der optionale Systemhinweis nutzt die Notification API
+  über eine Service-Worker-Registrierung (`registration.showNotification`, mit
+  Konstruktor-Fallback auf Desktop-Browsern), fragt die Freigabe erst per Knopfdruck ab und
+  wird nur lokal angezeigt, solange die Seite offen ist. Der dafür bei Bedarf registrierte
   Service Worker cached keine Seiten und speichert nichts. Ton (Web Audio), Vibration und
-  Systemhinweis hängen von Browser, Gerät und Freigaben ab. Schalter und Wahrscheinlichkeitsschwelle
-  stehen im Untertab „Einstellungen“ und werden nicht gespeichert. Die Live-Untertabs ordnen nur
+  Systemhinweis hängen von Browser, Gerät und Freigaben ab. Schalter und
+  Wahrscheinlichkeitsschwelle stehen im Untertab „Einstellungen“ und werden lokal im Browser
+  gespeichert (`substorm-alert-v1`); ausgelöster Zustand und Zeitpunkt der letzten Auslösung
+  werden nicht gespeichert. Nach dem Neuladen kann ein weiterhin aktiver Alarm erneut
+  auslösen; Ton gibt der Browser erst nach der ersten Berührung frei. Der Systemhinweis wird
+  nur wiederhergestellt, wenn die Browser-Freigabe weiter besteht. Die Live-Untertabs ordnen nur
   vorhandene Karten; das
   zweite Modell (Phase 4) bleibt ein zusätzliches, eingefrorenes Modell und ersetzt nicht das
   Hauptmodell 60-Minuten-Modell 3.0.0.

@@ -5,8 +5,9 @@
  * strongly southward (Bz GSM <= -8 nT) or clearly fast (>= 550 km/s), even
  * before the 60-minute probability reaches the user's alarm threshold. It uses
  * the same existing SWPC values as the quick status, only while the page is
- * open and visible, and stores nothing. Higher false-alarm risk than the main
- * alert by design; this is a heads-up, not a forecast or warning service.
+ * open and visible; runtime state stays in memory, only the on/off switch is
+ * saved locally by the UI (substorm-alert-v1). Higher false-alarm risk than the
+ * main alert by design; this is a heads-up, not a forecast or warning service.
  *
  * Hysteresis: an episode stays active while Bz <= -5 nT or speed >= 500 km/s
  * and must clear before a new warning can fire.
