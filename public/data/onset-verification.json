@@ -1,20 +1,20 @@
 {
   "schema": "onset-live-verification/1",
-  "generatedAt": "2026-12-25T15:34:39.794Z",
+  "generatedAt": "2026-12-26T05:49:30.366Z",
   "status": "no_omni_coverage",
   "description": "Operative Prüfung der archivierten Onset-Wahrscheinlichkeiten gegen AL-Onsets (OMNI 1-min, Newell & Gjerloev 2011).",
   "archive": {
-    "records": 1,
-    "okRecords": 1,
+    "records": 57,
+    "okRecords": 57,
     "firstIssue": "2026-12-25T15:30:00.000Z",
-    "lastIssue": "2026-12-25T15:30:00.000Z"
+    "lastIssue": "2026-12-26T05:43:00.000Z"
   },
   "omni": {
     "years": [
       2026
     ],
     "firstAl": "2026-01-01T00:00:00.000Z",
-    "lastAl": "2026-11-30T23:59:00.000Z"
+    "lastAl": "2026-12-07T00:41:00.000Z"
   },
   "counts": {
     "evaluatedByHorizon": {
@@ -22,7 +22,7 @@
       "30": 0,
       "60": 0
     },
-    "skippedCoverage": 3,
+    "skippedCoverage": 171,
     "skippedInvalid": 0,
     "observedOnsets": 0
   },
