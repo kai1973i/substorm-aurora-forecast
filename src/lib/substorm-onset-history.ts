@@ -1,11 +1,11 @@
 /**
- * Retrospective 24-hour history for the frozen Phase-4 onset probabilities.
+ * Retrospective 24-hour history for the frozen v5 onset probabilities.
  *
  * The SWPC RTSW payloads fetched by `src/lib/live.ts` carry roughly the last 24 h of
  * 1-minute observations of the active source. For every grid point (default: 15-minute
  * grid from `issue - 24 h` to `issue`), this module:
  *   1. shifts the active-source L1 rows causally to Earth minutes (same as the tile),
- *   2. builds the 64 causal features for that historical issue time,
+ *   2. builds the 99 causal features for that historical issue time,
  *   3. applies the same minimum quality as the tile (>= 50 % raw coverage in the
  *      120-minute window, >= 50 % valid IMF and plasma minutes, tail gap <= 15 min), and
  *   4. scores LightGBM and XGBoost for 15/30/60 min with the frozen calibrators.

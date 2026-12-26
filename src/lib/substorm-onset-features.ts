@@ -1,5 +1,5 @@
 /**
- * Causal 64-feature pipeline for the frozen substorm-onset model (Phase 4).
+ * Causal 99-feature pipeline for the frozen substorm-onset model (v5).
  *
  * The implementation reproduces `substorm_forecast.features.compute_causal_feature_block`
  * and the causal live wiring (`substorm_forecast.live.apply_causal_time_shift` /
@@ -24,8 +24,9 @@ export const ONSET_COUPLING_WINDOWS = [30, 60, 120] as const;
 export const ONSET_MAX_GAP_MINUTES = 5;
 export const ONSET_MIN_VALID_FRACTION = 0.5;
 export const ONSET_INTEGRAL_SECONDS = 60;
-export const ONSET_HISTORY_MINUTES = 120;
-export const ONSET_WINDOW_LOOKBACK_MINUTES = ONSET_WINDOW_MINUTES + ONSET_MAX_GAP_MINUTES + 10;
+export const ONSET_CONTEXT_MINUTES = 360;
+export const ONSET_HISTORY_MINUTES = ONSET_CONTEXT_MINUTES;
+export const ONSET_WINDOW_LOOKBACK_MINUTES = ONSET_CONTEXT_MINUTES + ONSET_MAX_GAP_MINUTES + 10;
 
 export const ONSET_HORIZONS = [15, 30, 60] as const;
 export type OnsetHorizon = (typeof ONSET_HORIZONS)[number];
@@ -47,7 +48,7 @@ export type OnsetStatVariable = (typeof ONSET_STAT_VARIABLES)[number];
 export const ONSET_FILL_COLUMNS = [...ONSET_STAT_VARIABLES, 'speed'] as const;
 export type OnsetFillColumn = (typeof ONSET_FILL_COLUMNS)[number];
 
-export const ONSET_FEATURE_COLUMNS = [
+export const ONSET_BASE_FEATURE_COLUMNS = [
   'bt_mean_120', 'bt_std_120', 'bt_min_120', 'bt_max_120', 'bt_last',
   'bx_gsm_mean_120', 'bx_gsm_std_120', 'bx_gsm_min_120', 'bx_gsm_max_120', 'bx_gsm_last',
   'by_gsm_mean_120', 'by_gsm_std_120', 'by_gsm_min_120', 'by_gsm_max_120', 'by_gsm_last',
@@ -63,6 +64,43 @@ export const ONSET_FEATURE_COLUMNS = [
   'vbs_cov_30', 'vbs_cov_60', 'vbs_cov_120',
   'imf_valid_frac_120', 'plasma_valid_frac_120', 'imf_filled_frac_120', 'plasma_filled_frac_120',
   'dipole_tilt_deg', 'ut_sin', 'ut_cos', 'season_sin', 'season_cos',
+] as const;
+
+export const ONSET_EXTENDED_FEATURE_COLUMNS = [
+  'bz_gsm_mean_5', 'bz_gsm_min_5', 'bz_gsm_mean_15', 'bz_gsm_min_15',
+  'bz_gsm_mean_30', 'bz_gsm_min_30', 'bz_gsm_mean_60', 'bz_gsm_min_60',
+  'bt_mean_15', 'bt_mean_60', 'speed_mean_15', 'speed_mean_60',
+  'density_mean_15', 'density_mean_60', 'pressure_mean_15', 'pressure_mean_60', 'pressure_min_60',
+  'bz_gsm_trend_5_60', 'bz_gsm_slope_15', 'bz_gsm_slope_30', 'bz_gsm_slope_60',
+  'by_gsm_slope_30', 'bt_slope_30', 'speed_slope_15', 'speed_slope_30', 'speed_slope_60',
+  'density_slope_30', 'pressure_slope_15', 'pressure_slope_30', 'pressure_slope_60',
+  'pressure_ratio_15_120',
+  'bz_south_frac_15', 'bz_south_frac_30', 'bz_south_frac_60', 'bz_south_frac_120',
+  'bz_south_max_run_30', 'bz_south_max_run_60', 'bz_south_max_run_120', 'bz_south_run_current',
+  'newell_int_5', 'newell_int_15', 'newell_max_30', 'newell_max_60',
+  'vbs_int_5', 'vbs_int_15', 'vbs_max_30', 'vbs_max_60',
+  'epsilon_int_15', 'epsilon_max_60',
+  'bz_gsm_mean_180', 'bz_gsm_mean_360', 'bz_gsm_min_180', 'bz_gsm_min_360',
+  'speed_mean_180', 'speed_mean_360', 'bt_mean_360', 'pressure_mean_360',
+  'newell_int_360', 'vbs_int_360', 'newell_ewma_30', 'vbs_ewma_30', 'bz_gsm_ewma_60',
+  'clock_sin_last', 'clock_cos_last', 'clock_sin_mean_30', 'clock_cos_mean_30',
+  'clock_sin_mean_60', 'clock_cos_mean_60', 'clock_abs_cos_mean_60', 'clock_abs_sin_mean_60',
+] as const;
+
+/** Selected extended features after validation ablation (top 35 by gain, see data/reports/v5/v5_ablation.json). */
+export const ONSET_SELECTED_EXTENDED_FEATURE_COLUMNS = [
+  'newell_max_30', 'newell_ewma_30', 'newell_max_60', 'newell_int_5', 'pressure_mean_360',
+  'speed_mean_60', 'bz_south_frac_120', 'vbs_int_5', 'speed_mean_360', 'newell_int_15',
+  'vbs_max_60', 'vbs_ewma_30', 'vbs_max_30', 'speed_mean_180', 'speed_mean_15',
+  'bz_gsm_mean_180', 'newell_int_360', 'bz_south_max_run_60', 'vbs_int_360', 'pressure_mean_15',
+  'bz_south_max_run_120', 'bz_gsm_ewma_60', 'pressure_mean_60', 'bz_gsm_mean_60', 'clock_sin_mean_30',
+  'vbs_int_15', 'clock_sin_mean_60', 'bz_gsm_mean_5', 'bz_gsm_min_360', 'bz_gsm_min_180',
+  'bt_mean_360', 'bz_gsm_mean_360', 'bz_gsm_min_5', 'clock_sin_last', 'clock_cos_last',
+] as const;
+
+export const ONSET_FEATURE_COLUMNS = [
+  ...ONSET_BASE_FEATURE_COLUMNS,
+  ...ONSET_SELECTED_EXTENDED_FEATURE_COLUMNS,
 ] as const;
 
 export const ONSET_PROPAGATION_DISTANCE_KM = 1_410_000;
@@ -132,7 +170,7 @@ export interface OnsetFeatureQuality {
 
 export interface OnsetFeatureResult {
   issueMs: number;
-  /** 64 feature values in manifest order (`ONSET_FEATURE_COLUMNS`). */
+  /** 99 feature values in manifest order (`ONSET_FEATURE_COLUMNS`). */
   features: number[];
   byName: Record<string, number>;
   quality: OnsetFeatureQuality;
@@ -293,10 +331,100 @@ function computeGeometry(issueMs: number): {
   };
 }
 
+function rollAt(
+  values: readonly number[],
+  rawValid: readonly boolean[],
+  lastIndex: number,
+  window: number,
+  operation: 'mean' | 'min' | 'max',
+  minimum = 2,
+  fraction = ONSET_MIN_VALID_FRACTION,
+): number {
+  const maxT = Math.min(ONSET_MAX_GAP_MINUTES, 5, Math.max(0, window - 1));
+  const trailingRaw = countTrailingInvalid(rawValid, window);
+  const trailing = effectiveTrailing(trailingRaw, maxT);
+  const slice = windowSlice(lastIndex, window, trailing);
+  if (!slice) return Number.NaN;
+  const required = Math.min(Math.max(minimum, Math.ceil(fraction * window)), window - trailing);
+  let count = 0;
+  let sum = 0;
+  let min = Number.POSITIVE_INFINITY;
+  let max = Number.NEGATIVE_INFINITY;
+  for (let i = slice.start; i <= slice.end; i++) {
+    const v = values[i];
+    if (!Number.isFinite(v)) continue;
+    count++;
+    sum += v;
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  if (count < required) return Number.NaN;
+  if (operation === 'mean') return sum / count;
+  if (operation === 'min') return min;
+  return max;
+}
+
+function halfSlopeAt(
+  values: readonly number[],
+  rawValid: readonly boolean[],
+  lastIndex: number,
+  window: number,
+): number {
+  const half = Math.max(1, Math.floor(window / 2));
+  const minHalf = Math.max(1, Math.ceil(0.5 * half));
+  const maxT = Math.min(ONSET_MAX_GAP_MINUTES, 5, Math.max(0, window - 1));
+  const trailingRaw = countTrailingInvalid(rawValid, window);
+  const trailing = effectiveTrailing(trailingRaw, maxT);
+  const source = lastIndex - trailing;
+  if (source < 0 || source - half < 0) return Number.NaN;
+  const meanOf = (start: number, end: number): number => {
+    let count = 0;
+    let sum = 0;
+    for (let i = Math.max(0, start); i <= end; i++) {
+      const v = values[i];
+      if (!Number.isFinite(v)) continue;
+      count++;
+      sum += v;
+    }
+    return count >= minHalf ? sum / count : Number.NaN;
+  };
+  const recent = meanOf(source - half + 1, source);
+  const previous = meanOf(source - 2 * half + 1, source - half);
+  if (!Number.isFinite(recent) || !Number.isFinite(previous)) return Number.NaN;
+  return (recent - previous) / half;
+}
+
+function ewmaSeries(values: readonly number[], span: number): number[] {
+  const alpha = 2 / (span + 1);
+  const result = new Array<number>(values.length).fill(Number.NaN);
+  let previous = Number.NaN;
+  for (let i = 0; i < values.length; i++) {
+    const value = values[i];
+    if (Number.isFinite(value)) {
+      previous = Number.isFinite(previous) ? alpha * value + (1 - alpha) * previous : value;
+    }
+    result[i] = previous;
+  }
+  return result;
+}
+
+function shiftedEwmaAt(
+  ewma: readonly number[],
+  rawValid: readonly boolean[],
+  lastIndex: number,
+  window: number,
+): number {
+  const maxT = Math.min(ONSET_MAX_GAP_MINUTES, 5, Math.max(0, window - 1));
+  const trailingRaw = countTrailingInvalid(rawValid, window);
+  const trailing = effectiveTrailing(trailingRaw, maxT);
+  const source = lastIndex - trailing;
+  return source >= 0 ? ewma[source] : Number.NaN;
+}
+
 /**
- * Compute the 64 causal features for one Earth-time issue minute. Returns `null` when no
- * shifted earth rows exist in the lookback block `[t - 135 min, t)`. The returned quality
- * fields mirror the Python live quality report.
+ * Compute the causal v2 features (64 base + 70 extended candidates) for one Earth-time issue
+ * minute. Returns `null` when no shifted earth rows exist in the lookback block
+ * `[t - 375 min, t)`. The returned quality fields mirror the Python live quality report.
  */
 export function computeOnsetFeatures(rows: readonly OnsetRawRow[], issueMs: number): OnsetFeatureResult | null {
   if (!Number.isFinite(issueMs) || issueMs % MINUTE_MS !== 0) {
@@ -493,6 +621,180 @@ export function computeOnsetFeatures(rows: readonly OnsetRawRow[], issueMs: numb
       }
     }
   }
+
+  // Extended v2 candidate features (same causal windows and gap policy as Python).
+  const shortMean = (variable: OnsetFillColumn, window: number): number =>
+    rollAt(filled[variable], rawValidByColumn[variable], lastIndex, window, 'mean');
+  const shortMin = (variable: OnsetFillColumn, window: number): number =>
+    rollAt(filled[variable], rawValidByColumn[variable], lastIndex, window, 'min');
+  for (const window of [5, 15, 30, 60]) {
+    out[`bz_gsm_mean_${window}`] = Math.fround(shortMean('bz_gsm', window));
+    out[`bz_gsm_min_${window}`] = Math.fround(shortMin('bz_gsm', window));
+  }
+  for (const variable of ['bt', 'speed', 'density'] as const) {
+    for (const window of [15, 60]) {
+      out[`${variable}_mean_${window}`] = Math.fround(shortMean(variable, window));
+    }
+  }
+  out.pressure_mean_15 = Math.fround(shortMean('pressure', 15));
+  out.pressure_mean_60 = Math.fround(shortMean('pressure', 60));
+  out.pressure_min_60 = Math.fround(shortMin('pressure', 60));
+
+  out.bz_gsm_trend_5_60 = Math.fround(shortMean('bz_gsm', 5) - shortMean('bz_gsm', 60));
+  for (const window of [15, 30, 60]) {
+    out[`bz_gsm_slope_${window}`] = Math.fround(
+      halfSlopeAt(filled.bz_gsm, rawValidByColumn.bz_gsm, lastIndex, window),
+    );
+  }
+  out.by_gsm_slope_30 = Math.fround(
+    halfSlopeAt(filled.by_gsm, rawValidByColumn.by_gsm, lastIndex, 30),
+  );
+  out.bt_slope_30 = Math.fround(halfSlopeAt(filled.bt, rawValidByColumn.bt, lastIndex, 30));
+  for (const window of [15, 30, 60]) {
+    out[`speed_slope_${window}`] = Math.fround(
+      halfSlopeAt(filled.speed, rawValidByColumn.speed, lastIndex, window),
+    );
+  }
+  out.density_slope_30 = Math.fround(
+    halfSlopeAt(filled.density, rawValidByColumn.density, lastIndex, 30),
+  );
+  for (const window of [15, 30, 60]) {
+    out[`pressure_slope_${window}`] = Math.fround(
+      halfSlopeAt(filled.pressure, rawValidByColumn.pressure, lastIndex, window),
+    );
+  }
+  {
+    const numerator = shortMean('pressure', 15);
+    const denominator = shortMean('pressure', 120);
+    out.pressure_ratio_15_120 = Math.fround(
+      Number.isFinite(numerator) && Number.isFinite(denominator) && denominator !== 0
+        ? numerator / denominator
+        : Number.NaN,
+    );
+  }
+
+  const negativeIndicator = filled.bz_gsm.map((v) => (Number.isFinite(v) ? (v < 0 ? 1 : 0) : Number.NaN));
+  for (const window of [15, 30, 60, 120]) {
+    out[`bz_south_frac_${window}`] = Math.fround(
+      rollAt(negativeIndicator, rawValidByColumn.bz_gsm, lastIndex, window, 'mean'),
+    );
+  }
+  const negativeRun = new Array<number>(blockMinutes).fill(Number.NaN);
+  let currentNegativeRun = 0;
+  for (let i = 0; i < blockMinutes; i++) {
+    const value = filled.bz_gsm[i];
+    if (!Number.isFinite(value)) {
+      currentNegativeRun = 0;
+      continue;
+    }
+    currentNegativeRun = value < 0 ? currentNegativeRun + 1 : 0;
+    negativeRun[i] = currentNegativeRun;
+  }
+  for (const window of [30, 60, 120]) {
+    out[`bz_south_max_run_${window}`] = Math.fround(
+      rollAt(negativeRun, rawValidByColumn.bz_gsm, lastIndex, window, 'max'),
+    );
+  }
+  out.bz_south_run_current = Math.fround(
+    rawValidByColumn.bz_gsm[lastIndex] ? negativeRun[lastIndex] : Number.NaN,
+  );
+
+  const couplingRawValid: Record<'newell' | 'epsilon' | 'vbs', boolean[]> = {
+    newell: raw.bt.map((_, i) =>
+      ['bt', 'by_gsm', 'bz_gsm', 'speed'].every((col) => Number.isFinite(raw[col as OnsetFillColumn][i])),
+    ),
+    epsilon: raw.bt.map((_, i) =>
+      ['bt', 'by_gsm', 'bz_gsm', 'speed'].every((col) => Number.isFinite(raw[col as OnsetFillColumn][i])),
+    ),
+    vbs: raw.bz_gsm.map((_, i) =>
+      ['bz_gsm', 'speed'].every((col) => Number.isFinite(raw[col as OnsetFillColumn][i])),
+    ),
+  };
+  for (const name of ['newell', 'vbs'] as const) {
+    for (const window of [5, 15]) {
+      const mean = rollAt(couplingValues[name], couplingRawValid[name], lastIndex, window, 'mean', 1);
+      out[`${name}_int_${window}`] = Math.fround(mean * window * ONSET_INTEGRAL_SECONDS);
+    }
+    for (const window of [30, 60]) {
+      out[`${name}_max_${window}`] = Math.fround(
+        rollAt(couplingValues[name], couplingRawValid[name], lastIndex, window, 'max', 1),
+      );
+    }
+  }
+  {
+    const mean = rollAt(couplingValues.epsilon, couplingRawValid.epsilon, lastIndex, 15, 'mean', 1);
+    out.epsilon_int_15 = Math.fround(mean * 15 * ONSET_INTEGRAL_SECONDS);
+    out.epsilon_max_60 = Math.fround(
+      rollAt(couplingValues.epsilon, couplingRawValid.epsilon, lastIndex, 60, 'max', 1),
+    );
+  }
+
+  for (const [variable, windows] of [
+    ['bz_gsm', [180, 360]],
+    ['speed', [180, 360]],
+    ['bt', [360]],
+    ['pressure', [360]],
+  ] as const) {
+    for (const window of windows) {
+      out[`${variable}_mean_${window}`] = Math.fround(shortMean(variable, window));
+    }
+  }
+  for (const window of [180, 360]) {
+    out[`bz_gsm_min_${window}`] = Math.fround(shortMin('bz_gsm', window));
+  }
+  for (const name of ['newell', 'vbs'] as const) {
+    const mean = rollAt(couplingValues[name], couplingRawValid[name], lastIndex, 360, 'mean', 1);
+    out[`${name}_int_360`] = Math.fround(mean * 360 * ONSET_INTEGRAL_SECONDS);
+  }
+  {
+    const newellEwma = ewmaSeries(couplingValues.newell, 30);
+    out.newell_ewma_30 = Math.fround(
+      shiftedEwmaAt(newellEwma, couplingRawValid.newell, lastIndex, 360),
+    );
+    const vbsEwma = ewmaSeries(couplingValues.vbs, 30);
+    out.vbs_ewma_30 = Math.fround(shiftedEwmaAt(vbsEwma, couplingRawValid.vbs, lastIndex, 360));
+    const bzEwma = ewmaSeries(filled.bz_gsm, 60);
+    out.bz_gsm_ewma_60 = Math.fround(
+      shiftedEwmaAt(bzEwma, rawValidByColumn.bz_gsm, lastIndex, 360),
+    );
+  }
+
+  const clockSin = new Array<number>(blockMinutes).fill(Number.NaN);
+  const clockCos = new Array<number>(blockMinutes).fill(Number.NaN);
+  for (let i = 0; i < blockMinutes; i++) {
+    const by = filled.by_gsm[i];
+    const bz = filled.bz_gsm[i];
+    const norm = Math.hypot(by, bz);
+    if (Number.isFinite(norm) && norm > 0) {
+      clockSin[i] = by / norm;
+      clockCos[i] = bz / norm;
+    }
+  }
+  const clockRawValid = raw.by_gsm.map((_, i) =>
+    Number.isFinite(raw.by_gsm[i]) && Number.isFinite(raw.bz_gsm[i]),
+  );
+  {
+    const rawBy = raw.by_gsm[lastIndex];
+    const rawBz = raw.bz_gsm[lastIndex];
+    const norm = Math.hypot(rawBy, rawBz);
+    const valid = Number.isFinite(rawBy) && Number.isFinite(rawBz) && norm > 0;
+    out.clock_sin_last = Math.fround(valid ? rawBy / norm : Number.NaN);
+    out.clock_cos_last = Math.fround(valid ? rawBz / norm : Number.NaN);
+  }
+  for (const window of [30, 60]) {
+    out[`clock_sin_mean_${window}`] = Math.fround(
+      rollAt(clockSin, clockRawValid, lastIndex, window, 'mean'),
+    );
+    out[`clock_cos_mean_${window}`] = Math.fround(
+      rollAt(clockCos, clockRawValid, lastIndex, window, 'mean'),
+    );
+  }
+  out.clock_abs_cos_mean_60 = Math.fround(
+    rollAt(clockCos.map((v) => Math.abs(v)), clockRawValid, lastIndex, 60, 'mean'),
+  );
+  out.clock_abs_sin_mean_60 = Math.fround(
+    rollAt(clockSin.map((v) => Math.abs(v)), clockRawValid, lastIndex, 60, 'mean'),
+  );
 
   const geometry = computeGeometry(issue);
   out.dipole_tilt_deg = Math.fround(geometry.dipole_tilt_deg);

@@ -87,11 +87,11 @@ const models: OnsetModelSet = parseOnsetModelBundle(manifestText, fileTexts);
 
 const holdoutRaw = JSON.parse(
   readFileSync(new URL("../public/data/onset-holdout.json", import.meta.url), "utf8"),
-) as { holdout: { positiveRates: Record<string, number> } };
+) as { evaluation: { positiveRates: Record<string, number> } };
 const baseRates = {
-  15: holdoutRaw.holdout.positiveRates["15"],
-  30: holdoutRaw.holdout.positiveRates["30"],
-  60: holdoutRaw.holdout.positiveRates["60"],
+  15: holdoutRaw.evaluation.positiveRates["15"],
+  30: holdoutRaw.evaluation.positiveRates["30"],
+  60: holdoutRaw.evaluation.positiveRates["60"],
 } as Record<OnsetHorizon, number>;
 
 const fixture = JSON.parse(

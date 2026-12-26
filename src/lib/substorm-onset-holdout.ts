@@ -1,10 +1,10 @@
 /**
- * Frozen holdout and calibration metrics of the Phase-4 substorm-onset tile.
+ * Calibration-window metrics of the v5 substorm-onset tile.
  *
- * `public/data/onset-holdout.json` contains aggregated values only, extracted
- * from the one-time Phase-3 holdout evaluation of the source project
- * (Newell & Gjerloev 2011 labels, Holdout 2024-01-01 to 2026-10-31). The
- * values were frozen before the holdout and are not recalculated for this app.
+ * `public/data/onset-holdout.json` (legacy file name) contains aggregated values
+ * only from the v5 training report (Newell & Gjerloev 2011 labels). Evaluation
+ * window is the calibration window 2025-11-01 to 2026-10-31 21:00 UTC. The
+ * chronological test window 2026-11-01 to 2027-10-31 is locked and not evaluated.
  */
 import raw from "../../public/data/onset-holdout.json";
 import type { OnsetHorizon } from "./substorm-onset-features.ts";
@@ -70,7 +70,8 @@ export interface OnsetHoldoutData {
   schema: string;
   source: string;
   evaluatedAt: string;
-  holdout: {
+  evaluation: {
+    kind: "calibration" | "holdout";
     start: string;
     endExclusive: string;
     lastIssue: string;
@@ -79,11 +80,14 @@ export interface OnsetHoldoutData {
     labelSource: string;
     labelSourceId: string;
     positiveRates: Record<OnsetHoldoutHorizon, number>;
-    oneTimeEvaluation: boolean;
-    evaluationCount: number;
-    frozenBeforeHoldout: boolean;
-    noHoldoutTuning: boolean;
-    noSecondEvaluation: boolean;
+    testWindow: {
+      start: string;
+      endExclusive: string;
+      lastIssue: string;
+      status: string;
+      evaluated: boolean;
+      reason: string;
+    };
   };
   calibration: {
     method: string;
@@ -91,7 +95,7 @@ export interface OnsetHoldoutData {
     start: string;
     endExclusive: string;
     rows: number;
-    inheritedUnchanged: boolean;
+    usedForThresholds: boolean;
   };
   models: Record<OnsetHoldoutModelName, Record<OnsetHoldoutHorizon, OnsetHoldoutEntry>>;
 }
@@ -146,12 +150,12 @@ export interface OnsetHoldoutSummary {
 }
 
 /** Min/max ranges across all six entries for the compact tile summary line. */
-/** Observed onset rates per horizon in the frozen holdout (2024-01-01 to 2026-10-31). */
+/** Observed onset rates per horizon in the calibration/evaluation window. */
 export function onsetHoldoutBaseRates(): Record<OnsetHorizon, number> {
   return {
-    15: ONSET_HOLDOUT.holdout.positiveRates["15"],
-    30: ONSET_HOLDOUT.holdout.positiveRates["30"],
-    60: ONSET_HOLDOUT.holdout.positiveRates["60"],
+    15: ONSET_HOLDOUT.evaluation.positiveRates["15"],
+    30: ONSET_HOLDOUT.evaluation.positiveRates["30"],
+    60: ONSET_HOLDOUT.evaluation.positiveRates["60"],
   };
 }
 
@@ -160,8 +164,8 @@ export function onsetHoldoutSummary(): OnsetHoldoutSummary {
   const min = (values: number[]) => Math.min(...values);
   const max = (values: number[]) => Math.max(...values);
   return {
-    rows: ONSET_HOLDOUT.holdout.rows,
-    onsets: ONSET_HOLDOUT.holdout.onsets,
+    rows: ONSET_HOLDOUT.evaluation.rows,
+    onsets: ONSET_HOLDOUT.evaluation.onsets,
     tssMin: min(entries.map((e) => e.overall.tss)),
     tssMax: max(entries.map((e) => e.overall.tss)),
     brierMin: min(entries.map((e) => e.overall.brier)),

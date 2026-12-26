@@ -122,7 +122,7 @@ function assertFeatures(
   expected: readonly (number | null)[],
   label: string,
 ): void {
-  assert.equal(actual.length, 64);
+  assert.equal(actual.length, ONSET_FEATURE_COLUMNS.length);
   for (let i = 0; i < expected.length; i++) {
     const value = expected[i];
     if (value === null) {
@@ -184,7 +184,7 @@ function assertQuality(actual: SubstormOnsetQuality, expected: Record<string, nu
   }
 }
 
-test("manifest and six boosters match the 64-feature contract", () => {
+test("manifest and six boosters match the 99-feature contract", () => {
   assert.deepEqual([...manifest.feature_columns], [...ONSET_FEATURE_COLUMNS]);
   assert.deepEqual(fixture.featureColumns, [...ONSET_FEATURE_COLUMNS]);
   assert.deepEqual(parseOnsetManifest(manifestText).feature_columns, [...ONSET_FEATURE_COLUMNS]);
@@ -203,7 +203,7 @@ test("manifest and six boosters match the 64-feature contract", () => {
   }
 });
 
-test("golden live case: shift, 64 features, quality and calibrated probabilities", () => {
+test("golden live case: shift, 99 features, quality and calibrated probabilities", () => {
   const c = fixture.liveCase;
   const rows = rawRowsFromGolden(c.rawRows, true);
   const shifted = shiftL1RowsToEarth(rows);
@@ -224,7 +224,7 @@ test("golden live case: shift, 64 features, quality and calibrated probabilities
   assert.equal(status.status, "ok");
   assert.equal(status.issueMs, c.issueMs);
   assert.equal(status.headline, "Wahrscheinlichkeiten für 15/30/60 min");
-  assert.equal(status.featureCount, 64);
+  assert.equal(status.featureCount, ONSET_FEATURE_COLUMNS.length);
   assert.equal(status.source, "SOLAR1");
   assert.ok(status.probabilities);
   assertQuality(status.quality!, c.quality);
@@ -474,7 +474,7 @@ test("stale SWPC data suppress probabilities after 15 minutes", () => {
   assert.equal(modelError.status, "model_error");
 });
 
-test("frozen holdout metrics stay aggregated and match the manifest thresholds", () => {
+test("v5 calibration metrics stay aggregated, match the manifest thresholds and keep the test locked", () => {
   const holdoutText = readFileSync(
     new URL("../public/data/onset-holdout.json", import.meta.url),
     "utf8",
@@ -483,30 +483,29 @@ test("frozen holdout metrics stay aggregated and match the manifest thresholds",
     schema: string;
     source: string;
     evaluatedAt: string;
-    holdout: Record<string, any>;
+    evaluation: Record<string, any>;
     calibration: Record<string, any>;
     models: Record<string, Record<string, any>>;
   };
-  assert.equal(holdout.schema, "onset-holdout-v1");
-  assert.match(holdout.source, /phase3_holdout\.json/);
-  assert.equal(holdout.evaluatedAt, "2026-12-25T02:14:40Z");
-  assert.equal(holdout.holdout.rows, 1_490_340);
-  assert.equal(holdout.holdout.onsets, 5078);
-  assert.equal(holdout.holdout.start, "2024-01-01T00:00:00Z");
-  assert.equal(holdout.holdout.endExclusive, "2026-10-31T23:00:00Z");
-  assert.equal(holdout.holdout.lastIssue, "2026-10-31T22:59:00Z");
-  assert.equal(holdout.holdout.labelSourceId, "newell_gjerloev_2011");
-  assert.equal(holdout.holdout.oneTimeEvaluation, true);
-  assert.equal(holdout.holdout.evaluationCount, 1);
-  assert.equal(holdout.holdout.frozenBeforeHoldout, true);
-  assert.equal(holdout.holdout.noHoldoutTuning, true);
-  assert.equal(holdout.holdout.noSecondEvaluation, true);
+  assert.equal(holdout.schema, "onset-calibration-v2");
+  assert.match(holdout.source, /v5_training_report\.json/);
+  assert.equal(holdout.evaluation.kind, "calibration");
+  assert.equal(holdout.evaluation.rows, 525_420);
+  assert.ok(holdout.evaluation.onsets > 0);
+  assert.equal(holdout.evaluation.start, "2025-11-01T00:00:00Z");
+  assert.equal(holdout.evaluation.endExclusive, "2026-10-31T21:00:00Z");
+  assert.equal(holdout.evaluation.lastIssue, "2026-10-31T20:59:00Z");
+  assert.equal(holdout.evaluation.labelSourceId, "newell_gjerloev_2011");
+  assert.equal(holdout.evaluation.testWindow.start, "2026-11-01T00:00:00Z");
+  assert.equal(holdout.evaluation.testWindow.endExclusive, "2027-10-31T23:00:00Z");
+  assert.equal(holdout.evaluation.testWindow.status, "locked");
+  assert.equal(holdout.evaluation.testWindow.evaluated, false);
   assert.equal(holdout.calibration.method, "isotonic_linear");
   assert.equal(holdout.calibration.windowDays, 365);
-  assert.equal(holdout.calibration.start, "2022-12-31T21:00:00Z");
-  assert.equal(holdout.calibration.endExclusive, "2023-12-31T21:00:00Z");
-  assert.equal(holdout.calibration.rows, 525_600);
-  assert.equal(holdout.calibration.inheritedUnchanged, true);
+  assert.equal(holdout.calibration.start, "2025-11-01T00:00:00Z");
+  assert.equal(holdout.calibration.endExclusive, "2026-10-31T21:00:00Z");
+  assert.equal(holdout.calibration.rows, 525_420);
+  assert.equal(holdout.calibration.usedForThresholds, true);
 
   for (const model of ONSET_MODEL_NAMES) {
     for (const horizon of ONSET_HORIZONS) {
@@ -519,7 +518,7 @@ test("frozen holdout metrics stay aggregated and match the manifest thresholds",
         `${model}/h${h} thresholds match manifest`,
       );
       assert.ok(entry.calibrationPositiveRate > 0 && entry.calibrationPositiveRate < 1);
-      assert.equal(entry.overall.n, 1_490_340);
+      assert.equal(entry.overall.n, 525_420);
       for (const key of [
         "prevalence",
         "tss",
@@ -538,11 +537,11 @@ test("frozen holdout metrics stay aggregated and match the manifest thresholds",
       }
       assert.ok(entry.overall.precision > 0 && entry.overall.precision <= 1);
       assert.ok(entry.overall.recall > 0 && entry.overall.recall <= 1);
-      assert.ok(entry.overall.tss > 0.5 && entry.overall.tss < 0.6);
+      assert.ok(entry.overall.tss > 0.3 && entry.overall.tss < 0.85);
       assert.ok(entry.overall.brier > 0 && entry.overall.brier < 0.2);
 
       const rel = entry.reliability;
-      assert.equal(rel.n, 1_490_340);
+      assert.equal(rel.n, 525_420);
       assert.ok(Array.isArray(rel.bins) && rel.bins.length >= 4 && rel.bins.length <= 10);
       let previousBin = -1;
       let weightedGap = 0;

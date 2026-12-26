@@ -1,5 +1,5 @@
 /**
- * Frozen Phase-4 substorm-onset boosters (LightGBM text models, XGBoost JSON models)
+ * Frozen v5 substorm-onset boosters (LightGBM text models, XGBoost JSON models)
  * and their piecewise-linear isotonic calibrators. Pure TypeScript evaluation, no
  * WebAssembly and no backend: the six model files and `live_models.json` are fetched from
  * `public/models/substorm-onset/` at runtime.
@@ -440,7 +440,7 @@ export function parseOnsetModelBundle(
   };
 }
 
-/** Run all six boosters on one 64-feature vector (float32 like the Python inference path). */
+/** Run all six boosters on one 99-feature vector (float32 like the Python inference path). */
 export function predictOnsetModels(models: OnsetModelSet, features: readonly number[]): OnsetModelPredictions {
   if (features.length !== models.featureColumns.length) {
     throw new Error(`Feature-Vektor hat ${features.length} Werte, erwartet ${models.featureColumns.length}.`);

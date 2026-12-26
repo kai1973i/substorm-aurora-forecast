@@ -572,7 +572,7 @@ export default function Home() {
           <p className="subtitle">
             Magnetische Rekonnexion im Sonnenwind lädt den Magnetschweif. Hauptmodell ist das
             60-Minuten-Modell 3.0.0 (WINDMI und logistische Regression) für die nächste Stunde.
-            Das eingefrorene Phase-4-Onset-Modell (LightGBM + XGBoost) steht als zweites Modell
+            Das eingefrorene v5-Onset-Modell (LightGBM + XGBoost) steht als zweites Modell
             in den Details der Live-Ansicht.
           </p>
         </div>
@@ -839,7 +839,7 @@ export default function Home() {
 
                 <p className="muted live-secondary-hint">
                   Hauptmodell für draußen ist das 60-Minuten-Modell 3.0.0. Weitere Daten,
-                  Diagramme und das zweite Modell (Phase 4, Onset 15/30/60 min) stehen unter{" "}
+                  Diagramme und das zweite Modell (v5, Onset 15/30/60 min) stehen unter{" "}
                   <button
                     type="button"
                     className="linklike"
@@ -892,7 +892,7 @@ export default function Home() {
                       NOAA-SWPC-Echtzeitdaten von DSCOVR/ACE am L1-Punkt. Hauptmodell ist das
                       60-Minuten-Modell 3.0.0 (Fenster nach Ankunft des Sonnenwinds an der Erde).
                       Das Polarlicht-Oval steht im Bereich „Übersicht“. WINDMI, Solarwind,
-                      Diagramm und das zweite Modell (Phase 4: Substurm-Onset, 15/30/60 min,
+                      Diagramm und das zweite Modell (v5: Substurm-Onset, 15/30/60 min,
                       LightGBM + XGBoost) stehen hier als Details. Die Modelle werden nicht
                       gemischt.
                     </p>
@@ -1039,7 +1039,7 @@ export default function Home() {
                   onToggle={(e) => setOnsetDetailsOpen(e.currentTarget.open)}
                 >
                   <summary>
-                    Zweites Modell (Phase 4): Substurm-Onset-Prognose 15 / 30 / 60 min mit Verlauf
+                    Zweites Modell (v5): Substurm-Onset-Prognose 15 / 30 / 60 min mit Verlauf
                     <MaterialIcon name="expand_more" className="disclosure-icon" />
                   </summary>
                   <p className="muted secondary-model-intro">
@@ -1273,7 +1273,7 @@ export default function Home() {
         </div>
 
         <div className="card" style={{ marginTop: 14 }}>
-          <h3>Substurm-Onset-Prognose: LightGBM und XGBoost (Phase 4, eingefroren)</h3>
+          <h3>Substurm-Onset-Prognose: LightGBM und XGBoost (v5, eingefroren)</h3>
           <p className="muted">
             Eigenes, eingefrorenes Modell für die Wahrscheinlichkeit eines Substurm-Onsets in den
             nächsten 15, 30 oder 60 Minuten. Es ist unabhängig von der logistischen Regression
@@ -1283,11 +1283,13 @@ export default function Home() {
           </p>
           <ul className="tight">
             <li>
-              Zwei Modellfamilien (LightGBM, XGBoost) × drei Horizonte (15, 30, 60 min), je 300
-              Bäume. 64 kausale Features: Statistik (Mittel, Streuung mit ddof = 1, Minimum,
-              Maximum, letzter Wert) über 120 Minuten für Bt, Bx/By/Bz (GSM), vx (GSE), Dichte,
-              Temperatur und Druck; Newell-, Epsilon- und VBs-Kopplungen über 30/60/120 min;
-              Dipolneigung sowie UT- und Jahreszeit-Terme.
+              Zwei Modellfamilien (LightGBM, XGBoost) × drei Horizonte (15, 30, 60 min), je 100
+              Bäume. 99 kausale Features: 64 Basismerkmale (Statistik über 120 Minuten für Bt,
+              Bx/By/Bz (GSM), vx (GSE), Dichte, Temperatur und Druck; Newell-, Epsilon- und
+              VBs-Kopplungen über 30/60/120 min; Dipolneigung sowie UT- und Jahreszeit-Terme)
+              plus 35 per Validierungs-Ablation ausgewählte erweiterte Merkmale (kurze Fenster,
+              Steigungen, Bz-Südwärts-Anteile, Kopplungsspitzen, 360-min-Kontext, EWMA,
+              Clock-Angle, Druckverhältnis).
             </li>
             <li>
               Erdzeit kausal aus L1:{" "}
@@ -1306,21 +1308,22 @@ export default function Home() {
               <code>2e-6 · Dichte · speed²</code>.
             </li>
             <li>
-              Kalibrierung: <code>isotonic_linear</code> (365 Tage), stückweise lineare
+              Kalibrierung: <code>isotonic_linear</code> (365 Tage nominal), stückweise lineare
               Interpolation der gespeicherten Stützstellen. Die Kachel zeigt zusätzlich rohe
               Margins, die Schwellen (<code>tss_optimal</code>,{" "}
-              <code>alarm_budget_1pct</code>, <code>alarm_budget_5pct</code>) sowie eingefrorene
-              Holdout- und Kalibrierkennzahlen 2024–2026 aus{" "}
-              <code>public/data/onset-holdout.json</code> (ausführlich im Tab „Prüfung“). Es ist
-              kein operativer Betriebspunkt festgelegt.
+              <code>alarm_budget_1pct</code>, <code>alarm_budget_5pct</code>) sowie
+              Kalibrierfenster-Kennzahlen 2025-11 bis 2026-10 aus{" "}
+              <code>public/data/onset-holdout.json</code> (ausführlich im Tab „Prüfung“). Diese
+              Kennzahlen sind in-sample und keine unabhängige Holdout-Leistung. Es ist kein
+              operativer Betriebspunkt festgelegt.
             </li>
             <li>
               Labels: ausschließlich Newell &amp; Gjerloev (2011), Onsetliste von SuperMAG.
-              Training auf Entwicklungsdaten bis exklusiv 2023-12-31T21:00:00Z; Kalibrierung und
-              Schwellen nutzen nur Entwicklungsdaten. Der Holdout 2024-01-01 bis 2026-10-31 wurde
-              im Quellprojekt einmalig ausgewertet; die Kennzahlen sind eingefroren übernommen und
-              werden für diese App nicht neu berechnet. Die eingefrorene Prüfung im Quellprojekt
-              stimmt mit dem eingefrorenen Modell überein.
+              Training auf 1995-01-01 bis 2024-12-31 20:59 UTC (Early Stopping auf Validierung
+              2025), Refit auf Training + Validierung bis 2025-10-31 23:59 UTC. Kalibrierung und
+              Schwellen nutzen ausschließlich das Kalibrierfenster 2025-11-01 bis 2026-10-31
+              20:59 UTC. Das Testfenster 2026-11-01 bis 2027-10-31 ist gesperrt und wurde nicht
+              ausgewertet; die einmalige Endauswertung folgt, sobald die Daten vorliegen.
             </li>
             <li>
               Verlauf (Archiv): Die Diagramm-Kachel unter der Prognose zeigt standardmäßig das
@@ -1380,7 +1383,7 @@ export default function Home() {
               „Daten &amp; Modelle“ (WINDMI, Solarwind, Oval, Diagramm, Drivers, Modellstand). Die
               Übersicht zeigt nur Status, Prognose und ausgelöste Hinweise; Schalter und
               Erklärungen stehen unter „Einstellungen“, die beiden Alarm-Statusanzeigen in der
-              Outdoor-Leiste unten (ein- und ausblendbar). Das zweite Modell (Phase 4:
+              Outdoor-Leiste unten (ein- und ausblendbar). Das zweite Modell (v5:
               Substurm-Onset-Prognose 15/30/60 min mit Verlauf) steht unter „Daten &amp; Modelle“
               in einem eingeklappten Detailbereich und wird erst beim Öffnen geladen; die
               Gewichte (ca. 16,8 MB) werden nicht beim Seitenaufruf übertragen. Die Modelle werden
@@ -1490,7 +1493,7 @@ export default function Home() {
               Werten, den Kalibrierstützstellen-Bereich, Plausibilität der Eingaben und die
               Aktivitäts-Terzile des Manifests; eine vollständige Eingabe-Drift-Analyse fehlt,
               weil der App Trainings-Quantile je Feature fehlen. Die AL-Kennzahlen sind
-              rollierend und ersetzen keine neue Holdout-Auswertung.
+              rollierend und ersetzen keine Testfenster-Auswertung.
             </li>
             <li>
               Mindestqualität und Datenalter: Eine Wahrscheinlichkeit erscheint nur bei mindestens
@@ -1635,14 +1638,14 @@ export default function Home() {
               zusammengefasst.
             </li>
             <li>
-              Onset-Kachel (Phase 4, eingefroren): NOAA-SWPC-RTSW-1-Minuten-Rohdaten (Magnetfeld
+              Onset-Kachel (v5, eingefroren): NOAA-SWPC-RTSW-1-Minuten-Rohdaten (Magnetfeld
               Bt, Bx/By/Bz GSM; Plasma Geschwindigkeit, vx GSE, Dichte, Temperatur) der als aktiv
               markierten Quelle (SOLAR-1 primär, ACE nur Backup; DSCOVR/IMAP nie). Label-Quelle der
               eingefrorenen Modelle: SuperMAG-Onsetliste nach Newell &amp; Gjerloev (2011).
               Gewichte, Kalibratoren, Schwellen und Prüfsummen unter{" "}
               <code>public/models/substorm-onset/</code>, beschrieben in{" "}
-              <code>public/models/substorm-onset/README.md</code>. Aggregierte Holdout- und
-              Kalibrierkennzahlen (Phase 3, einmalige Auswertung) unter{" "}
+              <code>public/models/substorm-onset/README.md</code>. Aggregierte
+              Kalibrierfenster-Kennzahlen (in-sample; Testfenster gesperrt) unter{" "}
               <code>public/data/onset-holdout.json</code>.
             </li>
             <li>
@@ -1756,15 +1759,17 @@ export default function Home() {
               Fehlalarm-Episoden pro Tag (Validierung des früheren Modells, VALIDATION.md).
             </li>
             <li>
-              <strong>Onset-Kachel (Phase 4, eingefroren): keine operationelle Warnung.</strong> Die
+              <strong>Onset-Kachel (v5, eingefroren): keine operationelle Warnung.</strong> Die
               Wahrscheinlichkeiten für 15/30/60 min stammen aus eingefrorenen LightGBM-/XGBoost-
-              Modellen (64 Features, 1-Minuten-Raster), die mit der SuperMAG-Onsetliste nach Newell
-              &amp; Gjerloev (2011) trainiert wurden. Der Holdout 2024–2026 wurde im Quellprojekt
-              einmalig und eingefroren ausgewertet; die Kennzahlen (TSS, HSS, PR-AUC, Brier, ECE,
-              Betriebspunkte) sind in der Kachel und im Tab „Prüfung“ dokumentiert und wurden für
-              diese App nicht neu berechnet. Die in der Kachel als vorläufig angezeigte Schwelle
-              ist das 5-%-Alarmbudget (untere der beiden Modellschwellen); ein operativer
-              Betriebspunkt ist nicht festgelegt. Bei weniger als 50 % Rohabdeckung im
+              Modellen (99 Features, 1-Minuten-Raster, 360-min-Kontext), die mit der
+              SuperMAG-Onsetliste nach Newell &amp; Gjerloev (2011) trainiert wurden. Kalibrierung
+              und Schwellen wurden ausschließlich im Kalibrierfenster 2025-11-01 bis 2026-10-31
+              bestimmt; die dort gemessenen Kennzahlen (TSS, HSS, PR-AUC, Brier, ECE,
+              Betriebspunkte) sind in-sample und in der Kachel und im Tab „Prüfung“ dokumentiert.
+              Das chronologische Testfenster 2026-11-01 bis 2027-10-31 ist gesperrt und nicht
+              ausgewertet. Die in der Kachel als vorläufig angezeigte Schwelle ist das
+              5-%-Alarmbudget (untere der beiden Modellschwellen); ein operativer Betriebspunkt
+              ist nicht festgelegt. Bei weniger als 50 % Rohabdeckung im
               120-Minuten-Fenster oder weniger als
               50 % gültigen IMF-/Plasma-Minuten erscheint keine Zahl; das gilt auch, wenn die
               jüngste aktive SWPC-Beobachtung älter als 15 Minuten ist („Keine Aussage – SWPC-Daten
@@ -2088,7 +2093,7 @@ export default function Home() {
       <footer>
         <p>
           Substurm-Vorhersage-Demo · Hauptmodell 60-Minuten-Modell 3.0.0 (WINDMI,
-          logistische Regression) · zweites Modell Phase-4-Onset (LightGBM/XGBoost) in den
+          logistische Regression) · zweites Modell v5-Onset (LightGBM/XGBoost) in den
           Details · Zeiten in UTC · Datenquellen NASA OMNI, NOAA SWPC, FMI, USGS, INTERMAGNET,
           Open-Meteo, GeoNames (Ortssuche), UK Polar Data Centre (IMAGE) und SuperMAG (Labels der
           Onset-Modelle). Kein operationeller Warndienst.{" "}

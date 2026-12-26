@@ -75,7 +75,7 @@ export interface LiveForecast {
   oval: (AuroralOval & { earthTime: string }) | null;
   seriesLength: number;
   warnings: string[];
-  /** Frozen Phase-4 onset tile: active SOLAR-1/ACE 1-min raw rows or the source-policy error. */
+  /** Frozen v5 onset tile: active SOLAR-1/ACE 1-min raw rows or the source-policy error. */
   onset: OnsetLiveDataResult;
 }
 

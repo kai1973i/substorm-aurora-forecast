@@ -172,7 +172,7 @@ export default function OnsetCard({
   const q = status.quality;
   const baseRates = onsetHoldoutBaseRates();
   const holdoutSummary = onsetHoldoutSummary();
-  const holdoutDateRange = `${ONSET_HOLDOUT.holdout.start.slice(0, 10)} bis ${ONSET_HOLDOUT.holdout.lastIssue.slice(0, 10)}`;
+  const calibrationDateRange = `${ONSET_HOLDOUT.evaluation.start.slice(0, 10)} bis ${ONSET_HOLDOUT.evaluation.lastIssue.slice(0, 10)}`;
   const chip = VERDICT_CHIP[summary?.overall ?? "under"];
 
   const thresholdLine = ok
@@ -296,7 +296,7 @@ export default function OnsetCard({
             <p className="onset-outdoor-note">
               Für draußen: Das ist die Wahrscheinlichkeit eines Substurm-Onsets irgendwo im
               Polarlichtoval – keine lokale Sichtvorhersage. Die Schwelle ist das vorläufige
-              5-%-Alarmbudget, kein amtlicher Alarm. Basisraten Holdout: 15 min {pct(baseRates[15])}{" "}
+              5-%-Alarmbudget, kein amtlicher Alarm. Basisraten Kalibrierfenster: 15 min {pct(baseRates[15])}{" "}
               · 30 min {pct(baseRates[30])} · 60 min {pct(baseRates[60])}.
             </p>
           </div>
@@ -353,17 +353,17 @@ export default function OnsetCard({
               Schwellen je Horizont. Rohe Margins (LightGBM / XGBoost): {rawLine}.
             </p>
             <p className="muted onset-holdout-line">
-              Holdout {holdoutDateRange} (einmalig,{" "}
-              {holdoutSummary.rows.toLocaleString("de-DE")} Ausgabeminuten): TSS{" "}
-              {fmtNum(holdoutSummary.tssMin, 3)}–{fmtNum(holdoutSummary.tssMax, 3)} · Brier{" "}
+              Kalibrierfenster {calibrationDateRange} (v5, {" "}
+              {holdoutSummary.rows.toLocaleString("de-DE")} Ausgabeminuten, Modelle darauf kalibriert):
+              TSS {fmtNum(holdoutSummary.tssMin, 3)}–{fmtNum(holdoutSummary.tssMax, 3)} · Brier{" "}
               {fmtNum(holdoutSummary.brierMin, 3)}–{fmtNum(holdoutSummary.brierMax, 3)} ·
               Kalibrierfehler ECE {pct(holdoutSummary.eceMin, 2)}–{pct(holdoutSummary.eceMax, 2)} ·
-              eingefroren, nicht neu berechnet · Details im Tab „Prüfung“.
+              Testfenster 2026-11 bis 2027-10 gesperrt · Details im Tab „Prüfung“.
             </p>
             <div className="table-scroll onset-holdout-table-wrap">
               <table
                 className="onset-holdout-table"
-                aria-label="Holdout- und Kalibrierkennzahlen der Onset-Modelle"
+                aria-label="Kalibrierfenster-Kennzahlen der Onset-Modelle"
               >
                 <thead>
                   <tr>
@@ -398,9 +398,11 @@ export default function OnsetCard({
               </table>
             </div>
             <p className="muted onset-holdout-note">
-              Holdout {holdoutDateRange} (UTC), einmalige Auswertung im Quellprojekt mit
-              eingefrorenem Modell, Kalibrierung und Schwellen; für diese App nicht neu ausgewertet.
-              TSS bei TSS-optimaler Schwelle (sehr niedrig, daher viele Fehlalarme); Brier ist
+              Kalibrierfenster {calibrationDateRange} (UTC): Werte stammen aus demselben Fenster, in
+              dem die v5-Modelle kalibriert und die Schwellen gewählt wurden; sie sind daher keine
+              unabhängige Holdout-Leistung. Das chronologische Testfenster 2026-11-01 bis 2027-10-31
+              bleibt bis zur einmaligen Endauswertung gesperrt (Labels fehlen noch). TSS bei
+              TSS-optimaler Schwelle (sehr niedrig, daher viele Fehlalarme); Brier ist
               schwellenunabhängig. ECE = mittlerer Kalibrierfehler über 10 Wahrscheinlichkeits-Bins,
               max. Abw. = größter Bin-Abstand. PR-AUC, HSS, Betriebspunkte (1 %/5 % Alarmbudget) und
               Fehlalarme pro Tag stehen im Tab „Prüfung“.

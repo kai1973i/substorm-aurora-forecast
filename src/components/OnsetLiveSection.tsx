@@ -38,7 +38,7 @@ export interface OnsetLiveSectionProps {
 }
 
 /**
- * Coordinates the Onset tile and its history card (second, Phase-4 model in the
+ * Coordinates the Onset tile and its history card (second, v5 model in the
  * collapsed details area): shared model loading, status builder, reconstructed
  * history in a Web Worker (with main-thread fallback), archive and verification fetch.
  * Mounted only when the details area is opened, so the model bundle loads on demand.

@@ -262,7 +262,7 @@ export default function PrivacyNotice() {
                   <code>raw.githubusercontent.com</code>
                 </td>
                 <td>
-                  Nur wenn Sie in „Daten &amp; Modelle“ die Details „Zweites Modell (Phase 4)“
+                  Nur wenn Sie in „Daten &amp; Modelle“ die Details „Zweites Modell (v5)“
                   öffnen; danach bei jeder Aktualisierung (ca. alle 5 Minuten), solange die
                   Details offen sind
                 </td>

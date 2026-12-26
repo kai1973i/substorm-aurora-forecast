@@ -612,7 +612,7 @@ export default function OnsetHistoryCard({
               ) : null}
             </p>
             <p className="muted onset-history-baserate">
-              Basisrate (Holdout 2024–2026):{" "}
+              Basisrate (Kalibrierfenster 2025-11–2026-10):{" "}
               {activeHorizons
                 .map((horizon) => `${horizon} min ${fmtPct(baseRates[horizon])}`)
                 .join(" · ")}{" "}

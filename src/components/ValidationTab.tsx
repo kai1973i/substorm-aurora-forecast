@@ -204,8 +204,8 @@ const matched = modelVal.candidate.testMatchedThreshold;
 const ov = ovalAll.overall;
 const onsetHoldout = ONSET_HOLDOUT;
 const onsetHoldoutEntriesAll = onsetHoldoutEntries();
-const onsetHoldoutStart = onsetHoldout.holdout.start.slice(0, 10);
-const onsetHoldoutLast = onsetHoldout.holdout.lastIssue.slice(0, 10);
+const onsetHoldoutStart = onsetHoldout.evaluation.start.slice(0, 10);
+const onsetHoldoutLast = onsetHoldout.evaluation.lastIssue.slice(0, 10);
 
 export default function ValidationTab({
   threshold,
@@ -506,32 +506,36 @@ export default function ValidationTab({
 
       <div className="card" style={{ marginTop: 14 }}>
         <div className="section-head" style={{ marginBottom: 4 }}>
-          <h3>Onset-Kachel (Phase 4, eingefroren): Holdout und Kalibrierung</h3>
+          <h3>Onset-Kachel (v5): Kalibrierfenster und gesperrter Test</h3>
           <span className="muted">
-            Holdout {onsetHoldoutStart} bis {onsetHoldoutLast} · einmalige Auswertung ·{" "}
-            {fmt(onsetHoldout.holdout.rows, 0)} Ausgabeminuten
+            Kalibrierfenster {onsetHoldoutStart} bis {onsetHoldoutLast} ·{" "}
+            {fmt(onsetHoldout.evaluation.rows, 0)} Ausgabeminuten
           </span>
         </div>
         <p className="muted">
-          Eingefrorenes Phase-4-Modell der Onset-Kachel (LightGBM und XGBoost, je 300 Bäume, 64
-          Features, Horizonte 15/30/60 min). Der Holdout {onsetHoldout.holdout.start} bis exklusiv{" "}
-          {onsetHoldout.holdout.endExclusive} wurde im Quellprojekt <strong>einmalig</strong>{" "}
-          ausgewertet (Labels: {onsetHoldout.holdout.labelSource},{" "}
-          {fmt(onsetHoldout.holdout.onsets, 0)} Onsets). Modell, Kalibrierung{" "}
+          v5-Modell der Onset-Kachel (LightGBM und XGBoost, je 100 Bäume, 99 Features aus 64
+          Basis- und 35 erweiterten Merkmalen mit 360-min-Kontext, Horizonte 15/30/60 min).
+          Trainiert bis 2024-12-31 20:59 UTC, Early Stopping auf Validierung 2025, Refit auf
+          Training + Validierung bis 2025-10-31 23:59 UTC. Kalibrierung{" "}
           (<code>{onsetHoldout.calibration.method}</code>, {onsetHoldout.calibration.windowDays}{" "}
-          Tage) und Schwellen wurden vorher eingefroren und für diese App weder neu berechnet noch
-          neu ausgewertet.
+          Tage) und Schwellen wurden ausschließlich im Kalibrierfenster{" "}
+          {onsetHoldout.calibration.start} bis exklusiv {onsetHoldout.calibration.endExclusive}{" "}
+          ({fmt(onsetHoldout.calibration.rows, 0)} Zeilen) bestimmt (Labels:{" "}
+          {onsetHoldout.evaluation.labelSource}, {fmt(onsetHoldout.evaluation.onsets, 0)} Onsets).
         </p>
         <p className="muted">
-          Kalibrierregion: {onsetHoldout.calibration.start} bis exklusiv{" "}
-          {onsetHoldout.calibration.endExclusive} ({fmt(onsetHoldout.calibration.rows, 0)} Zeilen);
-          alle Schwellen wurden nur dort gewählt und unverändert auf den Holdout angewendet. Die
-          Schwellen im Kachel-Manifest{" "}
-          <code>public/models/substorm-onset/live_models.json</code> stimmen mit den
-          Holdout-Schwellen überein (geprüft in <code>tests/substorm-onset.test.ts</code>).
+          Die Kennzahlen unten werden auf genau diesem Kalibrierfenster gemessen und sind daher{" "}
+          <strong>keine unabhängige Holdout-Leistung</strong>. Das chronologische Testfenster{" "}
+          {onsetHoldout.evaluation.testWindow.start} bis exklusiv{" "}
+          {onsetHoldout.evaluation.testWindow.endExclusive} ist{" "}
+          <strong>gesperrt und nicht ausgewertet</strong>: {onsetHoldout.evaluation.testWindow.reason}{" "}
+          Die Schwellen im Kachel-Manifest{" "}
+          <code>public/models/substorm-onset/live_models.json</code> stimmen mit den Werten in{" "}
+          <code>public/data/onset-holdout.json</code> überein (geprüft in{" "}
+          <code>tests/substorm-onset.test.ts</code>).
         </p>
 
-        <h3 style={{ marginTop: 16 }}>Holdout-Gesamtmetriken (TSS-optimale Schwelle)</h3>
+        <h3 style={{ marginTop: 16 }}>Kalibrierfenster-Gesamtmetriken (TSS-optimale Schwelle)</h3>
         <div className="table-scroll">
           <table>
             <thead>
@@ -581,7 +585,7 @@ export default function ValidationTab({
         </p>
 
         <h3 style={{ marginTop: 16 }}>
-          Betriebspunkte auf dem Holdout (Schwelle aus der Kalibrierregion, unverändert)
+          Betriebspunkte im Kalibrierfenster (Schwellen im selben Fenster gewählt)
         </h3>
         <div className="table-scroll">
           <table>
@@ -591,7 +595,7 @@ export default function ValidationTab({
                 <th>H</th>
                 <th>Betriebspunkt</th>
                 <th className="num">Schwelle</th>
-                <th className="num">Holdout-TSS</th>
+                <th className="num">Kalibrier-TSS</th>
                 <th className="num">Precision</th>
                 <th className="num">Recall</th>
                 <th className="num">Fehlalarme/Tag</th>
@@ -621,13 +625,13 @@ export default function ValidationTab({
           </table>
         </div>
         <p className="muted" style={{ marginTop: 8 }}>
-          Alarm = p ≥ Schwelle. TSS-optimal, 1-%- und 5-%-Alarmbudget wurden auf der Kalibrierregion
-          bestimmt und unverändert auf den Holdout angewendet; kein Betriebspunkt ist als operativ
-          festgelegt. Aggregierte Kennzahlen (ohne Rohdaten), inklusive der Reliabilitäts-Bins:{" "}
-          <code>public/data/onset-holdout.json</code>. Die Werte wurden aus dem eingefrorenen
-          Phase-3-Bericht des Quellprojekts übernommen und nicht neu berechnet. Die Gewichte wurden
-          mit SuperMAG-Labels trainiert; die SuperMAG-Nutzungsregeln sind zu beachten (siehe{" "}
-          <code>public/models/substorm-onset/README.md</code>).
+          Alarm = p ≥ Schwelle. TSS-optimal, 1-%- und 5-%-Alarmbudget wurden im Kalibrierfenster
+          bestimmt und dort gemessen (in-sample, daher optimistisch); kein Betriebspunkt ist als
+          operativ festgelegt. Aggregierte Kennzahlen (ohne Rohdaten), inklusive der
+          Reliabilitäts-Bins: <code>public/data/onset-holdout.json</code> (Dateiname historisch).
+          Die Werte stammen aus dem v5-Trainingsbericht des Quellprojekts. Die Gewichte wurden mit
+          Newell-&amp;-Gjerloev-Labels trainiert; die SuperMAG-Nutzungsregeln sind zu beachten
+          (siehe <code>public/models/substorm-onset/README.md</code>).
         </p>
       </div>
 
@@ -649,7 +653,7 @@ export default function ValidationTab({
         </p>
         <OnsetVerificationPanel verification={onsetVerification} />
         <p className="muted" style={{ marginTop: 8 }}>
-          Diese rollierende Prüfung ist keine neue Holdout-Auswertung und kein amtlicher Alarm.
+          Diese rollierende Prüfung ist keine Testfenster-Auswertung und kein amtlicher Alarm.
           Aufbewahrung ca. 32 Tage; fehlende Workflow-Läufe bleiben Lücken. Details und Grenzen:{" "}
           <code>VALIDATION.md</code>.
         </p>

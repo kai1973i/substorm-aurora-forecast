@@ -527,7 +527,7 @@ export default function StormDemos({ onOpenLive }: StormDemosProps) {
             <p>
               Die große Prozentzahl im „Substurm-Ausblick“ ist die 60-Minuten-Wahrscheinlichkeit
               wie im Demo-Diagramm; die Schwelle ist wählbar (Standard 50 %). Die
-              „Substurm-Onset-Prognose“ (Phase 4) zeigt zusätzlich 15, 30 und 60 Minuten aus einem
+              „Substurm-Onset-Prognose“ (v5) zeigt zusätzlich 15, 30 und 60 Minuten aus einem
               neueren Modell mit vorläufiger 5-%-Schwelle – nicht mit den Archivwerten hier
               verwechseln.
             </p>

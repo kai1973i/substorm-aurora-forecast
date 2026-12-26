@@ -1,5 +1,5 @@
 /**
- * Live wiring and status builder for the frozen Phase-4 substorm-onset tile.
+ * Live wiring and status builder for the frozen v5 substorm-onset tile.
  *
  * The browser fetches the NOAA SWPC RTSW 1-minute raw payloads (`rtsw_mag_1m.json`,
  * `rtsw_wind_1m.json`). Source policy (same as the Python live path): SOLAR-1 primary,
@@ -50,9 +50,9 @@ const SOURCE_POLICY_NOTE =
   "SOLAR-1 primär, ACE nur als Backup; Quellen werden nie gemischt; DSCOVR und IMAP werden nie verwendet";
 
 export const SUBSTORM_ONSET_MODEL_NOTE =
-  "Eingefrorenes Phase-4-Modell (LightGBM + XGBoost, je 300 Bäume) · 64 Features · Kalibrierung isotonic_linear · vx = proton_vx_gse (GSE), Rückfall −speed nur bei fehlendem Wert · Labels nur Newell & Gjerloev (2011), Holdout 2024–2026 einmalig im Quellprojekt ausgewertet und hier nicht neu berechnet · kein operativer Betriebspunkt festgelegt.";
+  "v5-Modell (LightGBM + XGBoost, je 100 Bäume) · 99 Features (64 Basis + 35 erweiterte, 360-min-Kontext) · Kalibrierung isotonic_linear auf 2025-11-01 bis 2026-10-31 · vx = proton_vx_gse (GSE), Rückfall −speed nur bei fehlendem Wert · Labels nur Newell & Gjerloev (2011) · Testfenster 2026-11 bis 2027-10 gesperrt und nicht ausgewertet · kein operativer Betriebspunkt festgelegt.";
 export const SUBSTORM_ONSET_METHOD_NOTE =
-  "Substurm-Onset-Modell (Phase 4, eingefroren) · 15/30/60 min · kalibrierte Wahrscheinlichkeiten · keine operationelle Warnung · keine Wahrscheinlichkeit bei Datenalter > 15 min · Erdzeit kausal aus L1: floor_minute(obs + 1.410.000 km / speed), Zeilen mit speed außerhalb 150–2200 km/s oder Lag > 180 min entfallen · Quelle SOLAR-1 primär, ACE nur Backup, nie gemischt; DSCOVR/IMAP nie verwendet.";
+  "Substurm-Onset-Modell (v5) · 15/30/60 min · kalibrierte Wahrscheinlichkeiten · keine operationelle Warnung · keine Wahrscheinlichkeit bei Datenalter > 15 min · Erdzeit kausal aus L1: floor_minute(obs + 1.410.000 km / speed), Zeilen mit speed außerhalb 150–2200 km/s oder Lag > 180 min entfallen · Quelle SOLAR-1 primär, ACE nur Backup, nie gemischt; DSCOVR/IMAP nie verwendet.";
 
 /* -------------------------------------------------------------------------- */
 /* SWPC raw payloads -> selected active source rows                            */
@@ -391,9 +391,9 @@ function qualityFromFeatures(quality: OnsetFeatureQuality): SubstormOnsetQuality
 
 function inputsTextFor(quality: SubstormOnsetQuality | null): string {
   if (!quality) {
-    return "64 Features · 120-min-Fenster in Erdzeit · 8 Live-Kanäle (Bt, Bx, By, Bz, speed, vx GSE, density, temperature).";
+    return "99 Features · 120-min-Basis / 360-min-Kontext in Erdzeit · 8 Live-Kanäle (Bt, Bx, By, Bz, speed, vx GSE, density, temperature).";
   }
-  return `64 Features · 120-min-Fenster in Erdzeit · ${quality.rawRowsIn120minWindow}/120 Erdzeit-Minuten · IMF gültig ${percent(quality.imfValidFrac120)}, Plasma gültig ${percent(quality.plasmaValidFrac120)} · gefüllt IMF ${percent(quality.imfFilledFrac120)} / Plasma ${percent(quality.plasmaFilledFrac120)} · Randlücke ${quality.tailGapMinutes ?? 0} min.`;
+  return `99 Features · 120-min-Basis / 360-min-Kontext in Erdzeit · ${quality.rawRowsIn120minWindow}/120 Erdzeit-Minuten · IMF gültig ${percent(quality.imfValidFrac120)}, Plasma gültig ${percent(quality.plasmaValidFrac120)} · gefüllt IMF ${percent(quality.imfFilledFrac120)} / Plasma ${percent(quality.plasmaFilledFrac120)} · Randlücke ${quality.tailGapMinutes ?? 0} min.`;
 }
 
 /** Build the tile status for the frozen substorm-onset model. Pure and deterministic. */
@@ -433,7 +433,7 @@ export function buildSubstormOnsetStatus(input: SubstormOnsetInput): SubstormOns
       probabilities: null,
       quality: null,
       inputsText:
-        "64 Features · 120-min-Fenster in Erdzeit · Modellgewichte unter public/models/substorm-onset/ nicht erreichbar.",
+        "99 Features · 120-min-Basis / 360-min-Kontext in Erdzeit · Modellgewichte unter public/models/substorm-onset/ nicht erreichbar.",
     };
   }
   if (modelState === "loading" || !input.models) {
@@ -445,7 +445,7 @@ export function buildSubstormOnsetStatus(input: SubstormOnsetInput): SubstormOns
         "Die sechs eingefrorenen Boosters (LightGBM/XGBoost, je 15/30/60 min) und der Kalibrator werden geladen; die Kachel berechnet danach automatisch die Wahrscheinlichkeiten.",
       probabilities: null,
       quality: null,
-      inputsText: "64 Features · 120-min-Fenster in Erdzeit · LightGBM + XGBoost · 6 Booster.",
+      inputsText: "99 Features · 120-min-Basis / 360-min-Kontext in Erdzeit · LightGBM + XGBoost · 6 Booster.",
     };
   }
   if (!data) {
@@ -532,7 +532,7 @@ export function buildSubstormOnsetStatus(input: SubstormOnsetInput): SubstormOns
     inputsContext,
     status: "ok",
     headline: "Wahrscheinlichkeiten für 15/30/60 min",
-    detail: `Berechnet für Ausgabezeit ${new Date(issue).toISOString()} UTC (Erdzeit) aus 64 Features; jüngste Erdzeit-Minute ${new Date(quality.lastEarthMinuteMs as number).toISOString()} UTC, Randlücke ${quality.tailGapMinutes} min.`,
+    detail: `Berechnet für Ausgabezeit ${new Date(issue).toISOString()} UTC (Erdzeit) aus 99 Features; jüngste Erdzeit-Minute ${new Date(quality.lastEarthMinuteMs as number).toISOString()} UTC, Randlücke ${quality.tailGapMinutes} min.`,
     probabilities,
     quality,
     inputsText: inputsTextFor(quality),
