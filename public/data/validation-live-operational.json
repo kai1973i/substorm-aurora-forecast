@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T05:44:55.848Z",
+  "generatedAt": "2026-12-26T05:43:53.878Z",
   "status": "too_few_predictions",
   "description": "Operative Prüfung: Protokollierte Live-Vorhersagen (L1) gegen AL-Onsets (OMNI 1-min, Newell & Gjerloev 2011). Erdezeit = L1-Bin + geschätzte Laufzeit; OMNI ist auf die Magnetopause verschoben.",
   "model": {
@@ -27,13 +27,13 @@
   },
   "log": {
     "file": "/tmp/live-log/live_predictions.jsonl",
-    "lines": 489,
+    "lines": 679,
     "used": 0,
     "invalid": 0,
     "duplicates": 0,
     "otherModel": 9,
     "incomplete": 0,
-    "droppedNoCoverage": 480,
+    "droppedNoCoverage": 670,
     "modelVersions": [
       "2.0.0",
       "3.0.0"
