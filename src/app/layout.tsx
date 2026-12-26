@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import PwaUpdateNotice from "@/components/PwaUpdateNotice";
 import { outdoorBootScript } from "@/lib/outdoor-settings";
 import "./globals.css";
 
@@ -38,6 +39,7 @@ export default function RootLayout({
       <body>
         {/* Applies saved night mode and dimmer before first paint (no bright flash outdoors). */}
         <script dangerouslySetInnerHTML={{ __html: outdoorBootScript() }} />
+        <PwaUpdateNotice />
         {children}
       </body>
     </html>

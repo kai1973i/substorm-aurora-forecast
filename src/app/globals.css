@@ -909,6 +909,46 @@ footer {
   font-variant-numeric: tabular-nums;
 }
 
+/* Installed PWA update hint: sticky at the top, only while a newer build exists. */
+.pwa-update-notice {
+  position: sticky;
+  top: max(8px, env(safe-area-inset-top));
+  z-index: 400;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  width: min(1000px, calc(100vw - 16px));
+  margin: 8px auto 0;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 8px 24px var(--overlay-shadow);
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
+.pwa-update-notice p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.pwa-update-reload {
+  flex: none;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.pwa-update-reload:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 @media (max-width: 720px) {
   .forecast-grid {
     grid-template-columns: 1fr;

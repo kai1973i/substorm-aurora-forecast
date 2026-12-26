@@ -297,6 +297,15 @@ folgt automatisch mit dem Commit. Das Manifest behält bewusst ein stabiles `id`
 Standard-Versionsfeld, und ein wechselndes `id` würde bei jedem Release eine neue Installation
 anlegen.
 
+Die installierte App erkennt eine neue Version ohne zusätzlichen Dienst über die beim Build
+erzeugte statische Datei `version.json` (Version, Build-ID, Bauzeitpunkt). Nur im
+Standalone-Modus fragt die App diese Datei derselben Seite beim Start, beim Zurückkehren in den
+Vordergrund, nach „online“ und danach alle 15 Minuten ab (`cache: "no-store"` mit
+Zeitstempel-Parameter). Ist der Remote-Build neuer, erscheint oben ein Hinweis mit „Neu laden“;
+der Knopf lädt die Seite mit einer Cache-Umgehung neu. Ein älterer oder identischer Build, ein
+normaler Browser-Tab und Fehler zeigen keinen Hinweis. Es gibt weiterhin keinen
+Cache-Service-Worker und keine Abfrage bei einem fremden Dienst.
+
 Die Installation ist kein Offline-Modus: Es gibt weiterhin keinen Cache-Service-Worker, die
 Seite braucht Internet. Der bestehende `public/sw.js` wird nur bei Bedarf für den optionalen
 Systemhinweis registriert. Es gibt keinen Play-Store-Eintrag und keine TWA-Verknüpfungsdatei
@@ -430,6 +439,8 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   Monotonie-Grenzfälle, Südhalbkugel, Modellgrenze, Formatierung) und die Formatierung der
   nächsten klaren, dunklen Lücke. `tests/app-version.test.ts` prüft Versions- und Build-Label,
   die SemVer-Version in `package.json`/`package-lock.json` und die stabile Manifest-ID;
+  `tests/pwa-update.test.ts` prüft den Parser für `version.json`, den Versionsvergleich
+  (inklusive veralteter Datei und gleicher Bauzeit) und den Basis-Pfad.
   `tests/pwa-manifest.test.ts` prüft Manifest, Installierbarkeit und Icons.
   `tests/place-search.test.ts` prüft die Textfaltung, die Indexprüfung und das Ranking der
   Ortssuche (exakter Name, Präfix, Wortanfang, Teilstring, Alternativnamen) sowie Smoke-Tests
@@ -499,9 +510,13 @@ Eine feste Leiste am unteren Rand ist auf jedem Tab sichtbar und für Handschuhe
   Bz-Vorwarnung, Systemhinweis, Alarmtest, Wahrscheinlichkeitsschwelle (geteilt mit
   `ValidationTab`) und Standortübersicht mit Wechsel zur Ortsverwaltung unter „Vor Ort“.
   Nachtmodus, Dimmer und Wachhalten bleiben bewusst in der festen Outdoor-Leiste.
-- `src/lib/app-version.ts`, `src/components/AppVersion.tsx` und `next.config.ts`: PWA-Version
-  aus `package.json` und Build-ID aus dem Commit; Anzeige in der Fußzeile von Hauptseite und
-  Gegenprobe. Das Manifest bleibt ohne Versionsfeld und mit stabilem `id`.
+- `src/lib/app-version.ts`, `src/components/AppVersion.tsx`, `next.config.ts`,
+  `src/app/version.json/route.ts`, `src/lib/pwa-update.ts` und
+  `src/components/PwaUpdateNotice.tsx`: PWA-Version aus `package.json`, Build-ID aus dem Commit
+  und Bauzeitpunkt; Anzeige in der Fußzeile von Hauptseite und Gegenprobe. Die statische
+  `version.json` dient der installierten App als rein lokale Update-Prüfung mit Hinweis und
+  „Neu laden“ (nur Standalone-Modus). Das Manifest bleibt ohne Versionsfeld und mit stabilem
+  `id`.
 - `src/lib/outdoor-settings.ts` und `src/components/OutdoorControls.tsx`: Nachtmodus, Dimmer
   (0–80 %, 10-%-Schritte, `localStorage`), Boot-Skript gegen helles Aufblitzen (in
   `src/app/layout.tsx`) und Bildschirm-Wachhalten über Screen Wake Lock mit Wiederanforderung
