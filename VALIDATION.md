@@ -1699,8 +1699,8 @@ USGS-HAPI-CSV je Station/Jahr, OMNI/AL/SuperMAG-Onsets) liegen lokal unter `/tmp
 ## Substurm-Onset-Prognose (v5, eingefroren)
 
 Die Kachel „Substurm-Onset-Prognose“ im Tab Live-Vorhersage nutzt das v5-Modell aus dem
-Quellprojekt `substorm-onset-forecast`: LightGBM und XGBoost, je 100 Bäume, 99 kausale
-Features (64 Basismerkmale + 35 per Validierungs-Ablation ausgewählte erweiterte Merkmale,
+Quellprojekt `substorm-onset-forecast`: LightGBM und XGBoost, je nach Horizont 256 bis 300
+Bäume, 99 kausale Features (64 Basismerkmale + 35 per Validierungs-Ablation ausgewählte erweiterte Merkmale,
 120-min-Basis und 360-min-Kontext), Horizonte 15/30/60 min. Die sechs Booster und das
 bereinigte Manifest liegen unter `public/models/substorm-onset/`; Dateigrößen und
 SHA-256-Prüfsummen stehen in `live_models.json["files"]` und werden von
@@ -1709,10 +1709,15 @@ SHA-256-Prüfsummen stehen in `live_models.json["files"]` und werden von
 - **Herkunft:** v5-Lauf auf `features_v2` (32 Jahresdateien, 16.742.460 Zeilen von
   1995-01-01 06:00 bis 2026-10-31 22:59 UTC). Labels: ausschließlich Newell & Gjerloev
   (2011). Training auf 1995-01-01 bis 2024-12-31 20:59 UTC; Early Stopping auf der
-  Validierung 2025-01-01 bis 2025-10-31 20:59 UTC (bis zu 100 Runden, Abbruch nach 20
-  Runden ohne Verbesserung); danach Refit mit fester Rundenzahl auf Training + Validierung
-  (15.778.980 Zeilen), ein Seed (20261226). Abweichung vom ursprünglichen Plan: maximal
-  100 statt 300 Bäume und ein Seed statt 3-Seed-Ensemble.
+  Validierung 2025-01-01 bis 2025-10-31 20:59 UTC (bis zu 300 Runden, Abbruch nach 20
+  Runden ohne Verbesserung); danach Refit mit der gewählten Rundenzahl auf Training +
+  Validierung (15.778.980 Zeilen), ein Seed (20261226). Vor dem Neu-Training wurde das
+  Rundenlimit für h=60 auf der Validierung 2025 verglichen (100/200/300 Runden, 200 und 300
+  zusätzlich bei 1 % und 5 % Alarmbudget): 300 Runden war bei PR-AUC, Brier und TSS
+  durchgehend besser und bei den Alarmbudgets praktisch gleich (Unterschied ≤ 0,0007 TSS).
+  Early Stopping wählte 299/256/297 Runden (LightGBM 15/30/60 min) und 300/300/295
+  (XGBoost); die Modelle mit 100-Runden-Limit wurden ersetzt. Abweichung vom ursprünglichen
+  Plan: ein Seed statt 3-Seed-Ensemble. Der Test 2026-11 bis 2027-10 blieb unberührt.
 - **Kalibrierung und Schwellen:** `isotonic_linear` (365 Tage nominal) und alle Schwellen
   wurden ausschließlich im Kalibrierfenster `2025-11-01T00:00:00Z` bis exklusiv
   `2026-10-31T21:00:00Z` (525.420 Zeilen, letzte Ausgabezeit `2026-10-31T20:59:00Z`)
@@ -1724,12 +1729,12 @@ SHA-256-Prüfsummen stehen in `live_models.json["files"]` und werden von
 
   | Modell | H | Schwelle (TSS-optimal) | TSS | HSS | PR-AUC | Brier | ECE | max. Abw. | Tail-Abw. (p≥0,3) | Fehlalarme/Tag |
   |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-  | LightGBM | 15 min | 0,056498 | 0,514 | 0,158 | 0,224 | 0,0474 | 0,02 % | 0,81 % | 0,81 % | 403,28 |
-  | LightGBM | 30 min | 0,107992 | 0,526 | 0,270 | 0,384 | 0,0779 | 0,08 % | 5,26 % | 5,26 % | 358,20 |
-  | LightGBM | 60 min | 0,178952 | 0,524 | 0,369 | 0,547 | 0,1104 | 0,12 % | 7,00 % | 7,00 % | 332,57 |
-  | XGBoost | 15 min | 0,052837 | 0,514 | 0,155 | 0,225 | 0,0474 | 0,02 % | 0,99 % | 0,99 % | 412,07 |
-  | XGBoost | 30 min | 0,103806 | 0,526 | 0,260 | 0,385 | 0,0778 | 0,05 % | 4,24 % | 4,24 % | 381,29 |
-  | XGBoost | 60 min | 0,173211 | 0,527 | 0,359 | 0,548 | 0,1103 | 0,07 % | 4,63 % | 4,63 % | 358,10 |
+  | LightGBM | 15 min | 0,055874 | 0,516 | 0,152 | 0,227 | 0,0473 | 0,03 % | 0,60 % | 0,60 % | 424,21 |
+  | LightGBM | 30 min | 0,106369 | 0,528 | 0,273 | 0,388 | 0,0777 | 0,05 % | 4,85 % | 4,85 % | 354,39 |
+  | LightGBM | 60 min | 0,190038 | 0,525 | 0,381 | 0,551 | 0,1099 | 0,11 % | 3,54 % | 3,54 % | 309,20 |
+  | XGBoost | 15 min | 0,051527 | 0,517 | 0,146 | 0,227 | 0,0473 | 0,02 % | 0,79 % | 0,79 % | 448,71 |
+  | XGBoost | 30 min | 0,113916 | 0,531 | 0,271 | 0,389 | 0,0775 | 0,03 % | 1,70 % | 1,70 % | 362,06 |
+  | XGBoost | 60 min | 0,178541 | 0,527 | 0,362 | 0,552 | 0,1098 | 0,05 % | 3,15 % | 3,15 % | 351,15 |
 
   PR-AUC ist die step-wise Average Precision. ECE, max. Abw. und Tail-Abw. beziehen sich auf 10
   gleich breite Wahrscheinlichkeits-Bins (leere Bins zählen mit Gewicht 0). Die TSS-optimale

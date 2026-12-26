@@ -46,9 +46,11 @@ Schwellen stimmen mit `live_models.json` überein.
   Ohtani-Gjerloev-Listen wurden weder trainiert noch gemischt.
 - Training: voller Trainingssplit 1995-01-01 06:00 bis 2024-12-31 20:59 UTC;
   Early Stopping auf der Validierung 2025-01-01 bis 2025-10-31 20:59 UTC;
-  danach Refit mit fester Rundenzahl auf Training + Validierung. Ein Seed, je
-  Modell und Horizont bis zu 100 Bäume (Abbruch nach 100 Runden; keine
-  3-Seed-Ensembles). Der Test 2026-11-01 bis 2027-10-31 wurde nicht verwendet.
+  danach Refit mit der gewählten Rundenzahl auf Training + Validierung. Ein Seed,
+  je Modell und Horizont bis zu 300 Bäume; Early Stopping (20 Runden Geduld) wählte
+  256–300 Runden. Das Limit 300 folgt dem h=60-Vergleich 100/200/300 auf der
+  Validierung 2025 einschließlich 1-%- und 5-%-Alarmbudget; keine 3-Seed-Ensembles.
+  Der Test 2026-11-01 bis 2027-10-31 wurde nicht verwendet.
 - Kalibrierung: `isotonic_linear` im Fenster 2025-11-01 00:00 bis
   2026-10-31 21:00 UTC (365 Tage nominal). Schwellen `tss_optimal`,
   `alarm_budget_1pct`, `alarm_budget_5pct` je Modell und Horizont in

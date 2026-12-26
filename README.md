@@ -401,7 +401,7 @@ ausgelegt (Schaltflächen mindestens 48 px hoch):
   offene Randlücken nie; fehlende Werte bleiben NaN. `*_last` ist der ungefüllte Rohwert der
   Minute t − 1.
 - `src/lib/substorm-onset-models.ts`: Parser und Auswertung der sechs eingefrorenen Booster
-  (LightGBM-Text und XGBoost-JSON, je 100 Bäume) und der stückweisen linearen Kalibrierung
+  (LightGBM-Text und XGBoost-JSON, je nach Horizont 256 bis 300 Bäume) und der stückweisen linearen Kalibrierung
   (`isotonic_linear`). Lädt Manifest und Modelle aus `public/models/substorm-onset/`.
 - `src/lib/substorm-onset.ts`: Quellenpolitik für die 1-Minuten-Rohdaten (SOLAR-1 primär, ACE
   nur als Backup, nie mischen, DSCOVR/IMAP nie), Rohzeilen zusammenführen, Kachelstatus
